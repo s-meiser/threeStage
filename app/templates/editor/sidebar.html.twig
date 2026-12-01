@@ -1,0 +1,99 @@
+<aside class="editor-sidebar" data-scene-editor-target="sidebar" aria-label="Szeneneditor">
+    <div class="editor-sidebar__tools" role="group" aria-label="Editorbereiche">
+        {% for tool in editorPanels %}
+            <button type="button" data-editor-tool="{{ tool.key }}" aria-pressed="false"
+                    aria-controls="editor-{{ tool.key }}" aria-label="{{ tool.label }}" title="{{ tool.label }}">
+                <i class="fa-solid fa-{{ tool.icon }}" aria-hidden="true"></i>
+            </button>
+        {% endfor %}
+    </div>
+
+    <section id="editor-layers" class="editor-sidebar__view" data-editor-view="layers" hidden>
+        <h2>Ebenen</h2>
+        <ul class="editor-layers" data-editor-layers aria-label="Szenenobjekte"></ul>
+        <div class="editor-layers__footer" role="toolbar" aria-label="Ebenen-Aktionen">
+            <span class="editor-layers__count" data-editor-layers-count>0 Ebenen</span>
+            <div class="editor-layers__actions">
+                <button type="button" data-layer-toolbar="add-subgroup"
+                        title="Neue Untergruppe erstellen" aria-label="Neue Untergruppe erstellen">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                         stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                        <path d="M8 3.25v9.5M3.25 8h9.5"/>
+                    </svg>
+                </button>
+                <button type="button" data-layer-toolbar="add-group"
+                        title="Neue Gruppe erstellen" aria-label="Neue Gruppe erstellen">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                         stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 1.75h5.5L12.75 5v9.25a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.75a1 1 0 0 1 1-1Z"/>
+                        <path d="M9.25 1.75V5h3.25"/>
+                        <path d="M8 7.5v4M6 9.5h4"/>
+                    </svg>
+                </button>
+                <button type="button" data-layer-toolbar="delete"
+                        title="Ausgewähltes Element löschen" aria-label="Ausgewähltes Element löschen" disabled>
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                         stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2.75 4.25h10.5M6 4.25V2.75a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 .75.75v1.5"/>
+                        <path d="M4.25 4.25l.6 9a1 1 0 0 0 1 .95h4.3a1 1 0 0 0 1-.95l.6-9"/>
+                        <path d="M6.75 7v4.5M9.25 7v4.5"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <div data-editor-object-properties></div>
+    </section>
+
+    <section id="editor-camera" class="editor-sidebar__view" data-editor-view="camera" hidden>
+        <h2>Kamera</h2>
+        {% include 'editor/control_panel.html.twig' %}
+    </section>
+
+    <section id="editor-scene" class="editor-sidebar__view" data-editor-view="scene" hidden>
+        <h2>Szene</h2>
+        <div data-editor-scene-properties></div>
+    </section>
+
+    <template data-editor-layer-template>
+        <li>
+            <div class="editor-layers__row">
+                <button type="button" data-layer-action="expand" aria-expanded="false">
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </button>
+                <div class="editor-layers__label">
+                    <button type="button" class="editor-layers__jump" data-layer-action="edit-marker" hidden></button>
+                    <span class="editor-layers__separator" hidden> - </span>
+                    <button type="button" class="editor-layers__name" data-layer-action="select"></button>
+                </div>
+                <button type="button" data-layer-action="visibility">
+                    <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                </button>
+            </div>
+            <ul hidden></ul>
+        </li>
+    </template>
+
+    <template data-editor-layer-instance-template>
+        <li class="editor-layers__row">
+            <button type="button" class="editor-layers__instance" data-layer-instance></button>
+            <button type="button" data-layer-action="visibility-object">
+                <i class="fa-solid fa-eye" aria-hidden="true"></i>
+            </button>
+        </li>
+    </template>
+
+    <template data-editor-properties-template>
+        <details class="editor-panel__section">
+            <summary></summary>
+            <div class="editor-panel__fields"></div>
+        </details>
+    </template>
+
+    <template data-editor-field-template>
+        <label class="editor-inspector__field">
+            <span></span>
+            <input>
+            <select></select>
+        </label>
+    </template>
+</aside>

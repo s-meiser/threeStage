@@ -1,0 +1,14 @@
+// Supplement Bootstrap's fs-xs, fs-sm and fs-md with the site's smaller sizes.
+$font-sizes: (small: .85rem, fine: .825rem, caption: .8rem, micro: .7rem);
+
+@each $name, $size in $font-sizes {
+    .fs-#{$name} {
+        font-size: $size;
+    }
+}
+
+@for $step from 1 through 6 {
+    .ls-#{$step} {
+        letter-spacing: $step * .05rem;
+    }
+}

@@ -1,0 +1,60 @@
+<aside id="editor-modeling-properties" class="editor-sidebar editor-modeling-properties" aria-label="Modeling-Eigenschaften" hidden>
+    <section class="editor-sidebar__view">
+        <h2>Modeling-Eigenschaften</h2>
+        <nav class="editor-modeling-path" data-modeling-breadcrumb aria-label="Pfad zur Auswahl" tabindex="-1" hidden></nav>
+        <div class="editor-placement__controls" data-modeling-scatter-controls hidden>
+            <label class="editor-inspector__field">
+                <span>Instanzgruppe</span>
+                <select data-modeling-placement-asset>
+                    <option value="">Auswählen …</option>
+                </select>
+            </label>
+        </div>
+        <ul class="editor-layers editor-marker-list" data-editor-marker-list aria-label="Wegmarken"></ul>
+        <div class="editor-panel__section" data-editor-instance-panel hidden>
+            <div data-editor-instance-properties></div>
+            <p class="editor-modeling-properties__empty" data-editor-instance-empty hidden>Keine Instanzen vorhanden.</p>
+            <div class="editor-placement__controls" data-editor-texture-controls hidden>
+                <label class="editor-placement__file">
+                    <span>Textur hinzufügen</span>
+                    <input type="file" data-editor-instance-texture accept="image/png,image/jpeg,image/webp,image/avif,image/gif">
+                </label>
+                <p class="editor-placement__message" data-editor-texture-status role="status"></p>
+            </div>
+        </div>
+        <div data-editor-marker-properties></div>
+        <div data-editor-model-properties></div>
+        <details class="editor-panel__section" data-editor-terrain-section open>
+            <summary>Gelände</summary>
+            <div class="editor-placement__controls">
+                <label class="editor-inspector__field">
+                    <span>Vorlage</span>
+                    <select data-editor-terrain-template></select>
+                </label>
+                <button type="button" data-editor-terrain-add>Hinzufügen</button>
+            </div>
+            <ul class="editor-layers editor-marker-list" data-editor-terrain-list aria-label="Gelände-Einträge"></ul>
+            <div data-editor-terrain-properties></div>
+        </details>
+        <template data-editor-model-remove-template>
+            <div class="editor-placement__controls">
+                <button type="button" data-editor-model-remove>Modell löschen</button>
+            </div>
+        </template>
+        <template data-editor-instance-remove-template>
+            <div class="editor-placement__controls">
+                <button type="button" data-editor-instance-remove>Instanz löschen</button>
+            </div>
+        </template>
+        <template data-editor-marker-remove>
+            <div class="editor-placement__controls">
+                <button type="button">Wegmarke löschen</button>
+            </div>
+        </template>
+        <template data-editor-terrain-remove>
+            <div class="editor-placement__controls">
+                <button type="button" data-editor-terrain-remove-button>Gauß-Hügel löschen</button>
+            </div>
+        </template>
+    </section>
+</aside>

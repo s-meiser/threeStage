@@ -1,0 +1,36 @@
+# IDE & OS
+.idea/
+**/.idea/
+.vscode/
+**/.vscode/
+.DS_Store
+**/.DS_Store
+Thumbs.db
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+/app/.env
+/app/.env.*
+!/app/.env.example
+/app/config/secrets/prod/prod.decrypt.private.php
+*.pem
+*.key
+*.p12
+*.crt
+
+# Deployment & Scratch
+.deploy/
+__pycache__/
+/output/
+
+# Symfony & Frontend Build Artifacts
+/app/var/
+/app/vendor/
+/app/node_modules/
+/app/public/build/
+/app/public/bundles/
+/app/config/reference.php
+npm-debug.log*
+yarn-error.log*

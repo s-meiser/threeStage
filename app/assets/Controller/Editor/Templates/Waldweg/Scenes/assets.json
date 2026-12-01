@@ -1,0 +1,17 @@
+{
+    "models": [
+        "tree",
+        "sign",
+        "stone",
+        "grass"
+    ],
+    "textures": [
+        "ground"
+    ],
+    "images": [
+        "fallback"
+    ],
+    "fonts": [
+        "jetBrainsMono"
+    ]
+}

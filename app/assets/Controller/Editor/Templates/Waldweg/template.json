@@ -1,0 +1,21 @@
+{
+    "id": "waldweg",
+    "name": "Waldweg",
+    "description": "Waldweg mit Hügellandschaft, Bäumen, Wegschild und Gräsern",
+    "terrainType": "waldweg",
+    "scenes": {
+        "project": "Scenes/project.json",
+        "assets": "Scenes/assets.json",
+        "camera": "Scenes/camera.json",
+        "environment": "Scenes/environment.json",
+        "terrain": "Scenes/terrain.json",
+        "objects": "Scenes/objects.json",
+        "placements": "Scenes/placements.json"
+    },
+    "models": {
+        "tree": "Models/treea.webp.glb",
+        "sign": "Models/a_welcoming_sign.webp.glb",
+        "stone": "Models/granite_stone_brown_scale_10.webp.glb",
+        "grass": "Models/meadow-grass.webp.glb"
+    }
+}

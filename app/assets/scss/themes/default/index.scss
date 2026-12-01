@@ -1,0 +1,6 @@
+// Shared theme: each module emits its own styles once, in the order below.
+@use '../../component/fonts';
+@use '../../component/utilities';
+@use '../../component/root';
+@use '../../component/base';
+@use 'editor';

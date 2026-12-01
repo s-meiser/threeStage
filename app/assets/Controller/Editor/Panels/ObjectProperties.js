@@ -1,0 +1,198 @@
+import {MathUtils} from 'three';
+import {Resources} from '../Assets/Resources.js';
+import {AXES_LOWER, INSPECTOR_MATERIAL_FIELDS, TERRAIN_LIMITS, TEXTURE_LABELS} from '../Data/Constants.js';
+import {Terrain} from '../Terrain/Terrain.js';
+
+export class ObjectProperties {
+
+    constructor() {
+        this.resources = new Resources();
+        this.terrainManager = new Terrain();
+    }
+
+    /**
+     * Creates a field for a scalar or color on a live object.
+     */
+    property(object, key, label, type = 'number', limits) {
+        return {
+            label, type, ...limits,
+            read: () => type === 'color' ? `#${object[key].getHexString()}` : object[key],
+            write: (value) => {
+                if (type === 'color') {
+                    object[key].set(value);
+                } else {
+                    object[key] = value;
+                }
+            }
+        };
+    }
+
+    /**
+     * Shows position, rotation in degrees, and scale in the parent's coordinate system.
+     */
+    transforms(object) {
+        return [
+            ...AXES_LOWER.map((axis) => this.property(object.position, axis, `Position ${axis.toUpperCase()}`)),
+            ...AXES_LOWER.map((axis) => ({
+                label: `Drehung ${axis.toUpperCase()} (°)`,
+                type: 'number',
+                read: () => MathUtils.radToDeg(object.rotation[axis]),
+                write: (value) => { object.rotation[axis] = MathUtils.degToRad(value); }
+            })),
+            ...AXES_LOWER.map((axis) => this.property(object.scale, axis, `Skalierung ${axis.toUpperCase()}`))
+        ];
+    }
+
+    /**
+     * Exposes terrain dimensions through the terrain manager.
+     */
+    terrainGeometry(terrain) {
+        return {
+            label: 'Geländegeometrie',
+            open: true,
+            fields: [
+                ['width', 'Breite (X)'], ['height', 'Tiefe (Z)'],
+                ['widthSegments', 'Segmente X'], ['heightSegments', 'Segmente Z']
+            ].map(([key, label]) => {
+                const [min, max, step] = TERRAIN_LIMITS[key];
+                return {
+                    label, type: 'number', min, max, step,
+                    read: () => terrain.geometry.parameters[key],
+                    write: (value) => this.terrainManager.resizeTerrain(terrain, {
+                        ...terrain.geometry.parameters,
+                        [key]: value
+                    })
+                };
+            })
+        };
+    }
+
+    /**
+     * Creates a field that resolves its owner again after a shared resource is cloned.
+     */
+    resourceProperty(resolve, key, label, type, limits) {
+        const options = [key, label, type, limits];
+        return {
+            ...this.property(resolve(), ...options),
+            read: () => this.property(resolve(), ...options).read(),
+            write: (value) => this.property(resolve(true), ...options).write(value)
+        };
+    }
+
+    /**
+     * Exposes material slots and their UV controls. Loaded GLB resources are cloned on first edit.
+     */
+    materials(mesh, shared) {
+        const slots = [mesh.material].flat();
+        return slots.flatMap((initial, index) => {
+            const material = (writable) => (
+                writable ? this.resources.writableMaterial(mesh, index, shared) : [mesh.material].flat()[index]
+            );
+            const fields = INSPECTOR_MATERIAL_FIELDS.filter(([key]) => (
+                key === 'bumpScale' ? Boolean(initial.bumpMap) : key in initial
+            )).map((options) => {
+                const field = this.resourceProperty(material, ...options);
+                return {
+                    ...field,
+                    write: (value) => {
+                        field.write(value);
+                        material().needsUpdate = true;
+                    }
+                };
+            });
+            if (initial.aoMap) {
+                fields.push(this.resourceProperty(material, 'aoMapIntensity', 'Umgebungsschatten', 'number', {min: 0}));
+            }
+            if (initial.normalMap) {
+                for (const axis of ['x', 'y']) {
+                    fields.push(this.resourceProperty(
+                        (writable) => material(writable).normalScale, axis, `Normalenstärke ${axis.toUpperCase()}`
+                    ));
+                }
+            }
+            const textures = Object.entries(initial).filter(([, texture]) => texture?.isTexture).map(([key]) => {
+                const texture = (writable) => {
+                    const owner = material(writable);
+                    return writable ? this.resources.writableTexture(owner, key, shared) : owner[key];
+                };
+                return {
+                    label: (TEXTURE_LABELS[key] ?? key) + (slots.length > 1 ? ` (${index + 1})` : ''),
+                    fields: [
+                        ...['x', 'y'].map((axis) => this.resourceProperty(
+                            (writable) => texture(writable).repeat, axis, `Wiederholung ${axis.toUpperCase()}`
+                        )),
+                        ...['x', 'y'].map((axis) => this.resourceProperty(
+                            (writable) => texture(writable).offset, axis, `Versatz ${axis.toUpperCase()}`
+                        )),
+                        ...['x', 'y'].map((axis) => this.resourceProperty(
+                            (writable) => texture(writable).center, axis, `Drehzentrum ${axis.toUpperCase()}`
+                        )),
+                        {
+                            label: 'Drehung (°)', type: 'number',
+                            read: () => MathUtils.radToDeg(texture().rotation),
+                            write: (value) => { texture(true).rotation = MathUtils.degToRad(value); }
+                        }
+                    ]
+                };
+            });
+            return [{label: slots.length === 1 ? 'Material' : `Material ${index + 1}`, fields}, ...textures];
+        });
+    }
+
+    /**
+     * Builds sections that match the selected object's capabilities.
+     */
+    objectProperties(object, terrain, shared, groupTransform = false) {
+        const general = [
+            this.property(object, 'name', 'Name', 'text'),
+            this.property(object, 'visible', 'Sichtbar', 'checkbox'),
+            this.property(object, 'renderOrder', 'Zeichenreihenfolge')
+        ];
+        if (object.isMesh || object.userData.placementAsset) {
+            general.push(this.property(object, 'receiveShadow', 'Schatten empfangen', 'checkbox'));
+        }
+        if (object.isMesh || object.shadow || object.userData.placementAsset) {
+            general.push(this.property(object, 'castShadow', 'Schatten werfen', 'checkbox'));
+        }
+        const sections = [
+            {label: 'Objekt', open: true, fields: general},
+            {
+                label: groupTransform ? 'Gruppentransformation' : 'Transformation',
+                open: !groupTransform,
+                fields: this.transforms(object)
+            }
+        ];
+        if (object === terrain) {
+            sections.push(this.terrainGeometry(terrain));
+        }
+        if (object.isMesh) {
+            sections.push(...this.materials(object, shared));
+        }
+        if (object.isLight) {
+            const lights = [
+                ['color', 'Lichtfarbe', 'color'],
+                ['groundColor', 'Bodenfarbe', 'color'],
+                ['intensity', 'Intensität', 'number', {min: 0}],
+                ['distance', 'Reichweite', 'number', {min: 0}],
+                ['decay', 'Abfall', 'number', {min: 0}]
+            ];
+            sections.push({
+                label: 'Licht', open: true,
+                fields: lights.filter(([key]) => key in object).map((options) => this.property(object, ...options))
+            });
+        }
+        if (object.shadow) {
+            sections.push({
+                label: 'Schatten',
+                fields: [
+                    this.property(object.shadow, 'intensity', 'Intensität', 'number', {min: 0, max: 1}),
+                    this.property(object.shadow, 'bias', 'Bias'),
+                    this.property(object.shadow, 'normalBias', 'Normal Bias'),
+                    this.property(object.shadow, 'radius', 'Radius', 'number', {min: 0})
+                ]
+            });
+        }
+        return sections;
+    }
+
+}

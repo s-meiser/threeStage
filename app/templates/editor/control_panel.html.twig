@@ -1,0 +1,39 @@
+{% set axes = [
+    {key: 'x', label: 'X', min: -128, max: 128},
+    {key: 'y', label: 'Y', min: -128, max: 128},
+    {key: 'z', label: 'Z', min: -128, max: 128}
+] %}
+{% set cameraGroups = [
+    {key: 'position', label: 'Position', expanded: true, fields: axes},
+    {key: 'target', label: 'Blickziel', expanded: true, fields: axes},
+    {key: 'projection', label: 'Projektion', expanded: false, fields: [
+        {key: 'fov', label: 'Sichtwinkel (°)', min: 1, max: 179, step: 0.1, precision: 1},
+        {key: 'aspect', label: 'Seitenverhältnis', min: 0.1, max: 5},
+        {key: 'near', label: 'Nahgrenze', min: 0.001, max: 999.999},
+        {key: 'far', label: 'Ferngrenze', min: 0.002, max: 1000},
+        {key: 'zoom', label: 'Zoomfaktor', min: 0.1, max: 10}
+    ]}
+] %}
+
+<div class="editor-panel" data-scene-editor-target="panel">
+    {% for group in cameraGroups %}
+        {% set groupId = 'editor-camera-' ~ group.key %}
+        <details class="editor-panel__section"{% if group.expanded %} open{% endif %}>
+            <summary id="{{ groupId }}">{{ group.label }}</summary>
+            <div class="editor-panel__fields" role="group" aria-labelledby="{{ groupId }}">
+                {% for field in group.fields %}
+                    {% set fieldId = groupId ~ '-' ~ field.key %}
+                    {% set step = field.step|default(0.001) %}
+                    <div class="editor-panel__field" data-camera-field="{{ group.key }}.{{ field.key }}"
+                         data-precision="{{ field.precision|default(3) }}">
+                        <label for="{{ fieldId }}">{{ field.label }}</label>
+                        <input type="range" min="{{ field.min }}" max="{{ field.max }}" step="{{ step }}"
+                               aria-label="{{ group.label }} {{ field.label }} (Regler)">
+                        <input id="{{ fieldId }}" type="number" min="{{ field.min }}" max="{{ field.max }}"
+                               step="{{ step }}">
+                    </div>
+                {% endfor %}
+            </div>
+        </details>
+    {% endfor %}
+</div>

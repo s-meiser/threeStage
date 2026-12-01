@@ -1,0 +1,23 @@
+@use 'sass:map';
+
+// Configure the utility map before Bootstrap generates its CSS.
+@use "bootstrap/scss/utilities" with (
+    $utilities: (
+        "height": (
+            property: height,
+            class: h,
+            responsive: true,
+            values: (0: 0, 25: 25%, 50: 50%, 75: 75%, 100: 100%, auto: auto, min: min-content, max: max-content, fit: fit-content)
+        )
+    )
+);
+@use "bootstrap/scss/config" as *;
+
+// Preserve Bootstrap's border definitions and add their responsive variants.
+@each $name in ('border', 'border-start', 'border-end', 'border-top', 'border-bottom') {
+    $utilities: map.set(
+        $utilities,
+        $name,
+        map.merge(map.get($utilities, $name), (responsive: true))
+    ) !global;
+}

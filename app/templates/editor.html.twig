@@ -1,0 +1,25 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}ThreeStage | 3D-Szeneneditor{% endblock %}
+
+{% block body %}
+    {% set editorPanels = [
+        {key: 'layers', label: 'Ebenen', icon: 'layer-group'},
+        {key: 'camera', label: 'Kamera', icon: 'camera'},
+        {key: 'scene', label: 'Szene', icon: 'sliders'}
+    ] %}
+
+    <main class="trail-viewer" data-controller="scene-editor" data-editor-workspace="layout" aria-label="ThreeStage 3D-Szeneneditor">
+        {% include 'editor/menu_bar.html.twig' %}
+        <div class="editor-workspace">
+            <div class="editor-viewport" data-scene-editor-target="viewport">
+                {% include 'editor/modeling_tools.html.twig' %}
+                <p class="editor-viewport__hint" data-editor-placement-hint role="status" hidden></p>
+            </div>
+            {% include 'editor/sidebar.html.twig' %}
+            {% include 'editor/modeling_properties.html.twig' %}
+            <button type="button" class="editor-modeling-properties-toggle" data-modeling-properties-toggle
+                    aria-controls="editor-modeling-properties" aria-expanded="false" hidden>Eigenschaften</button>
+        </div>
+    </main>
+{% endblock %}

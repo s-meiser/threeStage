@@ -1,0 +1,169 @@
+/** Project & document metadata constants. */
+export const PROJECT_FILE = 'scene.json';
+export const SCENE_ID = 'empty-scene';
+export const PROJECT_FORMAT = 'empty-project';
+export const SUPPORTED_PROJECT_FORMATS = [PROJECT_FORMAT, 'trail-project'];
+export const LEGACY_CAMERA_FORMAT = 'scene-editor';
+export const DOCUMENT_VERSION = 1;
+export const TEMP_PROJECT_STORAGE_KEY = 'scene-editor:temp-project';
+
+/** Asset paths. */
+export const MODEL_DIRECTORY = '/build/models/glb/';
+export const TEMPLATE_DIRECTORY = '/build/editor-templates/';
+
+/** Camera & input control constants. */
+export const PROJECTION_FIELDS = ['fov', 'aspect', 'near', 'far', 'zoom'];
+export const PROJECTION_OVERRIDES = ['aspect', 'fov'];
+export const CLIP_GAP = .001;
+export const MOVEMENT_KEYS = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE']);
+export const MOVE_SPEED = 6;
+
+export const DEFAULT_CAMERA_POSE = {
+    position: [0, 8, 18],
+    target: [0, 0, 0]
+};
+
+/** Terrain & Waldweg template constants. */
+export const DEFAULT_TERRAIN = {
+    width: 112,
+    height: 112,
+    widthSegments: 220,
+    heightSegments: 220
+};
+
+export const DEFAULT_BACKGROUND_SCENE_COLORS = 0x7d7d7d;
+
+export const DEFAULT_TERRAIN_MESH_MATERIAL = {
+    color: 0x4a4a4a,
+    roughness: 0.92,
+    metalness: 0,
+    wireframe: true
+}
+
+export const TERRAIN_LIMITS = {
+    width: [.1, 2000],
+    height: [.1, 2000],
+    widthSegments: [1, 512, 1],
+    heightSegments: [1, 512, 1]
+};
+
+export const TERRAIN_FIELD_LIMITS = {
+    x: [-2000, 2000],
+    z: [-2000, 2000],
+    radius: [.1, 2000],
+    strength: [-500, 500]
+};
+
+export const TERRAIN_GENERATORS = new Map([
+    ['gaussianHill', {
+        type: 'gaussianHill',
+        label: 'Gauß-Hügel',
+        defaults: {x: 0, z: 0, radius: 6, strength: 1.5}
+    }]
+]);
+
+export const GROUND_CENTER_Z = -29;
+export const GROUND_TILE_SIZE = 2.8;
+
+/** Scene state serialization allowlists. */
+export const ENVIRONMENT_FIELDS = ['fog', 'background', 'exposure', 'shadows'];
+export const OBJECT_FIELDS = ['name', 'visible', 'renderOrder', 'castShadow', 'receiveShadow'];
+export const LIGHT_FIELDS = ['color', 'groundColor', 'intensity', 'distance', 'decay'];
+export const SHADOW_FIELDS = ['intensity', 'bias', 'normalBias', 'radius'];
+export const SCENE_MATERIAL_FIELDS = [
+    'name', 'color', 'roughness', 'metalness', 'opacity', 'transparent', 'alphaTest',
+    'wireframe', 'flatShading', 'depthTest', 'depthWrite', 'bumpScale',
+    'emissive', 'emissiveIntensity', 'aoMapIntensity', 'normalScale'
+];
+export const UV_FIELDS = ['repeat', 'offset', 'center', 'rotation'];
+export const MODEL_PREFIX = 'models/';
+
+/** Object & material inspector constants. */
+export const AXES_LOWER = ['x', 'y', 'z'];
+export const AXES_UPPER = ['X', 'Y', 'Z'];
+export const FLOAT_LIMIT = (2 - 2 ** -23) * 2 ** 127;
+export const POSITION_LIMIT = FLOAT_LIMIT;
+
+export const INSPECTOR_MATERIAL_FIELDS = [
+    ['name', 'Materialname', 'text'],
+    ['color', 'Farbe', 'color'],
+    ['roughness', 'Rauheit', 'number', {min: 0, max: 1}],
+    ['metalness', 'Metallanteil', 'number', {min: 0, max: 1}],
+    ['opacity', 'Deckkraft', 'number', {min: 0, max: 1}],
+    ['transparent', 'Transparenz', 'checkbox'],
+    ['alphaTest', 'Alpha-Schwelle', 'number', {min: 0, max: 1}],
+    ['wireframe', 'Drahtgitter', 'checkbox'],
+    ['flatShading', 'Flache Schattierung', 'checkbox'],
+    ['depthTest', 'Tiefentest', 'checkbox'],
+    ['depthWrite', 'Tiefenwerte schreiben', 'checkbox'],
+    ['bumpScale', 'Reliefstärke', 'number'],
+    ['emissive', 'Leuchtfarbe', 'color'],
+    ['emissiveIntensity', 'Leuchtstärke', 'number', {min: 0}]
+];
+
+export const TEXTURE_LABELS = {
+    map: 'Farbtextur',
+    bumpMap: 'Relieftextur',
+    normalMap: 'Normalentextur',
+    emissiveMap: 'Leuchttextur',
+    roughnessMap: 'Rauheitstextur',
+    metalnessMap: 'Metalltextur',
+    aoMap: 'Umgebungsschatten-Textur',
+    alphaMap: 'Alpha-Textur'
+};
+
+/** Placement & scatter constants. */
+export const PLACEMENT_FORMAT = 'trail-placements';
+export const GRASS_GROUP = 'grass';
+export const STONE_ASSET = 'scatter-stone';
+
+export const MATERIAL_NUMBERS = {
+    roughness: [0, 1],
+    metalness: [0, 1],
+    opacity: [0, 1],
+    alphaTest: [0, 1],
+    emissiveIntensity: [0, Infinity]
+};
+
+export const MATERIAL_FLAGS = ['transparent', 'wireframe', 'flatShading', 'depthTest', 'depthWrite'];
+export const TEXTURE_SLOTS = ['map', 'emissiveMap'];
+export const IMAGE_DATA = /^data:image\/(?:png|jpeg|webp|avif|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+export const MATERIAL_LABELS = {
+    roughness: 'Rauheit',
+    metalness: 'Metallanteil',
+    opacity: 'Deckkraft',
+    alphaTest: 'Alpha-Schwelle',
+    emissiveIntensity: 'Leuchtstärke',
+    transparent: 'Transparenz',
+    wireframe: 'Drahtgitter',
+    flatShading: 'Flache Schattierung',
+    depthTest: 'Tiefentest',
+    depthWrite: 'Tiefenwerte schreiben'
+};
+
+/** Marker & modeling workspace constants. */
+export const MARKER_LAMP_Y = .66;
+export const MARKER_TEXTURES = new Map([['brushed', 'Gebürstet'], ['none', 'Glatt']]);
+export const MARKER_STYLE_LIMITS = {size: [.1, 6], roughness: [0, 1], glow: [0, 3]};
+
+export const MARKER_STYLE = {
+    size: 1,
+    color: '#b78649',
+    texture: 'brushed',
+    roughness: .46,
+    emissive: '#ffb54d',
+    glow: 1.15,
+    castShadow: true,
+    receiveShadow: true
+};
+
+export const OBJECT_TEMPLATES = new Map([
+    ['marker', {label: 'Wegmarke', type: 'marker', name: 'Wegmarke', style: MARKER_STYLE}]
+]);
+
+export const MODEL_TEMPLATES = new Map([
+    ['model:tree', {asset: 'tree', label: 'Baum', height: 10}],
+    ['model:sign', {asset: 'sign', label: 'Wegschild', height: 1.5}],
+    ['model:stone', {asset: 'stone', label: 'Fels', height: 1.2}]
+]);

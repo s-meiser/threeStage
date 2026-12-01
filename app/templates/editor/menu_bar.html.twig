@@ -1,0 +1,95 @@
+{% set menus = [
+    {label: 'Datei', items: [
+        {
+            label: 'Neu',
+            description: 'Neues Projekt mit Empty Scene',
+            action: 'new-project'
+        },
+        {
+            label: 'Neu aus Vorlage',
+            description: 'Neues Projekt aus Vorlage',
+            submenu: 'templates'
+        },
+        {
+            label: 'Speichern',
+            description: 'Speichert das Projekt temporär',
+            action: 'save-temp-project'
+        },
+        {
+            label: 'Exportieren',
+            description: 'Exportiert das Projekt als ZIP mit allen Eigenschaften und Modellen als Vorlage',
+            action: 'export-project'
+        }
+    ]},
+    {label: 'Bearbeiten', items: []},
+    {label: 'Rendern', items: []},
+    {label: 'Fenster', align: 'end', items: editorPanels|map(panel => {
+        label: panel.label, action: 'toggle-panel', panel: panel.key
+    })},
+    {label: 'Hilfe', items: []}
+] %}
+{% set workspaces = [
+    {label: 'Layout', key: 'layout', active: true},
+    {label: 'Modeling', key: 'modeling'},
+    {label: 'Scripting'},
+    {label: 'Shading'},
+    {label: 'Animation'},
+    {label: 'Rendering'},
+    {label: 'Geometry Nodes'}
+] %}
+
+<nav class="editor-menu-bar" data-scene-editor-target="menu" aria-label="Editor">
+    <div class="editor-menu-bar__menus" role="group" aria-label="Menüs">
+        {% for menu in menus %}
+            {% if menu.items %}
+                <details class="editor-menu-bar__menu" name="editor-menus">
+                    <summary class="editor-menu-bar__button">{{ menu.label }}</summary>
+                    <ul class="editor-menu-bar__items{% if menu.align|default('start') == 'end' %} editor-menu-bar__items--end{% endif %}">
+                        {% for item in menu.items %}
+                            <li>
+                                {% if item.submenu|default('') == 'templates' %}
+                                    <details class="editor-menu-bar__submenu">
+                                        <summary class="editor-menu-bar__submenu-trigger"
+                                            {% if item.description is defined %}title="{{ item.description }}"{% endif %}>
+                                            <span class="editor-menu-bar__submenu-header">
+                                                <span class="editor-menu-bar__item-label">{{ item.label }}</span>
+                                                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                                            </span>
+                                            {% if item.description is defined %}
+                                                <small class="editor-menu-bar__item-description">{{ item.description }}</small>
+                                            {% endif %}
+                                        </summary>
+                                        <ul class="editor-menu-bar__subitems" data-editor-template-list></ul>
+                                    </details>
+                                {% else %}
+                                    <button type="button" data-editor-action="{{ item.action }}"
+                                        {% if item.description is defined %}title="{{ item.description }}"{% endif %}
+                                        {% if item.panel is defined %}data-editor-panel="{{ item.panel }}" aria-controls="editor-{{ item.panel }}"{% endif %}>
+                                        <span class="editor-menu-bar__item-label">{{ item.label }}</span>
+                                        {% if item.description is defined %}
+                                            <small class="editor-menu-bar__item-description">{{ item.description }}</small>
+                                        {% endif %}
+                                    </button>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </details>
+            {% else %}
+                <button class="editor-menu-bar__button" type="button" disabled>{{ menu.label }}</button>
+            {% endif %}
+        {% endfor %}
+    </div>
+    <div class="editor-menu-bar__workspaces" role="group" aria-label="Arbeitsbereiche">
+        {% for workspace in workspaces %}
+            {% if workspace.key is defined %}
+                <button type="button" class="editor-menu-bar__button" data-editor-action="switch-workspace"
+                        data-workspace="{{ workspace.key }}"{% if workspace.active|default(false) %} aria-current="true"{% endif %}>{{ workspace.label }}</button>
+            {% else %}
+                <button class="editor-menu-bar__button" type="button" disabled>{{ workspace.label }}</button>
+            {% endif %}
+        {% endfor %}
+    </div>
+    <input type="file" accept=".json,application/json" data-editor-action="open-project" hidden>
+    <p class="editor-menu-bar__status" data-editor-status role="status"></p>
+</nav>

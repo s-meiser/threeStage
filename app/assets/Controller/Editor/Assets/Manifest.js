@@ -1,0 +1,32 @@
+import {MODEL_DIRECTORY} from '../Data/Constants.js';
+
+export class Manifest {
+
+    constructor() {
+        this.assets = {
+            models: {
+                tree: `${MODEL_DIRECTORY}treea.webp.glb`,
+                sign: `${MODEL_DIRECTORY}a_welcoming_sign.webp.glb`,
+                stone: `${MODEL_DIRECTORY}granite_stone_brown_scale_10.webp.glb`,
+                grass: `${MODEL_DIRECTORY}meadow-grass.webp.glb`
+            },
+            textures: {
+                ground: new URL('../../../images/trail/forest-ground.webp', import.meta.url).pathname
+            },
+            images: {
+                fallback: new URL('../../../images/trail/woodland.webp', import.meta.url).pathname
+            },
+            fonts: {
+                jetBrainsMono: new URL('../../../fonts/JetBrains_Mono/JetBrainsMono-latin-500.woff2', import.meta.url).pathname
+            }
+        };
+    }
+
+    /**
+     * Returns the configured asset URL catalog.
+     */
+    getAssets() {
+        return this.assets;
+    }
+
+}

@@ -1,0 +1,14 @@
+body {
+    font-family: 'Roboto', sans-serif;
+    font-size: 1rem;
+    background: #c2c7bf;
+    color: #0d1117;
+}
+
+.site-logo {
+    height: 1.75rem;
+
+    &--large {
+        height: 2.5rem;
+    }
+}

@@ -1,0 +1,17 @@
+// These are CSS imports: css-loader resolves the font files relative to each package.
+@import "~@fontsource/roboto/100.css";
+@import "~@fontsource/roboto/300.css";
+@import "~@fontsource/roboto/400.css";
+@import "~@fontsource/roboto/500.css";
+@import "~@fontsource/roboto/700.css";
+@import "~@fontsource/roboto/900.css";
+@import '~@fortawesome/fontawesome-free/css/all.css';
+
+// Self-hosted button font; license: assets/fonts/JetBrains_Mono/OFL.txt.
+@font-face {
+    font-family: 'JetBrains Mono';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('../../fonts/JetBrains_Mono/JetBrainsMono-latin-500.woff2') format('woff2');
+}

@@ -1,0 +1,16 @@
+<div id="editor-modeling-tools" class="editor-modeling-tools" role="group" aria-label="Modeling-Werkzeuge" hidden>
+    <button type="button" class="editor-modeling-tools__button" data-modeling-select
+            aria-pressed="true" aria-label="Auswählen" title="Auswählen">
+        <i class="fa-solid fa-arrow-pointer" aria-hidden="true"></i>
+    </button>
+    <details class="editor-modeling-tools__add">
+        <summary class="editor-modeling-tools__button" aria-label="Objekt hinzufügen" title="Objekt hinzufügen">
+            <i class="fa-solid fa-cube" aria-hidden="true"></i>
+            <i class="fa-solid fa-plus editor-modeling-tools__plus" aria-hidden="true"></i>
+        </summary>
+        <ul class="editor-modeling-tools__options" aria-label="Objektvorlagen" data-modeling-templates></ul>
+    </details>
+    <template data-modeling-template-option>
+        <li><button type="button" data-modeling-template></button></li>
+    </template>
+</div>

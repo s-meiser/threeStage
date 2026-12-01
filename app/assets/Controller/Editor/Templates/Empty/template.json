@@ -1,0 +1,10 @@
+{
+    "id": "empty",
+    "name": "Empty",
+    "description": "Leere Szene mit flacher Standard-Ebene",
+    "terrainType": "flat",
+    "scenes": {
+        "terrain": "Scenes/terrain.json"
+    },
+    "models": {}
+}

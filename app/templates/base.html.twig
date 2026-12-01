@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="de" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}ThreeStage | 3D Scene Editor{% endblock %}</title>
+    <link rel="icon" href="/build/images/favicon.svg">
+
+    {% block stylesheets %}
+        {{ encore_entry_link_tags('bootstrap-framework') }}
+        {{ encore_entry_link_tags('css-theme-default') }}
+    {% endblock %}
+
+    {% block javascripts %}
+        {{ encore_entry_script_tags('app') }}
+    {% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    {% block body %}{% endblock %}
+</body>
+</html>
