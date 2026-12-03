@@ -144,19 +144,20 @@ export const MATERIAL_LABELS = {
 };
 
 /** Marker & modeling workspace constants. */
-export const MARKER_LAMP_Y = .66;
-export const MARKER_TEXTURES = new Map([['brushed', 'Gebürstet'], ['none', 'Glatt']]);
+export const MARKER_PIN_SCALE = 1 / 62;
+export const MARKER_BADGE_MAX_LENGTH = 8;
+export const MARKER_TEXTURES = new Map([['none', 'Glatt'], ['brushed', 'Gebürstet']]);
 export const MARKER_STYLE_LIMITS = {size: [.1, 6], roughness: [0, 1], glow: [0, 3]};
 
 export const MARKER_STYLE = {
     size: 1,
-    color: '#b78649',
-    texture: 'brushed',
-    roughness: .46,
-    emissive: '#ffb54d',
-    glow: 1.15,
-    castShadow: true,
-    receiveShadow: true
+    color: '#7b5424',
+    texture: 'none',
+    roughness: .85,
+    emissive: '#ffbd66',
+    glow: .45,
+    castShadow: false,
+    receiveShadow: false
 };
 
 export const OBJECT_TEMPLATES = new Map([

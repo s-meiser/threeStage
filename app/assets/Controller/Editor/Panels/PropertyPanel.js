@@ -52,6 +52,12 @@ export class PropertyPanel {
         if (field.pattern !== undefined) {
             input.pattern = field.pattern;
         }
+        if (field.maxLength !== undefined) {
+            input.maxLength = field.maxLength;
+        }
+        if (field.placeholder !== undefined) {
+            input.placeholder = field.placeholder;
+        }
         if (field.type === 'number') {
             input.step = field.step ?? 'any';
             if (field.min !== undefined) {

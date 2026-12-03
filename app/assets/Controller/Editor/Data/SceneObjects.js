@@ -1,6 +1,7 @@
 import {MathUtils} from 'three';
 import {
     DOCUMENT_VERSION,
+    MARKER_BADGE_MAX_LENGTH,
     MARKER_STYLE,
     MARKER_STYLE_LIMITS,
     MARKER_TEXTURES,
@@ -13,6 +14,7 @@ import {
  * @property {string} id Stable object ID.
  * @property {'marker'} type Editor object type.
  * @property {string} name Display name.
+ * @property {string} badge Optional short label displayed on the 3D pin (empty hides text).
  * @property {string | null} groupId Assigned custom group ID, or null for root level.
  * @property {number[]} position Local/world coordinates in XYZ order.
  * @property {{type: 'section', target: string} | null} action Optional section link.
@@ -33,11 +35,13 @@ export class SceneObjects {
     add(templateId, point, groupId = null) {
         const {type, name, style} = OBJECT_TEMPLATES.get(templateId);
         const id = MathUtils.generateUUID();
-        const label = `${name} ${++this.counter}`;
+        const count = ++this.counter;
+        const label = `${name} ${count}`;
         this.records.set(id, {
             id,
             type,
             name: label,
+            badge: String(count).padStart(2, '0'),
             groupId,
             position: point.toArray(),
             action: null,
@@ -92,6 +96,8 @@ export class SceneObjects {
         return document.objects.map((object) => {
             if (object?.type !== 'marker' || typeof object.id !== 'string' || !object.id.trim() || ids.has(object.id)
                 || typeof object.name !== 'string' || !object.name.trim()
+                || (object.badge != null && (typeof object.badge !== 'string'
+                    || object.badge.trim().length > MARKER_BADGE_MAX_LENGTH))
                 || (object.groupId != null && typeof object.groupId !== 'string')
                 || !Array.isArray(object.position) || object.position.length !== 3
                 || !object.position.every((value) => Number.isFinite(value) && Math.abs(value) <= POSITION_LIMIT)
@@ -100,11 +106,12 @@ export class SceneObjects {
                 throw new Error('Die Datei enthält ungültige oder doppelte Wegmarken.');
             }
             ids.add(object.id);
-            const {id, type, name, groupId, position, action} = object;
+            const {id, type, name, badge, groupId, position, action} = object;
             return {
                 id,
                 type,
                 name,
+                badge: typeof badge === 'string' ? badge.trim() : '',
                 groupId: groupId ?? null,
                 position,
                 action: action ?? null,

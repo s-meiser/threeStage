@@ -1,4 +1,4 @@
-import {MARKER_STYLE_LIMITS, MARKER_TEXTURES, POSITION_LIMIT} from '../Data/Constants.js';
+import {MARKER_BADGE_MAX_LENGTH, MARKER_STYLE_LIMITS, MARKER_TEXTURES, POSITION_LIMIT} from '../Data/Constants.js';
 import {PropertyPanel} from './PropertyPanel.js';
 
 /** Displays the waypoint list and edits the currently selected waypoint, including its group assignment. */
@@ -82,6 +82,16 @@ export class MarkerPanel {
                 write: (value) => { marker.name = value.trim() || marker.name; }
             },
             {
+                label: 'Beschriftung',
+                type: 'text',
+                maxLength: MARKER_BADGE_MAX_LENGTH,
+                placeholder: 'Leer = kein Text',
+                read: () => marker.badge ?? '',
+                write: (value) => {
+                    marker.badge = value.trim().slice(0, MARKER_BADGE_MAX_LENGTH);
+                }
+            },
+            {
                 label: 'Gruppe', type: 'select', refresh: true,
                 options: () => [
                     {value: '', label: 'Keine Gruppe'},
@@ -122,12 +132,12 @@ export class MarkerPanel {
         };
         return [
             number('size', 'Größe'),
-            field('color', 'Oberflächenfarbe', 'color'),
+            field('color', 'Füllfarbe', 'color'),
             field('texture', 'Textur', 'select', {
                 options: () => [...MARKER_TEXTURES].map(([value, label]) => ({value, label}))
             }),
             number('roughness', 'Rauheit'),
-            field('emissive', 'Leuchtfarbe', 'color'),
+            field('emissive', 'Rahmen- & Leuchtfarbe', 'color'),
             number('glow', 'Leuchtstärke'),
             field('castShadow', 'Schatten werfen', 'checkbox'),
             field('receiveShadow', 'Schatten empfangen', 'checkbox')
