@@ -5,10 +5,11 @@ export class Manifest {
     constructor() {
         this.assets = {
             models: {
-                tree: `${MODEL_DIRECTORY}treea.webp.glb`,
-                sign: `${MODEL_DIRECTORY}a_welcoming_sign.webp.glb`,
-                stone: `${MODEL_DIRECTORY}granite_stone_brown_scale_10.webp.glb`,
-                grass: `${MODEL_DIRECTORY}meadow-grass.webp.glb`
+                tree: `${MODEL_DIRECTORY}nature/treea.webp.glb`,
+                sign: `${MODEL_DIRECTORY}props/a_welcoming_sign.webp.glb`,
+                stone: `${MODEL_DIRECTORY}nature/granite_stone_brown_scale_10.webp.glb`,
+                grass: `${MODEL_DIRECTORY}nature/meadow-grass.webp.glb`,
+                'grass-tuft': `${MODEL_DIRECTORY}nature/grass_free_download.webp.glb`
             },
             textures: {
                 ground: new URL('../../../images/trail/forest-ground.webp', import.meta.url).pathname

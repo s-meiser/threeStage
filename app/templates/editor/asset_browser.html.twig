@@ -1,0 +1,38 @@
+<dialog id="editor-asset-browser" class="editor-asset-browser" data-asset-browser aria-label="Asset-Browser">
+    <header class="editor-asset-browser__header">
+        <h2 class="editor-asset-browser__title">Asset-Browser</h2>
+        <label class="editor-asset-browser__search">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" data-asset-browser-search placeholder="Assets suchen …" aria-label="Assets suchen">
+        </label>
+        <button type="button" class="editor-asset-browser__close" data-asset-browser-close
+                aria-label="Asset-Browser schließen" title="Schließen">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+    </header>
+    <div class="editor-asset-browser__body">
+        <nav class="editor-asset-browser__categories" aria-label="Asset-Kategorien">
+            <ul data-asset-browser-categories></ul>
+        </nav>
+        <div class="editor-asset-browser__content">
+            <ul class="editor-asset-browser__grid" data-asset-browser-grid aria-label="Verfügbare Assets"></ul>
+            <p class="editor-asset-browser__status" data-asset-browser-status role="status" hidden></p>
+        </div>
+    </div>
+    <template data-asset-browser-category-template>
+        <li>
+            <button type="button" class="editor-asset-browser__category" data-asset-category>
+                <span class="editor-asset-browser__category-label"></span>
+                <span class="editor-asset-browser__category-count"></span>
+            </button>
+        </li>
+    </template>
+    <template data-asset-browser-tile-template>
+        <li>
+            <button type="button" class="editor-asset-browser__tile" data-asset-id aria-pressed="false">
+                <span class="editor-asset-browser__tile-icon" aria-hidden="true"><i></i></span>
+                <span class="editor-asset-browser__tile-label"></span>
+            </button>
+        </li>
+    </template>
+</dialog>

@@ -1,18 +1,21 @@
 import {Box3, MathUtils, Vector3} from 'three';
 import {Resources} from '../Assets/Resources.js';
-import {MODEL_TEMPLATES, OBJECT_TEMPLATES} from '../Data/Constants.js';
+import {OBJECT_TEMPLATES} from '../Data/Constants.js';
 import {InstancePanel} from '../Panels/InstancePanel.js';
 import {MarkerPanel} from '../Panels/MarkerPanel.js';
 import {ObjectProperties} from '../Panels/ObjectProperties.js';
 import {PropertyPanel} from '../Panels/PropertyPanel.js';
 import {TerrainPanel} from '../Panels/TerrainPanel.js';
 import {Props} from '../World/Props.js';
+import {AssetBrowser} from './AssetBrowser.js';
 
-/** Handles the Modeling tool palette, inspector, and narrow-screen panels. */
+/** Handles the Modeling tool palette, asset browser, inspector, and narrow-screen panels. */
 export class ModelingWorkspace {
     active = false;
     placing = false;
     inspectorOpen = false;
+    /** @type {((templateId: string) => void) | null} */
+    onRequestPlacement = null;
     resources = new Resources();
     propsBuilder = new Props();
     objectProperties = new ObjectProperties();
@@ -37,19 +40,27 @@ export class ModelingWorkspace {
         this.objects = objects;
         this.groups = groups;
         this.trail = trail;
-        this.modelTemplates = MODEL_TEMPLATES;
         this.mobile = mobile;
         this.onMarkerEdit = onMarkerEdit;
         this.onCancelPlacement = onCancelPlacement;
 
         this.tools = host.querySelector('#editor-modeling-tools');
         this.inspector = host.querySelector('#editor-modeling-properties');
+        this.inspectorView = this.inspector.querySelector('[data-modeling-properties-view]');
         this.inspectorToggle = host.querySelector('[data-modeling-properties-toggle]');
         this.selectionTool = this.tools.querySelector('[data-modeling-select]');
         this.addMenu = this.tools.querySelector('details');
         this.addTool = this.addMenu.querySelector('summary');
         this.templates = this.addMenu.querySelector('[data-modeling-templates]');
         const {scatter} = trail;
+
+        this.assetBrowser = new AssetBrowser({
+            dialog: host.querySelector('[data-asset-browser]'),
+            toggleButton: this.inspector.querySelector('[data-modeling-tool="asset-browser"]'),
+            catalog: trail.assetCatalog,
+            onSelectAsset: (asset) => this.prepareAssetPlacement(asset),
+            signal
+        });
 
         this.breadcrumb = this.inspector.querySelector('[data-modeling-breadcrumb]');
         this.breadcrumb.addEventListener('click', (event) => {
@@ -143,21 +154,30 @@ export class ModelingWorkspace {
 
     /**
      * Activates or deactivates the Modeling workspace UI.
+     * @param {boolean} active Whether the Modeling workspace is currently active.
      */
     setActive(active) {
         this.active = active;
         if (!active) {
             this.addMenu.open = false;
+            this.assetBrowser.close();
         }
         this.updatePanels();
     }
 
     /**
      * Sets whether the next viewport click places an object.
+     * @param {boolean} placing Whether placement mode is active.
+     * @param {string | null} [templateId=null] Optional active placement template key.
      */
-    setPlacing(placing) {
+    setPlacing(placing, templateId = null) {
         this.placing = placing;
         this.selectionTool.setAttribute('aria-pressed', !placing);
+        const assetId = placing && templateId?.startsWith('asset:') ? templateId.slice('asset:'.length) : null;
+        this.assetBrowser.setSelectedAsset(assetId);
+        if (placing && this.mobile.matches) {
+            this.assetBrowser.close();
+        }
         this.updatePanels();
     }
 
@@ -167,9 +187,23 @@ export class ModelingWorkspace {
     updatePanels() {
         const narrow = this.mobile.matches;
         this.tools.hidden = !this.active;
-        this.inspector.hidden = !this.active || (narrow && (this.placing || !this.inspectorOpen));
+        this.inspector.hidden = !this.active || (narrow && this.placing);
+        if (this.inspectorView) {
+            this.inspectorView.hidden = narrow && (!this.inspectorOpen || this.placing);
+        }
         this.inspectorToggle.hidden = !this.active || !narrow || this.placing;
-        this.inspectorToggle.setAttribute('aria-expanded', !this.inspector.hidden);
+        this.inspectorToggle.setAttribute('aria-expanded', Boolean(this.inspectorView && !this.inspectorView.hidden));
+    }
+
+    /**
+     * Loads a global catalog asset on demand and arms viewport click placement.
+     * @param {import('../Assets/AssetCatalog.js').AssetEntry} asset Selected catalog entry.
+     * @returns {Promise<void>}
+     */
+    async prepareAssetPlacement(asset) {
+        await this.trail.ensureModel(asset.id, asset.url);
+        this.addMenu.open = false;
+        this.onRequestPlacement?.(`asset:${asset.id}`);
     }
 
     /**
@@ -254,20 +288,24 @@ export class ModelingWorkspace {
     }
 
     /**
-     * Places a clone of a GLB template on the terrain.
+     * Places a clone of a loaded GLB asset onto the terrain at the clicked world position.
+     * @param {string} assetId Unique catalog asset identifier.
+     * @param {Vector3} position Target world-space terrain hit point.
      */
-    addModel(templateId, position) {
-        const {asset, label, height} = MODEL_TEMPLATES.get(templateId);
-        const {props, models} = this.trail;
-        if (!props || !models?.[asset]) {
+    addModel(assetId, position) {
+        const asset = this.trail.assetCatalog.getAsset(assetId);
+        const source = this.trail.models?.[assetId];
+        if (!asset || !source) {
             return;
         }
-        const model = this.propsBuilder.createProp(models[asset], asset, MathUtils.generateUUID());
+        const props = this.trail.ensurePropsGroup();
+        const model = this.propsBuilder.createProp(source, asset.id, MathUtils.generateUUID());
         const bounds = new Box3().setFromObject(model);
-        const scale = height / (bounds.max.y - bounds.min.y);
+        const rawHeight = bounds.max.y - bounds.min.y;
+        const scale = rawHeight > 0 ? asset.height / rawHeight : 1;
         const anchor = bounds.getCenter(new Vector3());
         anchor.y = bounds.min.y;
-        model.name = label;
+        model.name = asset.label;
         model.scale.setScalar(scale);
         model.position.copy(props.worldToLocal(position)).addScaledVector(anchor, -scale);
         props.add(model);
@@ -359,7 +397,7 @@ export class ModelingWorkspace {
      * Rebuilds available scatter groups and add-menu templates after loading a new scene template.
      */
     rebuildSceneCapabilities() {
-        const {scatter, models, props} = this.trail;
+        const {scatter} = this.trail;
         this.instancePanel.world = scatter;
 
         const assets = scatter ? [...scatter.assets].map(([id, {group, label}]) => (
@@ -374,8 +412,7 @@ export class ModelingWorkspace {
             ...assets.map(([id, {label}]) => new Option(label, id))
         );
 
-        const modelOptions = models && props && Object.keys(models).length > 0 ? [...MODEL_TEMPLATES] : [];
-        this.templates.replaceChildren(...[...OBJECT_TEMPLATES, ...assets, ...modelOptions].map(([id, {label}]) => {
+        this.templates.replaceChildren(...[...OBJECT_TEMPLATES, ...assets].map(([id, {label}]) => {
             const item = this.optionTemplate.content.firstElementChild.cloneNode(true);
             const button = item.firstElementChild;
             button.dataset.modelingTemplate = id;

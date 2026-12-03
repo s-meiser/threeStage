@@ -45,9 +45,11 @@ export class Resources {
 
     /**
      * Finds the resources retained by the loaded GLBs so scene edits can copy them on write.
+     * @param {import('three').Object3D} sources Root object tree of source GLB models.
+     * @param {WeakSet<object>} [shared=new WeakSet()] Target set to populate with shared resources.
+     * @returns {WeakSet<object>}
      */
-    sharedResources(sources) {
-        const shared = new WeakSet();
+    sharedResources(sources, shared = new WeakSet()) {
         sources.traverse((object) => {
             if (!object.isMesh) {
                 return;

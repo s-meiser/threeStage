@@ -1,7 +1,8 @@
 import {Color, FogExp2, Group, Scene} from 'three';
+import {AssetCatalog} from '../Assets/AssetCatalog.js';
 import {Models} from '../Assets/Models.js';
 import {Resources} from '../Assets/Resources.js';
-import {DEFAULT_BACKGROUND_SCENE_COLORS, DEFAULT_TERRAIN} from '../Data/Constants.js';
+import {DEFAULT_BACKGROUND_SCENE_COLORS, DEFAULT_TERRAIN, MODEL_PREFIX} from '../Data/Constants.js';
 import {ProjectDocument} from '../Data/ProjectDocument.js';
 import {SceneState} from '../Data/SceneState.js';
 import {TemplateLoader} from '../Templates/TemplateLoader.js';
@@ -32,6 +33,11 @@ export class EmptyScene {
     templateName = 'Empty';
     terrainType = 'flat';
     modelUrls = {};
+    /** @type {AssetCatalog} */
+    assetCatalog = new AssetCatalog();
+    /** @type {Map<string, Promise<Group>>} */
+    pendingModels = new Map();
+    templateGeneration = 0;
 
     constructor(host) {
         this.resources = new Resources();
@@ -99,11 +105,10 @@ export class EmptyScene {
         this.sources = loadedModels.sources;
         this.models = loadedModels.models;
         this.shared = this.resources.sharedResources(loadedModels.sources);
+        this.projectDocument.registerModelKeys(Object.keys(this.models));
 
         if (Object.keys(this.models).length > 0) {
-            this.props = new Group();
-            this.props.name = 'Modelle';
-            this.scene.add(this.props);
+            this.ensurePropsGroup();
         }
 
         if (this.models.grass) {
@@ -115,9 +120,124 @@ export class EmptyScene {
     }
 
     /**
-     * Validates and applies a saved project document (e.g. from temporary browser storage).
+     * Ensures the top-level 'Modelle' group exists in the active scene.
+     * @returns {Group}
      */
-    applyProject(document, isCurrent = () => !this.loading.signal.aborted) {
+    ensurePropsGroup() {
+        if (!this.props) {
+            this.props = new Group();
+            this.props.name = 'Modelle';
+            this.scene.add(this.props);
+        }
+        return this.props;
+    }
+
+    /**
+     * Loads a single model asset on demand and registers its shared resources for placement and export.
+     * @param {string} assetId Unique asset identifier.
+     * @param {string} [url] Optional explicit URL; resolved from the global AssetCatalog when omitted.
+     * @param {AbortSignal} [signal=this.loading.signal] Signal that cancels the request on scene disposal.
+     * @returns {Promise<Group>}
+     */
+    async ensureModel(assetId, url, signal = this.loading.signal) {
+        if (this.models?.[assetId]) {
+            return this.models[assetId];
+        }
+        if (this.pendingModels.has(assetId)) {
+            return this.pendingModels.get(assetId);
+        }
+
+        const generation = this.templateGeneration;
+        const loadTask = (async () => {
+            let resolvedUrl = url;
+            if (!resolvedUrl) {
+                await this.assetCatalog.load(signal);
+                this.projectDocument.registerModelKeys(this.assetCatalog.getAssets().map((entry) => entry.id));
+                resolvedUrl = this.assetCatalog.getAsset(assetId)?.url;
+            }
+            if (!resolvedUrl) {
+                throw new Error(`Unbekanntes Modell-Asset: ${assetId}`);
+            }
+
+            const model = await this.modelsLoader.loadSingleModel(resolvedUrl, signal);
+            if (signal.aborted || generation !== this.templateGeneration) {
+                this.resources.disposeObjects(model);
+                signal.throwIfAborted();
+                throw new Error('Vorlage wurde während des Modell-Ladens gewechselt.');
+            }
+
+            if (!this.sources) {
+                this.sources = new Group();
+            }
+            if (!this.models) {
+                this.models = {};
+            }
+            this.sources.add(model);
+            this.models[assetId] = model;
+            this.resources.sharedResources(model, this.shared);
+            this.modelUrls[assetId] = resolvedUrl;
+            this.projectDocument.registerModelKeys([assetId]);
+            return model;
+        })();
+
+        this.pendingModels.set(assetId, loadTask);
+        try {
+            return await loadTask;
+        } finally {
+            if (this.pendingModels.get(assetId) === loadTask) {
+                this.pendingModels.delete(assetId);
+            }
+        }
+    }
+
+    /**
+     * Collects all model asset keys currently referenced by props or scatter in the scene.
+     * @returns {string[]}
+     */
+    getUsedModelKeys() {
+        const used = new Set();
+        if (this.props) {
+            for (const child of this.props.children) {
+                if (typeof child.userData?.projectAsset === 'string') {
+                    used.add(child.userData.projectAsset);
+                }
+            }
+        }
+        if (this.scatter && Object.hasOwn(this.modelUrls, 'grass')) {
+            used.add('grass');
+        }
+        return [...used];
+    }
+
+    /**
+     * Returns a map of asset keys to fetchable URLs restricted to models used in the active scene.
+     * @returns {Record<string, string>}
+     */
+    getUsedModelUrls() {
+        const urls = {};
+        for (const key of this.getUsedModelKeys()) {
+            if (Object.hasOwn(this.modelUrls, key)) {
+                urls[key] = this.modelUrls[key];
+            }
+        }
+        return urls;
+    }
+
+    /**
+     * Validates and applies a saved project document (e.g. from temporary browser storage).
+     * @param {object} document Serialized project document.
+     * @param {() => boolean} [isCurrent] Guard returning false when superseded by another load.
+     * @returns {Promise<boolean>}
+     */
+    async applyProject(document, isCurrent = () => !this.loading.signal.aborted) {
+        try {
+            await this.assetCatalog.load(this.loading.signal);
+            this.projectDocument.registerModelKeys(this.assetCatalog.getAssets().map((entry) => entry.id));
+        } catch (error) {
+            if (this.loading.signal.aborted) {
+                throw error;
+            }
+        }
         const validated = this.projectDocument.validateProject(document, Boolean(this.resizeTerrain));
         return this.installProject(validated, isCurrent);
     }
@@ -126,16 +246,33 @@ export class EmptyScene {
      * Installs validated camera, world state, props, and optional scatter placements.
      */
     async installProject({camera, world, placements}, isCurrent) {
+        const referencedAssets = new Set();
+        if (world?.objects) {
+            for (const [path, state] of Object.entries(world.objects)) {
+                if (!path.startsWith(MODEL_PREFIX) || path.slice(MODEL_PREFIX.length).includes('/')) {
+                    continue;
+                }
+                if (typeof state?.asset === 'string' && !this.models?.[state.asset]) {
+                    referencedAssets.add(state.asset);
+                }
+            }
+        }
+
+        if (referencedAssets.size > 0) {
+            await Promise.all([...referencedAssets].map((assetId) => this.ensureModel(assetId)));
+            if (!isCurrent()) {
+                return false;
+            }
+        }
+
         const hasModelObjects = Boolean(
             world?.objects && (
                 Object.hasOwn(world.objects, 'models')
-                || Object.keys(world.objects).some((key) => key.startsWith('models/'))
+                || Object.keys(world.objects).some((key) => key.startsWith(MODEL_PREFIX))
             )
         );
         if (hasModelObjects && !this.props && this.models && Object.keys(this.models).length > 0) {
-            this.props = new Group();
-            this.props.name = 'Modelle';
-            this.scene.add(this.props);
+            this.ensurePropsGroup();
         }
 
         const nextProps = hasModelObjects && this.props ? new Group() : null;
@@ -189,6 +326,8 @@ export class EmptyScene {
      * Disposes previous template terrain, scatter batches, models, and resets default scene environment & lights.
      */
     clearTemplateResources() {
+        this.templateGeneration += 1;
+        this.pendingModels.clear();
         this.scatter?.dispose();
         this.scatter = null;
 

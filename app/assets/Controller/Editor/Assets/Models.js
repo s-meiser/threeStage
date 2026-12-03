@@ -47,6 +47,17 @@ export class Models {
     }
 
     /**
+     * Loads a single GLB model on demand without requiring a full batch preload.
+     * @param {string} url Fetchable URL of the GLB model.
+     * @param {AbortSignal} signal Aborts the download if the scene closes.
+     * @returns {Promise<import('three').Group>}
+     */
+    async loadSingleModel(url, signal) {
+        const loader = new GLTFLoader();
+        return this.loadModel(loader, url, signal);
+    }
+
+    /**
      * Loads a map of model URLs in parallel and retains their resources in a source group for disposal.
      */
     async loadModels(modelUrls, signal) {

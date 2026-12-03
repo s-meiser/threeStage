@@ -26,6 +26,7 @@ export class PlacementControls {
         this.modeling = modeling;
         this.markers = markers;
         this.canvas = trail.renderer.domElement;
+        modeling.onRequestPlacement = (templateId) => this.start(templateId);
         modeling.selectionTool.addEventListener('click', () => {
             modeling.addMenu.open = false;
             this.finish();
@@ -58,7 +59,7 @@ export class PlacementControls {
     start(templateId) {
         this.templateId = templateId;
         this.orbit.enabled = false;
-        this.modeling.setPlacing(true);
+        this.modeling.setPlacing(true, templateId);
         this.viewport.dataset.placementMode = 'place';
         this.hint.textContent = 'Auf das Gelände klicken, um das Objekt zu platzieren.';
         this.hint.hidden = false;
@@ -114,8 +115,8 @@ export class PlacementControls {
         if (group) {
             const id = scatter.add(templateId, group.worldToLocal(hit.point));
             this.modeling.selectInstance(templateId, id);
-        } else if (this.modeling.modelTemplates.has(templateId)) {
-            this.modeling.addModel(templateId, hit.point);
+        } else if (templateId.startsWith('asset:')) {
+            this.modeling.addModel(templateId.slice('asset:'.length), hit.point);
         } else {
             this.modeling.addMarker(templateId, hit.point);
         }

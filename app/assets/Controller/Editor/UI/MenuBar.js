@@ -1,3 +1,5 @@
+import {STATUS_HIDE_DELAY_MS} from '../Data/Constants.js';
+
 /** Dispatches actions from the menus rendered by Twig. */
 export class MenuBar {
     /**
@@ -11,6 +13,9 @@ export class MenuBar {
         this.signal = signal;
         this.menus = [...element.querySelectorAll('.editor-menu-bar__menu')];
         this.status = element.querySelector('[data-editor-status]');
+        this.statusTimer = null;
+
+        signal?.addEventListener('abort', () => this.clearStatus(), {once: true});
 
         element.addEventListener('click', (event) => {
             const button = event.target.closest('button[data-editor-action]');
@@ -58,6 +63,32 @@ export class MenuBar {
     }
 
     /**
+     * Displays a status message and hides it automatically after 5 seconds.
+     * @param {string} message Status text to show.
+     */
+    showStatus(message) {
+        this.clearStatus();
+        if (!this.status || !message) {
+            return;
+        }
+        this.status.textContent = message;
+        this.statusTimer = setTimeout(() => this.clearStatus(), STATUS_HIDE_DELAY_MS);
+    }
+
+    /**
+     * Clears the current status message and cancels any pending hide timer.
+     */
+    clearStatus() {
+        if (this.statusTimer !== null) {
+            clearTimeout(this.statusTimer);
+            this.statusTimer = null;
+        }
+        if (this.status) {
+            this.status.textContent = '';
+        }
+    }
+
+    /**
      * Runs an action and announces its result or error.
      * @param {HTMLElement} trigger Element that names the action.
      * @returns {Promise<void>}
@@ -68,15 +99,15 @@ export class MenuBar {
             return;
         }
 
-        this.status.textContent = '';
+        this.clearStatus();
         try {
             const message = await this.actions[action](trigger);
             if (message && !this.signal.aborted) {
-                this.status.textContent = message;
+                this.showStatus(message);
             }
         } catch (error) {
             if (!this.signal.aborted) {
-                this.status.textContent = error.message;
+                this.showStatus(error.message);
             }
         }
     }

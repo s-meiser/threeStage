@@ -1,0 +1,67 @@
+{
+    "version": 1,
+    "categories": [
+        {
+            "id": "nature",
+            "label": "Natur",
+            "icon": "fa-solid fa-leaf"
+        },
+        {
+            "id": "props",
+            "label": "Objekte",
+            "icon": "fa-solid fa-cube"
+        }
+    ],
+    "assets": [
+        {
+            "id": "tree",
+            "label": "Baum",
+            "category": "nature",
+            "file": "nature/treea.webp.glb",
+            "height": 10,
+            "icon": "fa-solid fa-tree",
+            "tags": ["wald", "pflanze", "tree"],
+            "thumbnail": null
+        },
+        {
+            "id": "stone",
+            "label": "Fels",
+            "category": "nature",
+            "file": "nature/granite_stone_brown_scale_10.webp.glb",
+            "height": 1.2,
+            "icon": "fa-solid fa-mountain",
+            "tags": ["stein", "granit", "rock", "stone"],
+            "thumbnail": null
+        },
+        {
+            "id": "grass",
+            "label": "Wiesengras",
+            "category": "nature",
+            "file": "nature/meadow-grass.webp.glb",
+            "height": 0.6,
+            "icon": "fa-solid fa-seedling",
+            "tags": ["gras", "wiese", "pflanze", "grass"],
+            "thumbnail": null
+        },
+        {
+            "id": "grass-tuft",
+            "label": "Grasbüschel",
+            "category": "nature",
+            "file": "nature/grass_free_download.webp.glb",
+            "height": 0.5,
+            "icon": "fa-solid fa-seedling",
+            "tags": ["gras", "büschel", "pflanze", "grass"],
+            "thumbnail": null
+        },
+        {
+            "id": "sign",
+            "label": "Wegschild",
+            "category": "props",
+            "file": "props/a_welcoming_sign.webp.glb",
+            "height": 1.5,
+            "icon": "fa-solid fa-signs-post",
+            "tags": ["schild", "wegweiser", "holz", "sign"],
+            "thumbnail": null
+        }
+    ]
+}

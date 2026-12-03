@@ -8,7 +8,8 @@ export const DOCUMENT_VERSION = 1;
 export const TEMP_PROJECT_STORAGE_KEY = 'scene-editor:temp-project';
 
 /** Asset paths. */
-export const MODEL_DIRECTORY = '/build/models/glb/';
+export const MODEL_DIRECTORY = '/build/models/';
+export const ASSET_CATALOG_URL = '/build/models/catalog.json';
 export const TEMPLATE_DIRECTORY = '/build/editor-templates/';
 
 /** Camera & input control constants. */
@@ -162,8 +163,5 @@ export const OBJECT_TEMPLATES = new Map([
     ['marker', {label: 'Wegmarke', type: 'marker', name: 'Wegmarke', style: MARKER_STYLE}]
 ]);
 
-export const MODEL_TEMPLATES = new Map([
-    ['model:tree', {asset: 'tree', label: 'Baum', height: 10}],
-    ['model:sign', {asset: 'sign', label: 'Wegschild', height: 1.5}],
-    ['model:stone', {asset: 'stone', label: 'Fels', height: 1.2}]
-]);
+/** UI constants. */
+export const STATUS_HIDE_DELAY_MS = 5000;

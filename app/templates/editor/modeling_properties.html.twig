@@ -1,5 +1,16 @@
 <aside id="editor-modeling-properties" class="editor-sidebar editor-modeling-properties" aria-label="Modeling-Eigenschaften" hidden>
-    <section class="editor-sidebar__view">
+    <div class="editor-sidebar__tools" role="group" aria-label="Modeling-Werkzeuge">
+        <button type="button" data-modeling-tool="asset-browser" aria-pressed="false"
+                aria-controls="editor-asset-browser" aria-label="Asset-Browser" title="Asset-Browser">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                 stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="2.5" width="3" height="11" rx=".5"/>
+                <rect x="6" y="2.5" width="3" height="11" rx=".5"/>
+                <path d="M10.4 3.1 13.3 2.5 14.5 13 11.6 13.6Z"/>
+            </svg>
+        </button>
+    </div>
+    <section class="editor-sidebar__view" data-modeling-properties-view>
         <h2>Modeling-Eigenschaften</h2>
         <nav class="editor-modeling-path" data-modeling-breadcrumb aria-label="Pfad zur Auswahl" tabindex="-1" hidden></nav>
         <div class="editor-placement__controls" data-modeling-scatter-controls hidden>

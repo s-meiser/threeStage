@@ -11,11 +11,16 @@ These guidelines apply to the entire **ThreeStage** repository (standalone 3D sc
 - **JavaScript Style (`app/assets/Controller/Editor/`)**:
   - Every module file exports a single named ES6 class matching its filename (`export class <FileName>`).
   - The sole exception is `app/assets/Controller/Editor/Data/Constants.js`, which centralizes project-wide constants and paths.
-  - Use 4-space indentation in PHP and JavaScript.
+  - Use 4-space indentation in PHP and JavaScript, and document classes and methods with JSDoc comments.
+- **Global Asset Library (`app/assets/models/`)**:
+  - Shared web-optimized `.webp.glb` models live in category subdirectories (e.g. `nature/`, `props/`) and are registered in `app/assets/models/catalog.json` for the Modeling Asset Browser and on-demand lazy loading.
+  - Uncompressed HQ `.glb` source models are archived under `app/assets/models/hq/` and intentionally excluded from the Encore web build.
+  - Webpack Encore copies `*.webp.glb` and `catalog.json` from `app/assets/models/` to `/build/models/`.
+  - Preserve 3D model license attributions in `README.md` when adding, moving, or replacing third-party models.
 - **Templates (`app/assets/Controller/Editor/Templates/`)**:
   - Each template provides a `template.json` manifest along with optional subdirectories (`Scenes/`, `Models/`, `Terrain/`, `Filter/`).
+  - Templates may reference shared models from `/build/models/` or include template-specific `.glb` files in their own `Models/` folder.
   - Webpack Encore copies `.json` and `.glb` assets from `Templates/` to `/build/editor-templates/`.
-  - Preserve 3D model license attributions in `README.md` when adding, moving, or replacing third-party models.
 - **Generated Directories**: Do not manually edit `app/public/build/`, `app/node_modules/`, `app/vendor/`, or `app/var/`.
 - **Routes & Encore Entries**:
   - Keep `app/src/Controller/EditorController.php` and `app/config/routes.yaml` synchronized when modifying routes.

@@ -48,7 +48,8 @@ export class TemplateExporter {
         }
 
         const modelsManifest = {};
-        for (const [key, url] of Object.entries(scene.modelUrls ?? {})) {
+        const modelUrls = this.resolveExportModelUrls(scene);
+        for (const [key, url] of Object.entries(modelUrls)) {
             signal.throwIfAborted();
             const fileName = new URL(url, window.location.origin).pathname.split('/').pop() || `${key}.glb`;
             const response = await fetch(url, {signal});
@@ -75,6 +76,30 @@ export class TemplateExporter {
         });
 
         return zip.toBlob();
+    }
+
+    /**
+     * Collects fetchable URLs only for model assets actually referenced in the exported scene.
+     * @param {import('../Scenes/EmptyScene.js').EmptyScene} scene Active scene instance.
+     * @returns {Record<string, string>}
+     */
+    resolveExportModelUrls(scene) {
+        if (typeof scene.getUsedModelUrls === 'function') {
+            return scene.getUsedModelUrls();
+        }
+        const urls = scene.modelUrls ?? {};
+        const used = new Set();
+        for (const child of scene.props?.children ?? []) {
+            if (typeof child.userData?.projectAsset === 'string') {
+                used.add(child.userData.projectAsset);
+            }
+        }
+        if (scene.scatter && Object.hasOwn(urls, 'grass')) {
+            used.add('grass');
+        }
+        return Object.fromEntries(
+            Object.entries(urls).filter(([key]) => used.has(key))
+        );
     }
 
 }

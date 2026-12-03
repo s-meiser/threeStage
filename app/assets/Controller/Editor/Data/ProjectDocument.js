@@ -26,14 +26,32 @@ export class ProjectDocument {
     }
 
     /**
+     * Adds additional valid model keys (e.g. from the global asset catalog) to project validation.
+     * @param {Iterable<string>} keys Model asset identifiers.
+     */
+    registerModelKeys(keys) {
+        const merged = new Set(this.assetKeys.models ?? []);
+        for (const key of keys) {
+            if (typeof key === 'string' && key.trim().length > 0) {
+                merged.add(key);
+            }
+        }
+        this.assetKeys.models = [...merged];
+    }
+
+    /**
      * Captures the editor state in a serializable project document.
      */
     snapshotProject(scene, target, overrides) {
+        const usedModels = scene.getUsedModelKeys?.();
+        const assets = usedModels
+            ? {...this.assetKeys, models: usedModels}
+            : this.assetKeys;
         return {
             format: PROJECT_FORMAT,
             version: DOCUMENT_VERSION,
             scene: SCENE_ID,
-            assets: this.assetKeys,
+            assets,
             camera: {
                 ...this.cameraDocument.snapshotCamera(scene.camera.object, target),
                 manualProjection: PROJECTION_OVERRIDES.filter((key) => Object.hasOwn(overrides, key))
