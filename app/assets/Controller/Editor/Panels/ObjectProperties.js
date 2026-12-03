@@ -1,6 +1,12 @@
 import {MathUtils} from 'three';
 import {Resources} from '../Assets/Resources.js';
-import {AXES_LOWER, INSPECTOR_MATERIAL_FIELDS, TERRAIN_LIMITS, TEXTURE_LABELS} from '../Data/Constants.js';
+import {
+    AXES_LOWER,
+    INSPECTOR_MATERIAL_FIELDS,
+    INTERACTION_ACTIONS,
+    TERRAIN_LIMITS,
+    TEXTURE_LABELS
+} from '../Data/Constants.js';
 import {Terrain} from '../Terrain/Terrain.js';
 
 export class ObjectProperties {
@@ -165,6 +171,9 @@ export class ObjectProperties {
         if (object === terrain) {
             sections.push(this.terrainGeometry(terrain));
         }
+        if (this.supportsInteraction(object, terrain)) {
+            sections.push(this.interaction(object));
+        }
         if (object.isMesh) {
             sections.push(...this.materials(object, shared));
         }
@@ -193,6 +202,77 @@ export class ObjectProperties {
             });
         }
         return sections;
+    }
+
+    /**
+     * Checks whether a scene node should expose declarative click-interaction metadata.
+     * @param {import('three').Object3D} object Inspected scene object.
+     * @param {import('three').Mesh | null} terrain Active terrain mesh.
+     * @returns {boolean}
+     */
+    supportsInteraction(object, terrain) {
+        if (!object || object === terrain || object.isLight) {
+            return false;
+        }
+        return Boolean(object.userData.projectAsset || object.isMesh);
+    }
+
+    /**
+     * Exposes declarative click-interaction fields stored in object.userData.interaction.
+     * @param {import('three').Object3D} object Inspected 3D model or mesh.
+     * @returns {{label: string, open: boolean, fields: Array<object>}}
+     */
+    interaction(object) {
+        const ensure = () => {
+            if (!object.userData.interaction) {
+                object.userData.interaction = {enabled: false, action: 'section', target: '', label: ''};
+            }
+            return object.userData.interaction;
+        };
+        const current = object.userData.interaction;
+        return {
+            label: 'Interaktion',
+            open: Boolean(current?.enabled),
+            fields: [
+                {
+                    label: 'Anklickbar', type: 'checkbox', refresh: true,
+                    read: () => Boolean(object.userData.interaction?.enabled),
+                    write: (value) => {
+                        const state = ensure();
+                        state.enabled = Boolean(value);
+                        if (!state.enabled && !state.target && !state.label) {
+                            delete object.userData.interaction;
+                        }
+                    }
+                },
+                {
+                    label: 'Aktion', type: 'select',
+                    options: () => [...INTERACTION_ACTIONS].map(([value, label]) => ({value, label})),
+                    read: () => object.userData.interaction?.action ?? 'section',
+                    write: (value) => {
+                        ensure().action = value;
+                    }
+                },
+                {
+                    label: 'Ziel', type: 'text', placeholder: 'z. B. projekte, https://… oder Event', refresh: true,
+                    read: () => object.userData.interaction?.target ?? '',
+                    write: (value) => {
+                        const state = ensure();
+                        state.target = state.action === 'section' ? value.trim().replace(/^#/, '') : value.trim();
+                        if (state.target) {
+                            state.enabled = true;
+                        }
+                    }
+                },
+                {
+                    label: 'Tooltip / Label', type: 'text', placeholder: 'Hover-Text / Barrierefreiheit',
+                    read: () => object.userData.interaction?.label ?? '',
+                    write: (value) => {
+                        ensure().label = value.trim();
+                    }
+                }
+            ]
+        };
     }
 
 }

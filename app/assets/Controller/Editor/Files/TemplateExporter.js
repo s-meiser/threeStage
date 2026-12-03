@@ -1,16 +1,14 @@
 import {ProjectDocument} from '../Data/ProjectDocument.js';
-import {TerrainExport} from './TerrainExport.js';
 import {ZipArchive} from './ZipArchive.js';
 
 export class TemplateExporter {
 
     constructor() {
         this.projectDocument = new ProjectDocument();
-        this.terrainExport = new TerrainExport();
     }
 
     /**
-     * Packages the active scene, modular JSON files, and GLB models into a ready-to-use template ZIP archive.
+     * Packages the active scene, modular procedural JSON files, and used GLB models into a template ZIP archive.
      */
     async exportZip({scene, target, projectionOverrides, groups, objects, terrainOperations, signal}) {
         const snapshot = this.projectDocument.snapshotProject(scene, target, projectionOverrides);
@@ -57,13 +55,6 @@ export class TemplateExporter {
                 await zip.addBinary(`Models/${fileName}`, await response.arrayBuffer());
                 modelsManifest[key] = `Models/${fileName}`;
             }
-        }
-
-        if (scene.terrain) {
-            signal.throwIfAborted();
-            const terrainBlob = await this.terrainExport.exportTerrain(scene.terrain);
-            signal.throwIfAborted();
-            await zip.addBinary('Models/terrain.glb', terrainBlob);
         }
 
         zip.addJson('template.json', {

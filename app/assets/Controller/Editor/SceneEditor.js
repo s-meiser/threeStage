@@ -527,6 +527,7 @@ export class SceneEditor {
         const {clientWidth: width, clientHeight: height} = this.viewport;
         if (width && height) {
             this.scene.resize(width, height, this.mobile.matches, this.cameraPanel?.projectionOverrides);
+            this.markers?.orientToCamera(this.scene.camera.object);
             this.instanceOutline?.update(this.workspace?.selectedPlacementId, this.workspace?.selectedModel);
             this.scene.render();
             this.cameraPanel?.refresh();

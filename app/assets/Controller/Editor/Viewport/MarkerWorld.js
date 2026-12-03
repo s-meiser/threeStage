@@ -1,7 +1,7 @@
 import {
     AdditiveBlending, CanvasTexture, CircleGeometry, Color, DataTexture, EdgesGeometry, ExtrudeGeometry, Group,
     LinearFilter, LinearMipmapLinearFilter, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial,
-    MeshStandardMaterial, PlaneGeometry, Shape, Sprite, SpriteMaterial, SRGBColorSpace
+    MeshStandardMaterial, PlaneGeometry, Shape, Sprite, SpriteMaterial, SRGBColorSpace, Vector3
 } from 'three';
 import {MARKER_PIN_SCALE} from '../Data/Constants.js';
 import {Visibility} from './Visibility.js';
@@ -23,6 +23,8 @@ export class MarkerWorld {
         this.labelTextures = new Map();
         this.dotColor = new Color();
         this.dotHighlight = new Color(0xfff1cc);
+        this.cameraWorldPosition = new Vector3();
+        this.cameraLocalPosition = new Vector3();
 
         const outerShape = this.createPinShape([
             [24, 1],
@@ -105,7 +107,7 @@ export class MarkerWorld {
             }
         }
 
-        for (const {id, name, badge, groupId, position, style} of records.values()) {
+        for (const {id, name, badge, groupId, position, rotation, scale, billboard, action, style} of records.values()) {
             let node = this.nodes.get(id);
             if (!node) {
                 node = this.create(id);
@@ -119,9 +121,18 @@ export class MarkerWorld {
             }
 
             const {root, border, body, labelFront, labelBack, groundDot, groundGlow, halo} = node;
+            const [rx = 0, ry = 0, rz = 0] = rotation ?? [];
+            const [sx = 1, sy = 1, sz = 1] = scale ?? [];
+            node.billboard = Boolean(billboard);
+            node.baseRotation = [rx, ry, rz];
+
             root.name = name;
             root.position.fromArray(position);
-            root.scale.setScalar(style.size);
+            root.rotation.set(rx, ry, rz);
+            root.scale.set(sx * style.size, sy * style.size, sz * style.size);
+            root.userData.interaction = action
+                ? {enabled: true, action: action.type, target: action.target, label: action.label || name}
+                : null;
 
             border.material.color.set(style.emissive);
             border.material.emissive.set(style.emissive);
@@ -175,6 +186,42 @@ export class MarkerWorld {
         }
 
         return structureChanged;
+    }
+
+    /**
+     * Rotates billboard-enabled markers around their local Y axis so they always face the camera.
+     * @param {import('three').Camera} camera Active viewport camera.
+     */
+    orientToCamera(camera) {
+        if (!camera) {
+            return;
+        }
+        let hasBillboard = false;
+        for (const node of this.nodes.values()) {
+            if (node.billboard) {
+                hasBillboard = true;
+                break;
+            }
+        }
+        if (!hasBillboard) {
+            return;
+        }
+
+        camera.getWorldPosition(this.cameraWorldPosition);
+        for (const node of this.nodes.values()) {
+            if (!node.billboard || !node.root.parent) {
+                continue;
+            }
+            node.root.parent.updateWorldMatrix(true, false);
+            this.cameraLocalPosition.copy(this.cameraWorldPosition);
+            node.root.parent.worldToLocal(this.cameraLocalPosition);
+            const dx = this.cameraLocalPosition.x - node.root.position.x;
+            const dz = this.cameraLocalPosition.z - node.root.position.z;
+            if (dx * dx + dz * dz > 1e-8) {
+                const [rx, , rz] = node.baseRotation;
+                node.root.rotation.set(rx, Math.atan2(dx, dz), rz);
+            }
+        }
     }
 
     /**
@@ -243,7 +290,8 @@ export class MarkerWorld {
         this.scene.add(root);
 
         const node = {
-            root, border, body, labelFront, labelBack, groundDot, groundGlow, halo, badgeText: null
+            root, border, body, labelFront, labelBack, groundDot, groundGlow, halo,
+            badgeText: null, billboard: false, baseRotation: [0, 0, 0]
         };
         labelFront.visible = false;
         labelBack.visible = false;

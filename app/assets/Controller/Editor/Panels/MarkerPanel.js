@@ -1,4 +1,12 @@
-import {MARKER_BADGE_MAX_LENGTH, MARKER_STYLE_LIMITS, MARKER_TEXTURES, POSITION_LIMIT} from '../Data/Constants.js';
+import {MathUtils} from 'three';
+import {
+    AXES_UPPER,
+    INTERACTION_ACTIONS,
+    MARKER_BADGE_MAX_LENGTH,
+    MARKER_STYLE_LIMITS,
+    MARKER_TEXTURES,
+    POSITION_LIMIT
+} from '../Data/Constants.js';
 import {PropertyPanel} from './PropertyPanel.js';
 
 /** Displays the waypoint list and edits the currently selected waypoint, including its group assignment. */
@@ -67,12 +75,16 @@ export class MarkerPanel {
         const marker = this.objects.records.get(id);
         this.panel.show(marker ? [
             {label: 'Einzelne Wegmarke', open: true, fields: this.fields(marker), actions: this.remove},
-            {label: 'Material und Licht', open: true, fields: this.styleFields(marker.style)}
+            {label: 'Transformation', open: true, fields: this.transformFields(marker)},
+            {label: 'Interaktion', open: Boolean(marker.action), fields: this.interactionFields(marker)},
+            {label: 'Material und Licht', open: false, fields: this.styleFields(marker.style)}
         ] : []);
     }
 
     /**
-     * Builds editable fields for the waypoint's name, group assignment, position, and click target.
+     * Builds editable fields for the waypoint's name, badge text, and group assignment.
+     * @param {import('../Data/SceneObjects.js').Marker} marker Selected waypoint record.
+     * @returns {Array<object>}
      */
     fields(marker) {
         return [
@@ -101,18 +113,98 @@ export class MarkerPanel {
                 write: (value) => {
                     marker.groupId = value || null;
                 }
-            },
-            ...['X', 'Y', 'Z'].map((axis, index) => ({
+            }
+        ];
+    }
+
+    /**
+     * Builds position, rotation (degrees), scale, and camera-facing controls for a single waypoint.
+     * @param {import('../Data/SceneObjects.js').Marker} marker Selected waypoint record.
+     * @returns {Array<object>}
+     */
+    transformFields(marker) {
+        marker.rotation ??= [0, 0, 0];
+        marker.scale ??= [1, 1, 1];
+        return [
+            ...AXES_UPPER.map((axis, index) => ({
                 label: `Position ${axis}`, type: 'number', min: -POSITION_LIMIT, max: POSITION_LIMIT,
                 read: () => marker.position[index],
                 write: (value) => { marker.position[index] = value; }
             })),
+            ...AXES_UPPER.map((axis, index) => ({
+                label: `Drehung ${axis} (°)`, type: 'number',
+                read: () => MathUtils.radToDeg(marker.rotation[index] ?? 0),
+                write: (value) => { marker.rotation[index] = MathUtils.degToRad(value); }
+            })),
+            ...AXES_UPPER.map((axis, index) => ({
+                label: `Skalierung ${axis}`, type: 'number', min: .01, max: POSITION_LIMIT,
+                read: () => marker.scale[index] ?? 1,
+                write: (value) => { marker.scale[index] = value; }
+            })),
             {
-                label: 'Klickziel (Abschnitt-ID)', type: 'text', pattern: '#?[^\\s#]+',
+                label: 'Zur Kamera ausrichten', type: 'checkbox',
+                read: () => Boolean(marker.billboard),
+                write: (value) => { marker.billboard = Boolean(value); }
+            }
+        ];
+    }
+
+    /**
+     * Builds declarative runtime click-action fields for a waypoint.
+     * @param {import('../Data/SceneObjects.js').Marker} marker Selected waypoint record.
+     * @returns {Array<object>}
+     */
+    interactionFields(marker) {
+        return [
+            {
+                label: 'Aktion', type: 'select', refresh: true,
+                options: () => [
+                    {value: '', label: 'Keine'},
+                    ...[...INTERACTION_ACTIONS].map(([value, label]) => ({value, label}))
+                ],
+                read: () => marker.action?.type ?? '',
+                write: (value) => {
+                    if (!value) {
+                        marker.action = null;
+                    } else {
+                        marker.action = {
+                            type: value,
+                            target: marker.action?.target ?? '',
+                            label: marker.action?.label ?? ''
+                        };
+                    }
+                }
+            },
+            {
+                label: 'Ziel', type: 'text', placeholder: 'z. B. projekte, https://… oder Event', refresh: true,
                 read: () => marker.action?.target ?? '',
                 write: (value) => {
-                    const target = value.replace(/^#/, '');
-                    marker.action = target ? {type: 'section', target} : null;
+                    const type = marker.action?.type ?? 'section';
+                    const target = type === 'section' ? value.trim().replace(/^#/, '') : value.trim();
+                    if (!target && !marker.action?.type) {
+                        marker.action = null;
+                    } else {
+                        marker.action = {
+                            type,
+                            target,
+                            label: marker.action?.label ?? ''
+                        };
+                    }
+                }
+            },
+            {
+                label: 'Tooltip / Label', type: 'text', placeholder: 'Hover-Text / Barrierefreiheit',
+                read: () => marker.action?.label ?? '',
+                write: (value) => {
+                    const label = value.trim();
+                    if (!marker.action && !label) {
+                        return;
+                    }
+                    marker.action = {
+                        type: marker.action?.type ?? 'section',
+                        target: marker.action?.target ?? '',
+                        label
+                    };
                 }
             }
         ];

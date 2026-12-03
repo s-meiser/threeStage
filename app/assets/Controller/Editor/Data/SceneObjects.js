@@ -1,6 +1,7 @@
 import {MathUtils} from 'three';
 import {
     DOCUMENT_VERSION,
+    INTERACTION_ACTIONS,
     MARKER_BADGE_MAX_LENGTH,
     MARKER_STYLE,
     MARKER_STYLE_LIMITS,
@@ -10,6 +11,13 @@ import {
 } from './Constants.js';
 
 /**
+ * @typedef {object} MarkerAction
+ * @property {'section' | 'url' | 'event'} type Declarative runtime action kind.
+ * @property {string} target Target identifier (section ID, URL, or custom event name).
+ * @property {string} label Optional human-readable tooltip / aria-label text.
+ */
+
+/**
  * @typedef {object} Marker
  * @property {string} id Stable object ID.
  * @property {'marker'} type Editor object type.
@@ -17,7 +25,10 @@ import {
  * @property {string} badge Optional short label displayed on the 3D pin (empty hides text).
  * @property {string | null} groupId Assigned custom group ID, or null for root level.
  * @property {number[]} position Local/world coordinates in XYZ order.
- * @property {{type: 'section', target: string} | null} action Optional section link.
+ * @property {number[]} rotation Euler rotation in radians [x, y, z].
+ * @property {number[]} scale Non-uniform scale factors [x, y, z].
+ * @property {boolean} billboard Whether the 3D pin rotates around Y to face the camera.
+ * @property {MarkerAction | null} action Optional declarative click interaction.
  * @property {typeof MARKER_STYLE} style Size and appearance of the 3D marker.
  */
 
@@ -44,6 +55,9 @@ export class SceneObjects {
             badge: String(count).padStart(2, '0'),
             groupId,
             position: point.toArray(),
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            billboard: false,
             action: null,
             style: {...style}
         });
@@ -70,10 +84,22 @@ export class SceneObjects {
     }
 
     /**
-     * Returns serializable editor object data.
+     * Returns serializable editor object data, omitting incomplete action drafts.
      */
     toDocument() {
-        return {version: DOCUMENT_VERSION, objects: [...this.records.values()]};
+        const objects = [...this.records.values()].map((record) => {
+            const action = record.action?.target?.trim()
+                ? {
+                    type: record.action.type,
+                    target: record.action.type === 'section'
+                        ? record.action.target.trim().replace(/^#/, '')
+                        : record.action.target.trim(),
+                    label: (record.action.label ?? '').trim()
+                }
+                : null;
+            return {...record, action};
+        });
+        return {version: DOCUMENT_VERSION, objects};
     }
 
     /**
@@ -99,25 +125,67 @@ export class SceneObjects {
                 || (object.badge != null && (typeof object.badge !== 'string'
                     || object.badge.trim().length > MARKER_BADGE_MAX_LENGTH))
                 || (object.groupId != null && typeof object.groupId !== 'string')
-                || !Array.isArray(object.position) || object.position.length !== 3
-                || !object.position.every((value) => Number.isFinite(value) && Math.abs(value) <= POSITION_LIMIT)
-                || (object.action != null && (object.action.type !== 'section'
-                    || typeof object.action.target !== 'string' || !/^[^\s#]+$/.test(object.action.target)))) {
+                || !this.isVector3(object.position, POSITION_LIMIT)
+                || (object.rotation !== undefined && !this.isVector3(object.rotation, POSITION_LIMIT))
+                || (object.scale !== undefined && (!this.isVector3(object.scale, POSITION_LIMIT)
+                    || object.scale.some((value) => value <= 0)))
+                || (object.billboard !== undefined && typeof object.billboard !== 'boolean')) {
                 throw new Error('Die Datei enthält ungültige oder doppelte Wegmarken.');
             }
+            const action = this.readMarkerAction(object.action);
             ids.add(object.id);
-            const {id, type, name, badge, groupId, position, action} = object;
+            const {id, type, name, badge, groupId, position, rotation, scale, billboard} = object;
             return {
                 id,
                 type,
                 name,
                 badge: typeof badge === 'string' ? badge.trim() : '',
                 groupId: groupId ?? null,
-                position,
-                action: action ?? null,
+                position: [...position],
+                rotation: rotation ? [...rotation] : [0, 0, 0],
+                scale: scale ? [...scale] : [1, 1, 1],
+                billboard: Boolean(billboard),
+                action,
                 style: this.readMarkerStyle(object.style)
             };
         });
+    }
+
+    /**
+     * Checks whether a value is a finite 3-element numeric vector within the given bound.
+     * @param {unknown} value Candidate vector.
+     * @param {number} limit Maximum allowed absolute component value.
+     * @returns {boolean}
+     */
+    isVector3(value, limit) {
+        return Array.isArray(value) && value.length === 3
+            && value.every((entry) => Number.isFinite(entry) && Math.abs(entry) <= limit);
+    }
+
+    /**
+     * Validates and normalizes an optional declarative marker click action.
+     * @param {unknown} action Raw action payload from JSON.
+     * @returns {MarkerAction | null}
+     */
+    readMarkerAction(action) {
+        if (action == null) {
+            return null;
+        }
+        if (typeof action !== 'object' || Array.isArray(action)
+            || !INTERACTION_ACTIONS.has(action.type)
+            || typeof action.target !== 'string'
+            || (action.label !== undefined && typeof action.label !== 'string')) {
+            throw new Error('Die Datei enthält eine ungültige Wegmarken-Interaktion.');
+        }
+        const target = action.type === 'section' ? action.target.trim().replace(/^#/, '') : action.target.trim();
+        if (!target || (action.type === 'section' && /\s|#/.test(target))) {
+            throw new Error('Die Datei enthält eine ungültige Wegmarken-Interaktion.');
+        }
+        return {
+            type: action.type,
+            target,
+            label: typeof action.label === 'string' ? action.label.trim() : ''
+        };
     }
 
     /**

@@ -164,5 +164,12 @@ export const OBJECT_TEMPLATES = new Map([
     ['marker', {label: 'Wegmarke', type: 'marker', name: 'Wegmarke', style: MARKER_STYLE}]
 ]);
 
+/** Declarative runtime interaction actions for 3D objects and waypoints. */
+export const INTERACTION_ACTIONS = new Map([
+    ['section', 'Kapitel / Anker'],
+    ['url', 'Link öffnen'],
+    ['event', 'Benutzerdefiniertes Event']
+]);
+
 /** UI constants. */
 export const STATUS_HIDE_DELAY_MS = 5000;

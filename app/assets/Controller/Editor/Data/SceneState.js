@@ -1,5 +1,6 @@
 import {Resources} from '../Assets/Resources.js';
 import {
+    INTERACTION_ACTIONS,
     LIGHT_FIELDS,
     OBJECT_FIELDS,
     SCENE_MATERIAL_FIELDS,
@@ -64,7 +65,12 @@ export class SceneState {
             }
             for (const [key, object] of objectEntries) {
                 const target = expected.objects[key];
-                if (!target || !this.matchesShape(object, target)) {
+                if (!target) {
+                    throw new Error('Die gespeicherten Szeneneinstellungen passen nicht zum Aufbau der Szene.');
+                }
+                const {interaction, ...baseObject} = object ?? {};
+                const {interaction: _expectedInteraction, ...baseTarget} = target;
+                if (!this.matchesShape(baseObject, baseTarget) || !this.isValidInteraction(interaction)) {
                     throw new Error('Die gespeicherten Szeneneinstellungen passen nicht zum Aufbau der Szene.');
                 }
                 if (object.type !== target.type || object.asset !== target.asset) {
@@ -135,10 +141,10 @@ export class SceneState {
     }
 
     /**
-     * Captures transform, visibility, and supported light or mesh properties of one node.
+     * Captures transform, visibility, interaction metadata, and supported light or mesh properties of one node.
      */
     snapshotObject(object) {
-        return {
+        const snapshot = {
             type: object.type,
             asset: object.userData.projectAsset ?? null,
             values: this.snapshotFields(object, OBJECT_FIELDS),
@@ -149,6 +155,50 @@ export class SceneState {
             shadow: object.shadow ? this.snapshotFields(object.shadow, SHADOW_FIELDS) : null,
             materials: object.isMesh ? [object.material].flat().map((material) => this.snapshotMaterial(material)) : []
         };
+        const interaction = this.snapshotInteraction(object);
+        if (interaction) {
+            snapshot.interaction = interaction;
+        }
+        return snapshot;
+    }
+
+    /**
+     * Extracts normalized declarative click-interaction metadata when enabled on an object.
+     * @param {import('three').Object3D} object Scene node to inspect.
+     * @returns {{enabled: true, action: string, target: string, label: string} | null}
+     */
+    snapshotInteraction(object) {
+        const interaction = object.userData?.interaction;
+        if (!interaction?.enabled || !INTERACTION_ACTIONS.has(interaction.action)) {
+            return null;
+        }
+        const target = interaction.action === 'section'
+            ? String(interaction.target ?? '').trim().replace(/^#/, '')
+            : String(interaction.target ?? '').trim();
+        return {
+            enabled: true,
+            action: interaction.action,
+            target,
+            label: String(interaction.label ?? '').trim()
+        };
+    }
+
+    /**
+     * Validates an optional object interaction entry from saved JSON.
+     * @param {unknown} interaction Candidate interaction payload.
+     * @returns {boolean}
+     */
+    isValidInteraction(interaction) {
+        if (interaction === undefined || interaction === null) {
+            return true;
+        }
+        if (typeof interaction !== 'object' || Array.isArray(interaction)) {
+            return false;
+        }
+        return typeof interaction.enabled === 'boolean'
+            && INTERACTION_ACTIONS.has(interaction.action)
+            && typeof interaction.target === 'string'
+            && (interaction.label === undefined || typeof interaction.label === 'string');
     }
 
     /**
@@ -159,6 +209,16 @@ export class SceneState {
         object.position.fromArray(state.position);
         object.rotation.fromArray(state.rotation);
         object.scale.fromArray(state.scale);
+        if (state.interaction?.enabled) {
+            object.userData.interaction = {
+                enabled: true,
+                action: state.interaction.action,
+                target: state.interaction.target,
+                label: state.interaction.label ?? ''
+            };
+        } else {
+            delete object.userData.interaction;
+        }
         if (state.light) {
             this.restoreFields(object, state.light);
         }
