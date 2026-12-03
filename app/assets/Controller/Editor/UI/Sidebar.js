@@ -1,5 +1,6 @@
 import {ObjectProperties} from '../Panels/ObjectProperties.js';
 import {PropertyPanel} from '../Panels/PropertyPanel.js';
+import {Visibility} from '../Viewport/Visibility.js';
 
 /** Switches editor tools and exposes the live scene tree for selection, grouping, and drag-and-drop. */
 export class Sidebar {
@@ -12,6 +13,7 @@ export class Sidebar {
         this.objects = objects;
         this.onHierarchyChange = onHierarchyChange;
         this.objectProperties = new ObjectProperties();
+        this.visibility = new Visibility();
 
         this.tools = [...root.querySelectorAll('[data-editor-tool]')];
         this.views = [...root.querySelectorAll('[data-editor-view]')];
@@ -137,7 +139,7 @@ export class Sidebar {
         const item = this.rowTemplate.content.firstElementChild.cloneNode(true);
         item.dataset.objectId = object.id;
         const rowElement = item.firstElementChild;
-        const [expand, labelContainer, visibility] = rowElement.children;
+        const [expand, labelContainer, lock, visibility] = rowElement.children;
         const [jump, separator, select] = labelContainer.children;
         const children = item.lastElementChild;
 
@@ -148,7 +150,7 @@ export class Sidebar {
 
         rowElement.draggable = Boolean(object.userData.isCustomGroup || object.userData.isMarker);
 
-        const row = {object, rowElement, expand, jump, separator, select, visibility, children};
+        const row = {object, rowElement, expand, jump, separator, select, lock, visibility, children};
         this.rows.set(object.id, row);
 
         expand.hidden = childObjects.length === 0 && !object.userData.placementAsset;
@@ -163,9 +165,9 @@ export class Sidebar {
     }
 
     /**
-     * Updates a row's label, optional marker jump link, and visibility button state.
+     * Updates a row's label, optional marker jump link, lock state, and visibility button state.
      */
-    refreshRow({object, jump, separator, select, expand, visibility}) {
+    refreshRow({object, jump, separator, select, expand, lock, visibility}) {
         const name = object.name || object.type;
         const asset = this.trail.scatter?.assets.get(object.userData.placementAsset);
         select.textContent = asset ? `${name} (${asset.ids.size})` : name;
@@ -187,8 +189,46 @@ export class Sidebar {
         }
 
         expand.setAttribute('aria-label', `Unterobjekte von ${name}`);
+        lock.setAttribute('aria-label', `${name} im 3D-Viewport sperren`);
+        this.updateLockButton(lock, Boolean(object.userData.locked), this.visibility.isLocked(object.parent));
         visibility.setAttribute('aria-label', `${name} sichtbar`);
         this.updateVisibilityButton(visibility, object.visible);
+    }
+
+    /**
+     * Refreshes the lock indicator on a row and all of its nested layer rows.
+     * @param {import('three').Object3D} object Root object whose subtree lock indicators changed.
+     */
+    refreshSubtreeRows(object) {
+        const row = this.rows.get(object.id);
+        if (row) {
+            this.refreshRow(row);
+        }
+        for (const child of object.children) {
+            if (!child.userData.isEditorHelper) {
+                this.refreshSubtreeRows(child);
+            }
+        }
+    }
+
+    /**
+     * Updates a row's lock button icon, ARIA state, and inherited lock indicator.
+     * @param {HTMLButtonElement} button Lock toggle button.
+     * @param {boolean} ownLocked Whether this node itself is locked.
+     * @param {boolean} inheritedLocked Whether an ancestor group/container is locked.
+     */
+    updateLockButton(button, ownLocked, inheritedLocked) {
+        const effectiveLocked = ownLocked || inheritedLocked;
+        button.setAttribute('aria-pressed', String(ownLocked));
+        if (inheritedLocked && !ownLocked) {
+            button.dataset.lockInherited = 'true';
+            button.title = 'Durch übergeordnete Ebene gesperrt (klicken für eigene Sperre)';
+        } else {
+            delete button.dataset.lockInherited;
+            button.title = ownLocked ? 'Entsperren (3D-Viewport)' : 'Sperren (3D-Viewport)';
+        }
+        button.firstElementChild.classList.toggle('fa-lock', effectiveLocked);
+        button.firstElementChild.classList.toggle('fa-lock-open', !effectiveLocked);
     }
 
     /**
@@ -459,6 +499,23 @@ export class Sidebar {
                     this.select(row);
                 }
                 break;
+            case 'lock': {
+                const locked = !Boolean(row.object.userData.locked);
+                if (locked) {
+                    row.object.userData.locked = true;
+                } else {
+                    delete row.object.userData.locked;
+                }
+                if (row.object.userData.isMarker && this.objects) {
+                    const record = this.objects.records.get(row.object.userData.markerId);
+                    if (record) {
+                        record.locked = locked;
+                    }
+                }
+                this.refreshSubtreeRows(row.object);
+                this.onEdit();
+                break;
+            }
             case 'visibility':
                 row.object.visible = !row.object.visible;
                 this.refreshRow(row);

@@ -68,9 +68,11 @@ export class SceneState {
                 if (!target) {
                     throw new Error('Die gespeicherten Szeneneinstellungen passen nicht zum Aufbau der Szene.');
                 }
-                const {interaction, ...baseObject} = object ?? {};
-                const {interaction: _expectedInteraction, ...baseTarget} = target;
-                if (!this.matchesShape(baseObject, baseTarget) || !this.isValidInteraction(interaction)) {
+                const {interaction, locked, ...baseObject} = object ?? {};
+                const {interaction: _expectedInteraction, locked: _expectedLocked, ...baseTarget} = target;
+                if (!this.matchesShape(baseObject, baseTarget)
+                    || !this.isValidInteraction(interaction)
+                    || (locked !== undefined && typeof locked !== 'boolean')) {
                     throw new Error('Die gespeicherten Szeneneinstellungen passen nicht zum Aufbau der Szene.');
                 }
                 if (object.type !== target.type || object.asset !== target.asset) {
@@ -159,6 +161,9 @@ export class SceneState {
         if (interaction) {
             snapshot.interaction = interaction;
         }
+        if (object.userData?.locked) {
+            snapshot.locked = true;
+        }
         return snapshot;
     }
 
@@ -218,6 +223,11 @@ export class SceneState {
             };
         } else {
             delete object.userData.interaction;
+        }
+        if (state.locked) {
+            object.userData.locked = true;
+        } else {
+            delete object.userData.locked;
         }
         if (state.light) {
             this.restoreFields(object, state.light);

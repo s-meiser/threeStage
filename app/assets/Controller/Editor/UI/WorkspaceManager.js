@@ -16,6 +16,7 @@ export class WorkspaceManager {
         onTerrainEdit,
         onInstanceEdit,
         onInstanceSelect,
+        onModelTreeChange,
         onCancelPlacement,
         signal
     }) {
@@ -38,7 +39,10 @@ export class WorkspaceManager {
             onTerrainEdit,
             onInstanceEdit,
             onInstanceSelect,
-            onModelTreeChange: () => this.sidebarTools.refreshModels(),
+            onModelTreeChange: () => {
+                this.sidebarTools.refreshModels();
+                onModelTreeChange?.();
+            },
             onCancelPlacement,
             onReveal: (object) => {
                 this.switchWorkspace('layout');

@@ -3,7 +3,13 @@ import {Visibility} from './Visibility.js';
 
 export class InstanceOutline {
 
-    constructor(scene, world, color) {
+    /**
+     * @param {import('three').Scene} scene Active scene.
+     * @param {import('../World/ScatterWorld.js').ScatterWorld | null} world Optional scatter world.
+     * @param {string} color Outline hex color.
+     * @param {number} [renderOrder=Infinity] Render order so selection stays above hover outlines.
+     */
+    constructor(scene, world, color, renderOrder = Infinity) {
         this.world = world;
         this.visibility = new Visibility();
         this.instanceMatrix = new Matrix4();
@@ -22,7 +28,7 @@ export class InstanceOutline {
         this.edges = new LineSegments(geometry, material);
         this.edges.userData.isEditorHelper = true;
         this.edges.visible = false;
-        this.edges.renderOrder = Infinity;
+        this.edges.renderOrder = renderOrder;
         this.edges.matrixAutoUpdate = false;
         this.edges.matrixWorldAutoUpdate = false;
         scene.add(this.edges);

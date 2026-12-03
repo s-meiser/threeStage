@@ -1,7 +1,7 @@
 import {Raycaster, Vector2, Vector3} from 'three';
 import {Visibility} from '../Viewport/Visibility.js';
 
-/** Places, selects, and drags Modeling objects across the terrain through the canvas. */
+/** Places, selects, hovers, and drags Modeling objects across the terrain through the canvas. */
 export class PlacementControls {
     ray = new Raycaster();
     verticalRay = new Raycaster();
@@ -14,6 +14,8 @@ export class PlacementControls {
     dragStart = null;
     /** @type {object | null} */
     drag = null;
+    /** @type {{key: string, placementId: string | null, object: import('three').Object3D | null} | null} */
+    hovered = null;
     suppressClick = false;
     templateId = null;
 
@@ -24,15 +26,19 @@ export class PlacementControls {
      * @param {import('three/addons/controls/OrbitControls.js').OrbitControls} options.orbit Camera controls.
      * @param {import('../UI/ModelingWorkspace.js').ModelingWorkspace} options.modeling Modeling palette and inspector.
      * @param {import('../Viewport/MarkerWorld.js').MarkerWorld} options.markers Rendered marker objects.
+     * @param {() => void} [options.onHoverChange] Schedules a redraw when the hovered object changes.
+     * @param {() => void} [options.onDragCommit] Records an undo snapshot after a completed drag move.
      * @param {AbortSignal} options.signal Removes input listeners when the scene closes.
      */
-    constructor({viewport, trail, orbit, modeling, markers, signal}) {
+    constructor({viewport, trail, orbit, modeling, markers, onHoverChange = null, onDragCommit = null, signal}) {
         this.viewport = viewport;
         this.hint = viewport.querySelector('[data-editor-placement-hint]');
         this.trail = trail;
         this.orbit = orbit;
         this.modeling = modeling;
         this.markers = markers;
+        this.onHoverChange = onHoverChange;
+        this.onDragCommit = onDragCommit;
         this.canvas = trail.renderer.domElement;
         modeling.onRequestPlacement = (templateId) => this.start(templateId);
         modeling.selectionTool.addEventListener('click', () => {
@@ -47,13 +53,16 @@ export class PlacementControls {
                 this.start(option.dataset.modelingTemplate);
             }
         }, {signal});
-        // Capture phase runs before OrbitControls so dragging a marker or GLB model pauses camera orbit.
+        // Capture phase runs before OrbitControls so dragging an unlocked marker or GLB model pauses camera orbit.
         this.canvas.addEventListener('pointerdown', this.onPointerDown, {capture: true, signal});
+        this.canvas.addEventListener('pointermove', this.onCanvasHover, {signal});
+        this.canvas.addEventListener('pointerleave', () => this.clearHover(), {signal});
         window.addEventListener('pointermove', this.onPointerMove, {signal});
         window.addEventListener('pointerup', this.onPointerUp, {signal});
         window.addEventListener('pointercancel', this.onPointerUp, {signal});
         this.canvas.addEventListener('click', this.click, {signal});
         signal.addEventListener('abort', () => {
+            this.clearHover();
             this.endDrag(false);
             this.finish();
         }, {once: true});
@@ -73,6 +82,7 @@ export class PlacementControls {
      * @param {string} templateId Key of the object to place.
      */
     start(templateId) {
+        this.clearHover();
         this.endDrag(false);
         this.templateId = templateId;
         this.orbit.enabled = false;
@@ -82,8 +92,9 @@ export class PlacementControls {
         this.hint.hidden = false;
     }
 
-    /** Clears the active placement or drag tool and restores camera input. */
+    /** Clears the active placement, hover, or drag tool and restores camera input. */
     finish() {
+        this.clearHover();
         this.endDrag(false);
         if (this.templateId === null) {
             return;
@@ -93,6 +104,18 @@ export class PlacementControls {
         this.orbit.enabled = true;
         delete this.viewport.dataset.placementMode;
         this.hint.hidden = true;
+    }
+
+    /**
+     * Clears the current hover highlight and cursor state.
+     */
+    clearHover() {
+        if (!this.hovered) {
+            return;
+        }
+        this.hovered = null;
+        delete this.viewport.dataset.hoverTarget;
+        this.onHoverChange?.();
     }
 
     /**
@@ -126,10 +149,13 @@ export class PlacementControls {
     }
 
     /**
-     * Resolves a draggable waypoint marker or GLB prop directly under the current ray.
-     * @returns {{kind: 'marker', markerId: string} | {kind: 'model', model: import('three').Object3D} | null}
+     * Resolves the nearest visible, unlocked Modeling target (marker, scatter instance, or GLB model) under the ray.
+     * @returns {{kind: 'marker', markerId: string, object: import('three').Object3D}
+     * | {kind: 'instance', assetId: string, placementId: string}
+     * | {kind: 'model', model: import('three').Object3D}
+     * | null}
      */
-    pickDraggableTarget() {
+    pickInteractiveTarget() {
         const {terrain, scatter, props} = this.trail;
         const batches = scatter ? [...scatter.assets.values()].flatMap(({group}) => group.children) : [];
         const candidates = [terrain, ...batches, props].filter((obj) => obj && this.visibility.isVisible(obj));
@@ -138,14 +164,25 @@ export class PlacementControls {
         const marker = this.markers?.pick(this.ray);
 
         if (marker && marker.distance <= (hit?.distance ?? Infinity)) {
-            return {kind: 'marker', markerId: marker.object.userData.markerId};
+            const {markerId} = marker.object.userData;
+            const object = this.markers.getMarkerObject(markerId);
+            if (object && !this.visibility.isLocked(object)) {
+                return {kind: 'marker', markerId, object};
+            }
+        }
+        if (hit?.instanceId !== undefined && !this.visibility.isLocked(hit.object)) {
+            const placementId = hit.object.userData.placementIds[hit.instanceId];
+            const assetId = scatter?.placements.get(placementId)?.asset;
+            if (assetId) {
+                return {kind: 'instance', assetId, placementId};
+            }
         }
         if (hit && hit.instanceId === undefined && hit.object !== terrain && props) {
             let model = hit.object;
             while (model.parent && model.parent !== props) {
                 model = model.parent;
             }
-            if (model.parent === props) {
+            if (model.parent === props && !this.visibility.isLocked(model)) {
                 return {kind: 'model', model};
             }
         }
@@ -153,7 +190,44 @@ export class PlacementControls {
     }
 
     /**
-     * Captures left-button presses on markers or GLB models so they can be dragged smoothly along the terrain.
+     * Updates the hover bounding box when moving the pointer over unlocked Modeling objects.
+     * @param {PointerEvent} event Pointer move event on the canvas.
+     */
+    onCanvasHover = (event) => {
+        if (!this.modeling.active || this.drag || this.templateId !== null || event.buttons !== 0) {
+            this.clearHover();
+            return;
+        }
+        this.updateRayFromClient(event.clientX, event.clientY);
+        const target = this.pickInteractiveTarget();
+        if (!target) {
+            this.clearHover();
+            return;
+        }
+
+        let next = null;
+        if (target.kind === 'marker' && target.markerId !== this.modeling.selectedMarkerId) {
+            next = {key: `marker:${target.markerId}`, placementId: null, object: target.object};
+        } else if (target.kind === 'model' && target.model !== this.modeling.selectedModel) {
+            next = {key: `model:${target.model.id}`, placementId: null, object: target.model};
+        } else if (target.kind === 'instance' && target.placementId !== this.modeling.selectedPlacementId) {
+            next = {key: `instance:${target.placementId}`, placementId: target.placementId, object: null};
+        }
+
+        if (!next) {
+            this.clearHover();
+            return;
+        }
+        if (this.hovered?.key === next.key) {
+            return;
+        }
+        this.hovered = next;
+        this.viewport.dataset.hoverTarget = 'true';
+        this.onHoverChange?.();
+    };
+
+    /**
+     * Captures left-button presses on unlocked markers or GLB models so they can be dragged smoothly along the terrain.
      * @param {PointerEvent} event Pointer down event on the WebGL canvas.
      */
     onPointerDown = (event) => {
@@ -164,8 +238,8 @@ export class PlacementControls {
         }
 
         this.updateRayFromClient(event.clientX, event.clientY);
-        const target = this.pickDraggableTarget();
-        if (!target) {
+        const target = this.pickInteractiveTarget();
+        if (!target || target.kind === 'instance') {
             return;
         }
 
@@ -179,7 +253,7 @@ export class PlacementControls {
         let startLocalPosition;
         if (target.kind === 'marker') {
             record = this.modeling.objects.records.get(target.markerId);
-            object = this.markers?.getMarkerObject(target.markerId);
+            object = target.object;
             if (!record || !object?.parent) {
                 return;
             }
@@ -194,6 +268,7 @@ export class PlacementControls {
             startLocalPosition = object.position.toArray();
         }
 
+        this.clearHover();
         event.stopImmediatePropagation();
         this.orbit.enabled = false;
         this.canvas.setPointerCapture?.(event.pointerId);
@@ -307,6 +382,8 @@ export class PlacementControls {
                 activeDrag.model.position.fromArray(activeDrag.startLocalPosition);
                 this.modeling.refreshModelTransform();
             }
+        } else if (!revert && activeDrag.moved) {
+            this.onDragCommit?.();
         }
 
         this.suppressClick = true;
@@ -361,27 +438,19 @@ export class PlacementControls {
         }
     }
 
-    /** Selects the nearest editable object that is in front of the terrain. */
+    /** Selects the nearest unlocked editable object that is in front of the terrain. */
     pick() {
-        const {terrain, scatter, props} = this.trail;
-        const batches = scatter ? [...scatter.assets.values()].flatMap(({group}) => group.children) : [];
-        const candidates = [terrain, ...batches, props].filter((obj) => obj && this.visibility.isVisible(obj));
-        const hit = this.ray.intersectObjects(candidates, true)
-            .find(({object}) => this.visibility.isVisible(object));
-        const marker = this.markers?.pick(this.ray);
-        if (marker && marker.distance <= (hit?.distance ?? Infinity)) {
-            this.modeling.selectMarker(marker.object.userData.markerId);
-        } else if (hit?.instanceId !== undefined) {
-            const id = hit.object.userData.placementIds[hit.instanceId];
-            this.modeling.selectInstance(scatter.placements.get(id).asset, id);
-        } else if (hit && hit.object !== terrain) {
-            let model = hit.object;
-            while (model.parent && model.parent !== props) {
-                model = model.parent;
-            }
-            if (model.parent === props) {
-                this.modeling.selectModel(model);
-            }
+        const target = this.pickInteractiveTarget();
+        if (!target) {
+            return;
+        }
+        this.clearHover();
+        if (target.kind === 'marker') {
+            this.modeling.selectMarker(target.markerId);
+        } else if (target.kind === 'instance') {
+            this.modeling.selectInstance(target.assetId, target.placementId);
+        } else if (target.kind === 'model') {
+            this.modeling.selectModel(target.model);
         }
     }
 }

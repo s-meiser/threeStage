@@ -101,7 +101,7 @@ export class MarkerWorld {
             }
         }
 
-        for (const {id, name, badge, groupId, position, rotation, scale, billboard, action, style} of records.values()) {
+        for (const {id, name, badge, groupId, position, rotation, scale, billboard, locked, action, style} of records.values()) {
             let node = this.nodes.get(id);
             if (!node) {
                 node = this.create(id);
@@ -124,6 +124,7 @@ export class MarkerWorld {
             root.position.fromArray(position);
             root.rotation.set(rx, ry, rz);
             root.scale.set(sx * style.size, sy * style.size, sz * style.size);
+            root.userData.locked = Boolean(locked);
             root.userData.interaction = action
                 ? {enabled: true, action: action.type, target: action.target, label: action.label || name}
                 : null;
@@ -221,13 +222,13 @@ export class MarkerWorld {
     }
 
     /**
-     * Finds the nearest visible marker surface under a viewport click.
+     * Finds the nearest visible, unlocked marker surface under a viewport click or hover.
      * @param {import('three').Raycaster} ray Active viewport raycaster.
      * @returns {import('three').Intersection | undefined}
      */
     pick(ray) {
         const meshes = [...this.nodes.values()]
-            .filter(({root}) => this.visibility.isVisible(root))
+            .filter(({root}) => this.visibility.isVisible(root) && !this.visibility.isLocked(root))
             .flatMap(({border, body, groundDot}) => [border, body, groundDot]);
         return ray.intersectObjects(meshes, false)[0];
     }

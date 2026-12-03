@@ -14,7 +14,7 @@ These guidelines apply to the entire **ThreeStage** repository (standalone 3D sc
   - Use 4-space indentation in PHP and JavaScript, and document classes and methods with JSDoc comments.
 - **Global Asset Library (`app/assets/models/`)**:
   - Shared web-optimized `.webp.glb` models live in category subdirectories (e.g. `nature/`, `props/`) and are registered in `app/assets/models/catalog.json` for the Modeling Asset Browser and on-demand lazy loading.
-  - Uncompressed HQ `.glb` source models are archived under `app/assets/models/hq/` and intentionally excluded from the Encore web build.
+  - Uncompressed HQ `.glb` source models are archived under `app/assets/models/hq/`, excluded from the Encore web build, and streamed on demand via `GET /editor/models/hq/{filename}` (`editor_hq_model`) for HQ archive exports.
   - Webpack Encore copies `*.webp.glb` and `catalog.json` from `app/assets/models/` to `/build/models/`.
   - Preserve 3D model license attributions in `README.md` when adding, moving, or replacing third-party models.
 - **Templates (`app/assets/Controller/Editor/Templates/`)**:

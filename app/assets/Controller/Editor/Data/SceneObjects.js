@@ -28,6 +28,7 @@ import {
  * @property {number[]} rotation Euler rotation in radians [x, y, z].
  * @property {number[]} scale Non-uniform scale factors [x, y, z].
  * @property {boolean} billboard Whether the 3D pin rotates around Y to face the camera.
+ * @property {boolean} locked Whether the marker is locked against 3D viewport selection and dragging.
  * @property {MarkerAction | null} action Optional declarative click interaction.
  * @property {typeof MARKER_STYLE} style Size and appearance of the 3D marker.
  */
@@ -58,6 +59,7 @@ export class SceneObjects {
             rotation: [0, 0, 0],
             scale: [1, 1, 1],
             billboard: false,
+            locked: false,
             action: null,
             style: {...style}
         });
@@ -129,12 +131,13 @@ export class SceneObjects {
                 || (object.rotation !== undefined && !this.isVector3(object.rotation, POSITION_LIMIT))
                 || (object.scale !== undefined && (!this.isVector3(object.scale, POSITION_LIMIT)
                     || object.scale.some((value) => value <= 0)))
-                || (object.billboard !== undefined && typeof object.billboard !== 'boolean')) {
+                || (object.billboard !== undefined && typeof object.billboard !== 'boolean')
+                || (object.locked !== undefined && typeof object.locked !== 'boolean')) {
                 throw new Error('Die Datei enthält ungültige oder doppelte Wegmarken.');
             }
             const action = this.readMarkerAction(object.action);
             ids.add(object.id);
-            const {id, type, name, badge, groupId, position, rotation, scale, billboard} = object;
+            const {id, type, name, badge, groupId, position, rotation, scale, billboard, locked} = object;
             return {
                 id,
                 type,
@@ -145,6 +148,7 @@ export class SceneObjects {
                 rotation: rotation ? [...rotation] : [0, 0, 0],
                 scale: scale ? [...scale] : [1, 1, 1],
                 billboard: Boolean(billboard),
+                locked: Boolean(locked),
                 action,
                 style: this.readMarkerStyle(object.style)
             };

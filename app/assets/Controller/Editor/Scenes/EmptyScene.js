@@ -295,9 +295,13 @@ export class EmptyScene {
                 for (const prop of [...nextProps.children]) {
                     this.props.add(prop);
                 }
+            } else if (world?.objects && !hasModelObjects && this.props) {
+                this.resources.disposeModelEdits(this.props, this.shared);
+                this.props.removeFromParent();
+                this.props = null;
             }
-            this.projectCamera = camera;
             if (camera) {
+                this.projectCamera = camera;
                 const {near, far, zoom} = camera.projection;
                 Object.assign(this.camera.object, {near, far, zoom});
                 this.camera.object.updateProjectionMatrix();

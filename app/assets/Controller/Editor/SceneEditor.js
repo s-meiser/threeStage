@@ -2,15 +2,19 @@ import {InputControls} from './Controls/InputControls.js';
 import {PlacementControls} from './Controls/PlacementControls.js';
 import {
     DEFAULT_CAMERA_POSE,
+    HISTORY_LIMIT,
+    HOVER_OUTLINE_COLOR,
     LEGACY_CAMERA_FORMAT,
     PLACEMENT_FORMAT,
     PROJECT_FILE,
     SCENE_ID,
     TEMP_PROJECT_STORAGE_KEY
 } from './Data/Constants.js';
+import {HistoryManager} from './Data/HistoryManager.js';
 import {ProjectDocument} from './Data/ProjectDocument.js';
 import {SceneGroups} from './Data/SceneGroups.js';
 import {SceneObjects} from './Data/SceneObjects.js';
+import {SceneState} from './Data/SceneState.js';
 import {ProjectFiles} from './Files/ProjectFiles.js';
 import {CameraPanel} from './Panels/CameraPanel.js';
 import {DefaultOrbitControls} from './Scenes/DefaultOrbitControls.js';
@@ -38,9 +42,13 @@ export class SceneEditor {
     objects = new SceneObjects();
     terrainOperations = new TerrainOperations();
     projectDocument = new ProjectDocument();
+    sceneState = new SceneState();
     projectFiles = new ProjectFiles();
     terrainManager = new Terrain();
     templateRegistry = new TemplateRegistry();
+    history = new HistoryManager(HISTORY_LIMIT);
+    historyReady = false;
+    isRestoringHistory = false;
 
     /**
      * Initializes the editor container and starts loading the initial scene.
@@ -84,6 +92,7 @@ export class SceneEditor {
             }
 
             this.workspace.refresh();
+            this.resetHistory();
             this.host.dataset.sceneReady = '';
             this.render();
         } catch (error) {
@@ -123,17 +132,20 @@ export class SceneEditor {
 
         const accent = getComputedStyle(this.host).getPropertyValue('--editor-accent').trim() || '#8ed8f5';
         this.instanceOutline = new InstanceOutline(this.scene.scene, this.scene.scatter, accent);
+        this.hoverOutline = new InstanceOutline(this.scene.scene, this.scene.scatter, HOVER_OUTLINE_COLOR, 999998);
         this.markers = new MarkerWorld(this.scene.scene, accent, this.groups);
 
         this.cameraPanel = new CameraPanel(cameraPanel, this.scene.camera.object, this.controls, this.schedule, signal);
         this.restoreProjectCamera();
 
-        this.sidebarTools = new Sidebar(sidebar, this.scene, this.redraw, this.mobile.matches, signal, {
+        this.sidebarTools = new Sidebar(sidebar, this.scene, this.handleSceneEdit, this.mobile.matches, signal, {
             groups: this.groups,
             objects: this.objects,
             onHierarchyChange: () => {
                 this.markers?.update(this.objects.records, this.workspace?.selectedMarkerId);
                 this.workspace?.syncHierarchy();
+                this.recordHistory();
+                this.redraw();
             }
         });
 
@@ -149,15 +161,16 @@ export class SceneEditor {
             mobile: this.mobile,
             onMarkerEdit: this.updateMarkers,
             onTerrainEdit: this.updateTerrainMesh,
-            onInstanceEdit: this.redraw,
+            onInstanceEdit: this.handleSceneEdit,
             onInstanceSelect: this.schedule,
+            onModelTreeChange: () => this.recordHistory(),
             onCancelPlacement: () => this.placement?.finish(),
             signal
         });
     }
 
     /**
-     * Initializes custom editor input handlers (WASD keyboard navigation and viewport placement picking).
+     * Initializes custom editor input handlers (WASD keyboard navigation, viewport placement, and undo/redo shortcuts).
      */
     initControls(signal) {
         this.input = new InputControls(this.controls, this.schedule, signal);
@@ -167,8 +180,11 @@ export class SceneEditor {
             orbit: this.controls,
             modeling: this.workspace.modeling,
             markers: this.markers,
+            onHoverChange: this.schedule,
+            onDragCommit: () => this.recordHistory(),
             signal
         });
+        window.addEventListener('keydown', this.handleHistoryShortcut, {signal});
     }
 
     /**
@@ -177,9 +193,13 @@ export class SceneEditor {
     initMenuBar(signal) {
         const {menu} = this.elements;
         const fileInput = menu.querySelector('[data-editor-action="open-project"]');
+        this.undoButton = menu.querySelector('[data-editor-action="undo"]');
+        this.redoButton = menu.querySelector('[data-editor-action="redo"]');
+        this.history.onChange = () => this.updateHistoryButtons();
+        this.updateHistoryButtons();
         this.populateTemplateMenu(menu);
 
-        new MenuBar(menu, {
+        this.menuBar = new MenuBar(menu, {
             'new-project': async () => {
                 localStorage.removeItem(TEMP_PROJECT_STORAGE_KEY);
                 await this.activateTemplate('empty', signal);
@@ -202,9 +222,12 @@ export class SceneEditor {
                 if (message && !signal.aborted) {
                     this.placement?.finish();
                     this.workspace.refresh();
+                    this.resetHistory();
                 }
                 return message;
             },
+            'undo': () => this.undo(),
+            'redo': () => this.redo(),
             'switch-workspace': (button) => this.workspace.switchWorkspace(button.dataset.workspace),
             'toggle-panel': (button) => this.workspace.togglePanel(button.dataset.editorPanel)
         }, signal);
@@ -259,6 +282,7 @@ export class SceneEditor {
         }
 
         this.instanceOutline?.setWorld(this.scene.scatter);
+        this.hoverOutline?.setWorld(this.scene.scatter);
         this.groups?.replace([]);
         this.objects.replace([]);
         this.terrainOperations.replace([]);
@@ -277,6 +301,7 @@ export class SceneEditor {
 
         this.workspace.switchWorkspace('layout');
         this.workspace.refresh();
+        this.resetHistory();
         this.redraw();
         return loaded.manifest.name ?? templateId;
     }
@@ -390,6 +415,14 @@ export class SceneEditor {
     };
 
     /**
+     * Records a history step after a scene or property edit and schedules a redraw.
+     */
+    handleSceneEdit = () => {
+        this.recordHistory();
+        this.redraw();
+    };
+
+    /**
      * Synchronizes 3D waypoint markers and updates the layer tree if parenting/membership changed.
      */
     updateMarkers = () => {
@@ -397,6 +430,7 @@ export class SceneEditor {
         if (structureChanged) {
             this.sidebarTools?.rebuildTree();
         }
+        this.recordHistory();
         this.redraw();
     };
 
@@ -405,8 +439,153 @@ export class SceneEditor {
      */
     updateTerrainMesh = () => {
         this.terrainManager.updateTerrain(this.scene.terrain, this.terrainOperations.records.values());
+        this.recordHistory();
         this.redraw();
     };
+
+    /**
+     * Captures the current undoable scene and editor state (excluding camera orbit pose).
+     * @returns {object}
+     */
+    captureHistorySnapshot() {
+        return {
+            world: this.sceneState.snapshotScene(this.scene),
+            placements: this.scene.scatter ? this.scene.scatter.toDocument() : null,
+            editor: {
+                ...this.objects.toDocument(),
+                groups: this.groups?.toDocument() ?? [],
+                terrain: this.terrainOperations.toDocument()
+            }
+        };
+    }
+
+    /**
+     * Initializes or resets the undo/redo stack to the current scene state.
+     */
+    resetHistory() {
+        this.historyReady = true;
+        this.history.reset(this.captureHistorySnapshot());
+    }
+
+    /**
+     * Pushes the current scene state onto the undo stack when not restoring or mid-drag.
+     */
+    recordHistory() {
+        if (!this.historyReady || this.isRestoringHistory || this.placement?.drag || !this.scene?.terrain) {
+            return;
+        }
+        this.history.push(this.captureHistorySnapshot());
+    }
+
+    /**
+     * Synchronizes the enabled/disabled state of the Bearbeiten undo/redo menu buttons.
+     */
+    updateHistoryButtons() {
+        if (this.undoButton) {
+            this.undoButton.disabled = !this.history.canUndo;
+        }
+        if (this.redoButton) {
+            this.redoButton.disabled = !this.history.canRedo;
+        }
+    }
+
+    /**
+     * Handles global Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z shortcuts outside editable text inputs.
+     * @param {KeyboardEvent} event Window keydown event.
+     */
+    handleHistoryShortcut = (event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+            return;
+        }
+        const target = event.target;
+        if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable]')) {
+            return;
+        }
+        const key = event.key.toLowerCase();
+        if (key === 'z' && !event.shiftKey) {
+            event.preventDefault();
+            void this.undo().then((message) => {
+                if (message) {
+                    this.menuBar?.showStatus(message);
+                }
+            });
+        } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+            event.preventDefault();
+            void this.redo().then((message) => {
+                if (message) {
+                    this.menuBar?.showStatus(message);
+                }
+            });
+        }
+    };
+
+    /**
+     * Undoes the most recent scene or editor change.
+     * @returns {Promise<string | undefined>}
+     */
+    async undo() {
+        const snapshot = this.history.undo();
+        if (!snapshot) {
+            return undefined;
+        }
+        await this.restoreHistorySnapshot(snapshot);
+        return 'Änderung rückgängig gemacht.';
+    }
+
+    /**
+     * Re-applies the next undone scene or editor change.
+     * @returns {Promise<string | undefined>}
+     */
+    async redo() {
+        const snapshot = this.history.redo();
+        if (!snapshot) {
+            return undefined;
+        }
+        await this.restoreHistorySnapshot(snapshot);
+        return 'Änderung wiederhergestellt.';
+    }
+
+    /**
+     * Restores a serialized undo/redo snapshot in place while preserving the user's camera orbit.
+     * @param {object} snapshot Snapshot returned by HistoryManager.undo() or redo().
+     * @returns {Promise<void>}
+     */
+    async restoreHistorySnapshot(snapshot) {
+        this.placement?.finish();
+        const prevMarkerId = this.workspace?.selectedMarkerId;
+        const prevModelKey = this.workspace?.selectedModel?.userData?.projectKey ?? null;
+        const wasModeling = Boolean(this.workspace?.isModelingActive);
+
+        this.isRestoringHistory = true;
+        try {
+            const currentPlacements = this.scene.scatter ? this.scene.scatter.toDocument() : null;
+            const placementsChanged = JSON.stringify(currentPlacements) !== JSON.stringify(snapshot.placements);
+            await this.scene.installProject({
+                camera: null,
+                world: snapshot.world,
+                placements: placementsChanged ? snapshot.placements : null
+            }, () => !this.scene.loading.signal.aborted);
+
+            this.applyEditorSection(snapshot.editor);
+            this.workspace.refresh();
+
+            if (wasModeling) {
+                if (prevMarkerId && this.objects.records.has(prevMarkerId)) {
+                    this.workspace.modeling.selectMarker(prevMarkerId);
+                } else if (prevModelKey && this.scene.props) {
+                    const restoredModel = this.scene.props.children.find(
+                        (child) => child.userData.projectKey === prevModelKey
+                    );
+                    if (restoredModel) {
+                        this.workspace.modeling.selectModel(restoredModel);
+                    }
+                }
+            }
+            this.redraw();
+        } finally {
+            this.isRestoringHistory = false;
+        }
+    }
 
     /**
      * Cleans up and logs an error if scene loading fails before abort.
@@ -541,6 +720,19 @@ export class SceneEditor {
             const outlineTarget = this.workspace?.selectedModel
                 ?? this.markers?.getMarkerObject(this.workspace?.selectedMarkerId);
             this.instanceOutline?.update(this.workspace?.selectedPlacementId, outlineTarget);
+
+            const showHover = Boolean(
+                this.workspace?.isModelingActive
+                && !this.placement?.drag
+                && this.placement?.templateId === null
+                && this.placement?.hovered
+            );
+            const hoverPlacementId = showHover ? this.placement.hovered.placementId : undefined;
+            const hoverObject = showHover ? this.placement.hovered.object : null;
+            this.hoverOutline?.update(
+                hoverPlacementId && hoverPlacementId !== this.workspace?.selectedPlacementId ? hoverPlacementId : undefined,
+                hoverObject && hoverObject !== outlineTarget ? hoverObject : null
+            );
             this.scene.render();
             this.cameraPanel?.refresh();
         }
@@ -568,6 +760,8 @@ export class SceneEditor {
         this.placement = null;
         this.instanceOutline?.dispose();
         this.instanceOutline = null;
+        this.hoverOutline?.dispose();
+        this.hoverOutline = null;
         this.markers?.dispose();
         this.markers = null;
         this.groups?.dispose();

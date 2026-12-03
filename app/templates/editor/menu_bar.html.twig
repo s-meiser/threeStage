@@ -32,7 +32,18 @@
             ]
         }
     ]},
-    {label: 'Bearbeiten', items: []},
+    {label: 'Bearbeiten', items: [
+        {
+            label: 'Rückgängig',
+            description: 'Letzte Änderung rückgängig machen (Strg+Z)',
+            action: 'undo'
+        },
+        {
+            label: 'Wiederholen',
+            description: 'Änderung wiederherstellen (Strg+Y)',
+            action: 'redo'
+        }
+    ]},
     {label: 'Rendern', items: []},
     {label: 'Fenster', align: 'end', items: editorPanels|map(panel => {
         label: panel.label, action: 'toggle-panel', panel: panel.key

@@ -174,3 +174,5 @@ export const INTERACTION_ACTIONS = new Map([
 
 /** UI constants. */
 export const STATUS_HIDE_DELAY_MS = 5000;
+export const HOVER_OUTLINE_COLOR = '#ffbd66';
+export const HISTORY_LIMIT = 50;

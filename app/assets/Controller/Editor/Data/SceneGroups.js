@@ -209,6 +209,7 @@ export class SceneGroups {
                     name: child.name || 'Gruppe',
                     parentId,
                     visible: child.visible,
+                    locked: Boolean(child.userData.locked),
                     renderOrder: child.renderOrder,
                     position: child.position.toArray(),
                     rotation: [child.rotation.x, child.rotation.y, child.rotation.z],
@@ -250,6 +251,7 @@ export class SceneGroups {
                 name: entry.name,
                 parentId: entry.parentId ?? null,
                 visible: typeof entry.visible === 'boolean' ? entry.visible : true,
+                locked: Boolean(entry.locked),
                 renderOrder: Number.isFinite(entry.renderOrder) ? entry.renderOrder : 0,
                 position: vector(entry.position, [0, 0, 0]),
                 rotation: vector(entry.rotation, [0, 0, 0]),
@@ -284,6 +286,7 @@ export class SceneGroups {
             group.scale.fromArray(entry.scale);
             group.userData.customGroupId = entry.id;
             group.userData.isCustomGroup = true;
+            group.userData.locked = Boolean(entry.locked);
             this.records.set(entry.id, {id: entry.id, name: entry.name, parentId: entry.parentId});
             this.nodes.set(entry.id, group);
         }

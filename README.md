@@ -24,11 +24,11 @@
 
 ## Highlights
 
-- **Familiar Studio Workflow** — Dedicated **Layout** and **Modeling** workspaces with a hierarchical layer outliner, custom groups & subgroups, drag-and-drop reordering, visibility toggles, and real-time property inspectors.
+- **Familiar Studio Workflow** — Dedicated **Layout** and **Modeling** workspaces with a hierarchical layer outliner, custom groups & subgroups, drag-and-drop reordering, visibility & viewport lock toggles (with inheritance), undo/redo (`Ctrl+Z` / `Ctrl+Y`), and real-time property inspectors.
 - **Procedural & Sculpted Terrain** — Combine custom heightfields, procedural path and ground textures, instanced scatter systems (grass & stones with per-layer visibility), and non-destructive terrain modifiers such as Gaussian hills.
 - **Global Asset Browser & Lazy Loading** — Browse categorized, searchable `.glb` 3D assets directly from the Modeling workspace sidebar rail (available in both `Empty` and template scenes) with on-demand loading and shared resource caching.
 - **Modular Scene Templates** — Boot into a clean wireframe `Empty` stage or load complete multi-asset worlds like `Waldweg` (`project.json`, `camera.json`, `environment.json`, `terrain.json`, `objects.json`, `placements.json`, and shared `.glb` models).
-- **Local Snapshots & Zero-Dependency ZIP Export** — Save work-in-progress instantaneously to browser `localStorage` or bundle an entire scene—including `template.json`, scene data, and only the `.glb` models actually used in the scene—into a self-contained `.zip` archive.
+- **Local Snapshots & Dual-Quality ZIP Export** — Save work-in-progress instantaneously to browser `localStorage` or export either a lightweight **Web ZIP** (procedural terrain JSONs + only used `.webp.glb` models) or a full-resolution **HQ Archive ZIP** (uncompressed HQ `.glb` sources + baked `terrain.glb`).
 - **Clean ES6 Class Architecture** — Every editor subsystem (viewport, controls, terrain, panels, serialization, and template loading) is implemented as a standalone ES6 class with centralized configuration constants.
 
 ---
@@ -41,8 +41,8 @@
 
 | Workspace | Purpose & Tools |
 | :--- | :--- |
-| **Layout** | Organize the full scene graph (`Lights`, `Landscape`, `Scatter`, `Models`, and custom user groups), toggle object/instance visibility, reorder nodes via drag-and-drop, jump directly to waypoints (`#1 - Waypoint`), and tune camera projection, fog, sky, exposure, and shadow parameters. |
-| **Modeling** | Place waypoints from the tool menu or pick `.glb` 3D assets from the categorized, searchable **Asset Browser** (loaded on demand in any scene, including `Empty`), inspect selected instances with live 3D bounding-box outlines, edit position/rotation/scale and material properties, assign objects to instance groups, and stack terrain generators. |
+| **Layout** | Organize the full scene graph (`Lights`, `Landscape`, `Scatter`, `Models`, and custom user groups), toggle object/instance visibility and 3D viewport locks (inherited by child layers), reorder nodes via drag-and-drop, jump directly to waypoints (`#1 - Waypoint`), and tune camera projection, fog, sky, exposure, and shadow parameters. |
+| **Modeling** | Place customizable 3D waypoint pins (badge text, rotation/scale, camera billboard) or pick `.glb` assets from the categorized, searchable **Asset Browser** (lazy-loaded in any scene, including `Empty`), hover & select objects with distinct 3D bounding boxes, drag objects smoothly across the terrain, scale uniformly or per-axis, configure declarative click interactions (`section`, `url`, `event`), and stack terrain generators. |
 
 ---
 
@@ -110,12 +110,12 @@ ThreeStage/
         │   └── Editor/
         │       ├── SceneEditor.js        # Core orchestrator
         │       ├── Assets/               # Asset catalog, manifest, lazy GLB loader & shared resources
-        │       ├── Data/                 # Constants, scene state, groups & validation
+        │       ├── Data/                 # Constants, undo/redo history, scene state, groups & validation
         │       ├── Scenes/               # Base scene setup
         │       ├── World/                # Lighting, props & instanced scatter
         │       ├── Terrain/              # Terrain mesh & procedural modifiers
         │       ├── Viewport/             # WebGL renderer, outlines & waypoint markers
-        │       ├── Controls/             # Orbit, WASD/QE keyboard & click placement
+        │       ├── Controls/             # Orbit, WASD/QE keyboard, placement & terrain drag-to-move
         │       ├── Panels/               # Camera, object, material, marker & terrain UI
         │       ├── UI/                   # Menu bar, layer tree sidebar, workspaces & Asset Browser
         │       ├── Files/                # Local snapshots & zero-dependency ZIP exporter
