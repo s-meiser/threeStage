@@ -538,7 +538,9 @@ export class SceneEditor {
         if (width && height) {
             this.scene.resize(width, height, this.mobile.matches, this.cameraPanel?.projectionOverrides);
             this.markers?.orientToCamera(this.scene.camera.object);
-            this.instanceOutline?.update(this.workspace?.selectedPlacementId, this.workspace?.selectedModel);
+            const outlineTarget = this.workspace?.selectedModel
+                ?? this.markers?.getMarkerObject(this.workspace?.selectedMarkerId);
+            this.instanceOutline?.update(this.workspace?.selectedPlacementId, outlineTarget);
             this.scene.render();
             this.cameraPanel?.refresh();
         }

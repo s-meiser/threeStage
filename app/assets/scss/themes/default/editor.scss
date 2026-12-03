@@ -232,6 +232,10 @@ html:has(.trail-viewer) {
         cursor: crosshair;
     }
 
+    &[data-drag-mode] canvas {
+        cursor: grabbing;
+    }
+
     &[data-placement-mode] &__hint {
         inset-inline-start: 3.75rem;
         max-width: calc(100% - 4.5rem);

@@ -14,6 +14,8 @@ export class ObjectProperties {
     constructor() {
         this.resources = new Resources();
         this.terrainManager = new Terrain();
+        /** @type {WeakMap<import('three').Object3D, boolean>} */
+        this.uniformScale = new WeakMap();
     }
 
     /**
@@ -45,7 +47,32 @@ export class ObjectProperties {
                 read: () => MathUtils.radToDeg(object.rotation[axis]),
                 write: (value) => { object.rotation[axis] = MathUtils.degToRad(value); }
             })),
-            ...AXES_LOWER.map((axis) => this.property(object.scale, axis, `Skalierung ${axis.toUpperCase()}`))
+            {
+                label: 'Gemeinsam skalieren', type: 'checkbox', contextOnly: true,
+                read: () => this.uniformScale.get(object) ?? true,
+                write: (value) => { this.uniformScale.set(object, Boolean(value)); }
+            },
+            ...AXES_LOWER.map((axis) => ({
+                label: `Skalierung ${axis.toUpperCase()}`,
+                type: 'number',
+                refresh: true,
+                read: () => object.scale[axis],
+                write: (value) => {
+                    const uniform = this.uniformScale.get(object) ?? true;
+                    if (uniform) {
+                        const previous = object.scale[axis];
+                        if (previous !== 0) {
+                            const factor = value / previous;
+                            object.scale.multiplyScalar(factor);
+                            object.scale[axis] = value;
+                        } else {
+                            object.scale.set(value, value, value);
+                        }
+                    } else {
+                        object.scale[axis] = value;
+                    }
+                }
+            }))
         ];
     }
 

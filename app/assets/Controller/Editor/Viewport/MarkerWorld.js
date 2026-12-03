@@ -1,7 +1,7 @@
 import {
-    AdditiveBlending, CanvasTexture, CircleGeometry, Color, DataTexture, EdgesGeometry, ExtrudeGeometry, Group,
-    LinearFilter, LinearMipmapLinearFilter, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial,
-    MeshStandardMaterial, PlaneGeometry, Shape, Sprite, SpriteMaterial, SRGBColorSpace, Vector3
+    AdditiveBlending, CanvasTexture, CircleGeometry, Color, DataTexture, ExtrudeGeometry, Group,
+    LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
+    Shape, Sprite, SpriteMaterial, SRGBColorSpace, Vector3
 } from 'three';
 import {MARKER_PIN_SCALE} from '../Data/Constants.js';
 import {Visibility} from './Visibility.js';
@@ -64,12 +64,6 @@ export class MarkerWorld {
             const radius = Math.hypot(x / 31.5 - 1, y / 31.5 - 1);
             return [255, 255 * Math.max(0, 1 - radius) ** 2.4];
         });
-
-        this.outline = new LineSegments(new EdgesGeometry(this.borderGeometry, 24), new LineBasicMaterial({
-            color: selectionColor, depthWrite: false, toneMapped: false
-        }));
-        this.outline.userData.isEditorHelper = true;
-        this.outline.scale.setScalar(1.03);
     }
 
     /**
@@ -178,13 +172,6 @@ export class MarkerWorld {
             }
         }
 
-        const selected = this.nodes.get(selectedId);
-        if (selected) {
-            selected.root.add(this.outline);
-        } else {
-            this.outline.removeFromParent();
-        }
-
         return structureChanged;
     }
 
@@ -222,6 +209,15 @@ export class MarkerWorld {
                 node.root.rotation.set(rx, Math.atan2(dx, dz), rz);
             }
         }
+    }
+
+    /**
+     * Returns the live Three.js root group for a marker ID, if present.
+     * @param {string | undefined} id Marker identifier.
+     * @returns {Group | null}
+     */
+    getMarkerObject(id) {
+        return id ? (this.nodes.get(id)?.root ?? null) : null;
     }
 
     /**
@@ -274,6 +270,7 @@ export class MarkerWorld {
             toneMapped: false
         }));
         groundGlow.position.y = .008;
+        groundGlow.userData.excludeFromBounds = true;
 
         const halo = new Sprite(new SpriteMaterial({
             map: this.glowTexture,
@@ -284,6 +281,7 @@ export class MarkerWorld {
         }));
         halo.position.y = (74 - 32.5) * MARKER_PIN_SCALE;
         halo.scale.set(1.05, 1.28, 1);
+        halo.userData.excludeFromBounds = true;
 
         border.userData.markerId = body.userData.markerId = groundDot.userData.markerId = id;
         root.add(halo, groundGlow, groundDot, border, body, labelFront, labelBack);
@@ -348,9 +346,6 @@ export class MarkerWorld {
      * @param {object} node Marker render bundle created by create().
      */
     remove({root, border, body, labelFront, labelBack, groundDot, groundGlow, halo}) {
-        if (this.outline.parent === root) {
-            this.outline.removeFromParent();
-        }
         root.removeFromParent();
         border.material.dispose();
         body.material.dispose();
@@ -387,7 +382,6 @@ export class MarkerWorld {
      * Releases shared mesh and texture resources and removes all marker nodes.
      */
     dispose() {
-        this.outline.removeFromParent();
         for (const node of this.nodes.values()) {
             this.remove(node);
         }
@@ -395,8 +389,6 @@ export class MarkerWorld {
             texture.dispose();
         }
         this.labelTextures.clear();
-        this.outline.geometry.dispose();
-        this.outline.material.dispose();
         this.borderGeometry.dispose();
         this.bodyGeometry.dispose();
         this.labelGeometry.dispose();

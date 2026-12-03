@@ -9,6 +9,7 @@ export class InstanceOutline {
         this.instanceMatrix = new Matrix4();
         this.boundsMatrix = new Matrix4();
         this.objectBounds = new Box3();
+        this.meshBounds = new Box3();
         this.center = new Vector3();
         this.size = new Vector3();
 
@@ -36,11 +37,14 @@ export class InstanceOutline {
     }
 
     /**
-     * Matches the current render slot after transforms, selection changes, or a batch rebuild.
+     * Matches the current render slot, model, or waypoint marker after transforms or selection changes.
+     * @param {string | undefined} id Selected scatter placement ID.
+     * @param {import('three').Object3D | null | undefined} target Selected GLB model or waypoint marker root.
      */
-    update(id, model) {
-        if (model) {
-            this.edges.visible = this.visibility.isVisible(model) && !this.objectBounds.setFromObject(model).isEmpty();
+    update(id, target) {
+        if (target) {
+            this.edges.visible = this.visibility.isVisible(target)
+                && !this.computeObjectBounds(target, this.objectBounds).isEmpty();
             if (this.edges.visible) {
                 this.objectBounds.getCenter(this.center);
                 this.objectBounds.getSize(this.size);
@@ -65,6 +69,28 @@ export class InstanceOutline {
         mesh.getMatrixAt(index, this.instanceMatrix);
         this.edges.matrixWorld.copy(mesh.matrixWorld).multiply(this.instanceMatrix).multiply(this.boundsMatrix);
         this.edges.visible = true;
+    }
+
+    /**
+     * Computes a tight world-space bounding box over visible non-helper meshes inside a target subtree.
+     * @param {import('three').Object3D} root Root object to measure.
+     * @param {Box3} target Output Box3 populated in place.
+     * @returns {Box3}
+     */
+    computeObjectBounds(root, target) {
+        target.makeEmpty();
+        root.updateWorldMatrix(true, true);
+        root.traverse((child) => {
+            if (!child.isMesh || !child.visible || child.userData.isEditorHelper || child.userData.excludeFromBounds) {
+                return;
+            }
+            if (!child.geometry.boundingBox) {
+                child.geometry.computeBoundingBox();
+            }
+            this.meshBounds.copy(child.geometry.boundingBox).applyMatrix4(child.matrixWorld);
+            target.union(this.meshBounds);
+        });
+        return target;
     }
 
     /**

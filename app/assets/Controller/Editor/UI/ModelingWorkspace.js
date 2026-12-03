@@ -42,6 +42,7 @@ export class ModelingWorkspace {
         this.trail = trail;
         this.mobile = mobile;
         this.onMarkerEdit = onMarkerEdit;
+        this.onInstanceEdit = onInstanceEdit;
         this.onCancelPlacement = onCancelPlacement;
 
         this.tools = host.querySelector('#editor-modeling-tools');
@@ -311,6 +312,22 @@ export class ModelingWorkspace {
         props.add(model);
         this.onModelTreeChange();
         this.selectModel(model);
+    }
+
+    /**
+     * Refreshes the selected marker's live inspector fields and scene mesh after dragging.
+     */
+    refreshMarkerTransform() {
+        this.markerPanel.panel.refresh();
+        this.onMarkerEdit();
+    }
+
+    /**
+     * Refreshes the selected GLB model's live inspector fields and redraws after dragging.
+     */
+    refreshModelTransform() {
+        this.modelPanel.refresh();
+        this.onInstanceEdit();
     }
 
     /**

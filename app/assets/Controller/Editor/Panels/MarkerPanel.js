@@ -15,6 +15,8 @@ export class MarkerPanel {
     constructor(root, sidebar, objects, groups, onSelect, onEdit, signal) {
         this.objects = objects;
         this.groups = groups;
+        /** @type {Map<string, boolean>} */
+        this.uniformScale = new Map();
         this.list = root.querySelector('[data-editor-marker-list]');
         this.remove = root.querySelector('[data-editor-marker-remove]').content.firstElementChild.cloneNode(true);
         this.panel = new PropertyPanel(root.querySelector('[data-editor-marker-properties]'), sidebar, () => {
@@ -136,10 +138,32 @@ export class MarkerPanel {
                 read: () => MathUtils.radToDeg(marker.rotation[index] ?? 0),
                 write: (value) => { marker.rotation[index] = MathUtils.degToRad(value); }
             })),
+            {
+                label: 'Gemeinsam skalieren', type: 'checkbox', contextOnly: true,
+                read: () => this.uniformScale.get(marker.id) ?? true,
+                write: (value) => { this.uniformScale.set(marker.id, Boolean(value)); }
+            },
             ...AXES_UPPER.map((axis, index) => ({
-                label: `Skalierung ${axis}`, type: 'number', min: .01, max: POSITION_LIMIT,
+                label: `Skalierung ${axis}`, type: 'number', min: .01, max: POSITION_LIMIT, refresh: true,
                 read: () => marker.scale[index] ?? 1,
-                write: (value) => { marker.scale[index] = value; }
+                write: (value) => {
+                    const uniform = this.uniformScale.get(marker.id) ?? true;
+                    if (uniform) {
+                        const previous = marker.scale[index] ?? 1;
+                        if (previous > 0) {
+                            const factor = value / previous;
+                            for (let i = 0; i < 3; i += 1) {
+                                marker.scale[i] = i === index
+                                    ? value
+                                    : Math.max(.01, (marker.scale[i] ?? 1) * factor);
+                            }
+                        } else {
+                            marker.scale = [value, value, value];
+                        }
+                    } else {
+                        marker.scale[index] = value;
+                    }
+                }
             })),
             {
                 label: 'Zur Kamera ausrichten', type: 'checkbox',
