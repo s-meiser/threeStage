@@ -191,7 +191,9 @@ export class SceneEditor {
                 return label ? `Vorlage „${label}“ geladen.` : undefined;
             },
             'save-temp-project': () => this.saveTemporaryProject(),
-            'export-project': (button) => this.exportProjectZip(button, signal),
+            'export-project': (button) => this.exportProjectZip(button, signal, 'web'),
+            'export-project-web': (button) => this.exportProjectZip(button, signal, 'web'),
+            'export-project-hq': (button) => this.exportProjectZip(button, signal, 'hq'),
             'save-project': () => this.saveProject(),
             'export-terrain': (button) => this.saveTerrain(button, signal),
             'choose-project': () => fileInput?.click(),
@@ -346,9 +348,13 @@ export class SceneEditor {
     }
 
     /**
-     * Exports the current project, modular JSONs, and GLB models as a template ZIP archive.
+     * Exports the current project, modular JSONs, and used GLB models as a template ZIP archive.
+     * @param {HTMLButtonElement} button Trigger button disabled while packaging.
+     * @param {AbortSignal} signal Cancels the export if the editor closes.
+     * @param {'web' | 'hq'} [quality='web'] Export quality preset ('web' or 'hq').
+     * @returns {Promise<string>}
      */
-    async exportProjectZip(button, signal) {
+    async exportProjectZip(button, signal, quality = 'web') {
         button.disabled = true;
         try {
             const {TemplateExporter} = await import('./Files/TemplateExporter.js');
@@ -360,12 +366,16 @@ export class SceneEditor {
                 groups: this.groups,
                 objects: this.objects,
                 terrainOperations: this.terrainOperations,
-                signal
+                signal,
+                quality
             });
             signal.throwIfAborted();
             const slug = (this.scene.templateId || 'projekt').replace(/[^a-z0-9_-]+/gi, '-').toLowerCase();
-            this.projectFiles.downloadBlob(zipBlob, `${slug}-vorlage.zip`);
-            return 'Projekt als ZIP-Vorlage exportiert.';
+            const suffix = quality === 'hq' ? 'hq-archiv' : 'web-vorlage';
+            this.projectFiles.downloadBlob(zipBlob, `${slug}-${suffix}.zip`);
+            return quality === 'hq'
+                ? 'Projekt als HQ-Archiv (ZIP) exportiert.'
+                : 'Projekt als Web-Vorlage (ZIP) exportiert.';
         } finally {
             button.disabled = false;
         }

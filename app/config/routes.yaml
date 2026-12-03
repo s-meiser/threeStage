@@ -9,3 +9,11 @@ controllers:
 editor:
     path: /
     controller: App\Controller\EditorController::index
+    methods: [GET]
+
+editor_hq_model:
+    path: /editor/models/hq/{filename}
+    controller: App\Controller\EditorController::hqModel
+    methods: [GET]
+    requirements:
+        filename: '[A-Za-z0-9._-]+\.glb'

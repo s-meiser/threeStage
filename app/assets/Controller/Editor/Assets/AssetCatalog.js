@@ -1,4 +1,4 @@
-import {ASSET_CATALOG_URL, MODEL_DIRECTORY} from '../Data/Constants.js';
+import {ASSET_CATALOG_URL, HQ_MODEL_DIRECTORY, MODEL_DIRECTORY} from '../Data/Constants.js';
 
 /**
  * Loads, caches, and queries global 3D model metadata from the asset catalog.
@@ -18,6 +18,8 @@ export class AssetCatalog {
      * @property {string} category Category identifier matching an AssetCategory.
      * @property {string} file File path relative to the model directory or absolute URL.
      * @property {string} url Resolved URL ready for fetch().
+     * @property {string | null} hqFile Optional uncompressed HQ GLB filename inside assets/models/hq/.
+     * @property {string | null} hqUrl Optional endpoint URL for downloading the HQ GLB source model.
      * @property {number} height Target height in scene units when placing the model.
      * @property {string} icon Font Awesome icon class rendered on the asset tile.
      * @property {string[]} tags Searchable keywords for the asset.
@@ -36,11 +38,13 @@ export class AssetCatalog {
 
     /**
      * @param {string} [catalogUrl=ASSET_CATALOG_URL] URL to the JSON catalog file.
-     * @param {string} [modelDirectory=MODEL_DIRECTORY] Base path for relative model files.
+     * @param {string} [modelDirectory=MODEL_DIRECTORY] Base path for relative web model files.
+     * @param {string} [hqModelDirectory=HQ_MODEL_DIRECTORY] Base endpoint path for HQ source models.
      */
-    constructor(catalogUrl = ASSET_CATALOG_URL, modelDirectory = MODEL_DIRECTORY) {
+    constructor(catalogUrl = ASSET_CATALOG_URL, modelDirectory = MODEL_DIRECTORY, hqModelDirectory = HQ_MODEL_DIRECTORY) {
         this.catalogUrl = catalogUrl;
         this.modelDirectory = modelDirectory;
+        this.hqModelDirectory = hqModelDirectory;
     }
 
     /**
@@ -96,6 +100,10 @@ export class AssetCatalog {
                     category: typeof entry.category === 'string' ? entry.category : 'uncategorized',
                     file: entry.file,
                     url: this.resolveAssetUrl(entry.file),
+                    hqFile: typeof entry.hqFile === 'string' && entry.hqFile.trim() ? entry.hqFile.trim() : null,
+                    hqUrl: typeof entry.hqFile === 'string' && entry.hqFile.trim()
+                        ? this.resolveAssetUrl(entry.hqFile.trim(), this.hqModelDirectory)
+                        : null,
                     height: Number.isFinite(entry.height) && entry.height > 0 ? entry.height : 1,
                     icon: typeof entry.icon === 'string' ? entry.icon : 'fa-solid fa-cube',
                     tags: Array.isArray(entry.tags) ? entry.tags.filter((tag) => typeof tag === 'string') : [],
@@ -109,14 +117,15 @@ export class AssetCatalog {
 
     /**
      * Resolves a catalog file entry to a fetchable URL.
-     * @param {string} file Relative path inside the model directory or absolute URL.
+     * @param {string} file Relative path inside the base directory or absolute URL.
+     * @param {string} [directory=this.modelDirectory] Base directory or endpoint URL.
      * @returns {string}
      */
-    resolveAssetUrl(file) {
+    resolveAssetUrl(file, directory = this.modelDirectory) {
         if (/^(?:https?:)?\//.test(file)) {
             return file;
         }
-        const base = this.modelDirectory.endsWith('/') ? this.modelDirectory : `${this.modelDirectory}/`;
+        const base = directory.endsWith('/') ? directory : `${directory}/`;
         return `${base}${file.replace(/^\/+/, '')}`;
     }
 

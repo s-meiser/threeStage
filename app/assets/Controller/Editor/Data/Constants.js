@@ -9,6 +9,7 @@ export const TEMP_PROJECT_STORAGE_KEY = 'scene-editor:temp-project';
 
 /** Asset paths. */
 export const MODEL_DIRECTORY = '/build/models/';
+export const HQ_MODEL_DIRECTORY = '/editor/models/hq/';
 export const ASSET_CATALOG_URL = '/build/models/catalog.json';
 export const TEMPLATE_DIRECTORY = '/build/editor-templates/';
 

@@ -9,8 +9,21 @@ export class TemplateExporter {
 
     /**
      * Packages the active scene, modular procedural JSON files, and used GLB models into a template ZIP archive.
+     * In 'web' mode, compressed WebP GLBs and procedural terrain JSONs are exported without a baked terrain GLB.
+     * In 'hq' mode, uncompressed HQ GLB sources (where available) and a baked Models/terrain.glb are included.
+     * @param {object} options Export context and quality preset.
+     * @param {import('../Scenes/EmptyScene.js').EmptyScene} options.scene Active scene instance.
+     * @param {import('three').Vector3} options.target Orbit camera target.
+     * @param {object} options.projectionOverrides Manual camera projection overrides.
+     * @param {import('../Data/SceneGroups.js').SceneGroups | null} options.groups Custom layer groups.
+     * @param {import('../Data/SceneObjects.js').SceneObjects} options.objects Waypoint markers store.
+     * @param {import('../Terrain/TerrainOperations.js').TerrainOperations} options.terrainOperations Terrain modifiers store.
+     * @param {AbortSignal} options.signal Cancels export fetches if the editor closes.
+     * @param {'web' | 'hq'} [options.quality='web'] Export quality preset.
+     * @returns {Promise<Blob>}
      */
-    async exportZip({scene, target, projectionOverrides, groups, objects, terrainOperations, signal}) {
+    async exportZip({scene, target, projectionOverrides, groups, objects, terrainOperations, signal, quality = 'web'}) {
+        const isHq = quality === 'hq';
         const snapshot = this.projectDocument.snapshotProject(scene, target, projectionOverrides);
         const zip = new ZipArchive();
 
@@ -45,23 +58,55 @@ export class TemplateExporter {
             zip.addJson('Scenes/placements.json', snapshot.placements);
         }
 
-        const modelsManifest = {};
-        const modelUrls = this.resolveExportModelUrls(scene);
-        for (const [key, url] of Object.entries(modelUrls)) {
-            signal.throwIfAborted();
-            const fileName = new URL(url, window.location.origin).pathname.split('/').pop() || `${key}.glb`;
-            const response = await fetch(url, {signal});
-            if (response.ok) {
-                await zip.addBinary(`Models/${fileName}`, await response.arrayBuffer());
-                modelsManifest[key] = `Models/${fileName}`;
+        if (isHq && scene.assetCatalog && !scene.assetCatalog.loaded) {
+            try {
+                await scene.assetCatalog.load(signal);
+            } catch (error) {
+                if (signal.aborted) {
+                    throw error;
+                }
             }
+        }
+
+        const modelsManifest = {};
+        const modelUrls = this.resolveExportModelUrls(scene, quality);
+        for (const [key, entry] of Object.entries(modelUrls)) {
+            signal.throwIfAborted();
+            const candidates = Array.isArray(entry) ? entry : [entry];
+            for (const url of candidates) {
+                if (!url) {
+                    continue;
+                }
+                const response = await fetch(url, {signal});
+                if (response.ok) {
+                    const fileName = new URL(url, window.location.origin).pathname.split('/').pop() || `${key}.glb`;
+                    await zip.addBinary(`Models/${fileName}`, await response.arrayBuffer());
+                    modelsManifest[key] = `Models/${fileName}`;
+                    break;
+                }
+            }
+        }
+
+        let terrainModel = null;
+        if (isHq && scene.terrain) {
+            signal.throwIfAborted();
+            const {TerrainExport} = await import('./TerrainExport.js');
+            signal.throwIfAborted();
+            const terrainBlob = await new TerrainExport().exportTerrain(scene.terrain);
+            signal.throwIfAborted();
+            await zip.addBinary('Models/terrain.glb', terrainBlob);
+            terrainModel = 'Models/terrain.glb';
         }
 
         zip.addJson('template.json', {
             id: scene.templateId ?? 'custom-template',
             name: scene.templateName ?? 'Exportierte Vorlage',
-            description: 'Aus dem 3D-Editor exportierte Vorlage',
+            description: isHq
+                ? 'Aus dem 3D-Editor exportiertes HQ-Archiv'
+                : 'Aus dem 3D-Editor exportierte Web-Vorlage',
+            exportQuality: isHq ? 'hq' : 'web',
             terrainType: scene.terrainType ?? 'flat',
+            ...(terrainModel ? {terrainModel} : {}),
             scenes: scenesManifest,
             models: modelsManifest
         });
@@ -71,13 +116,34 @@ export class TemplateExporter {
 
     /**
      * Collects fetchable URLs only for model assets actually referenced in the exported scene.
+     * In 'hq' mode, prefers catalog HQ endpoints with automatic fallback to the web-optimized URL.
      * @param {import('../Scenes/EmptyScene.js').EmptyScene} scene Active scene instance.
+     * @param {'web' | 'hq'} [quality='web'] Export quality preset.
+     * @returns {Record<string, string | string[]>}
+     */
+    resolveExportModelUrls(scene, quality = 'web') {
+        const webUrls = typeof scene.getUsedModelUrls === 'function'
+            ? scene.getUsedModelUrls()
+            : this.collectFallbackModelUrls(scene);
+
+        if (quality !== 'hq') {
+            return webUrls;
+        }
+
+        const resolved = {};
+        for (const [key, webUrl] of Object.entries(webUrls)) {
+            const hqUrl = scene.assetCatalog?.getAsset(key)?.hqUrl ?? null;
+            resolved[key] = hqUrl ? [hqUrl, webUrl] : webUrl;
+        }
+        return resolved;
+    }
+
+    /**
+     * Fallback URL resolution when a scene mock does not implement getUsedModelUrls().
+     * @param {object} scene Scene-like object.
      * @returns {Record<string, string>}
      */
-    resolveExportModelUrls(scene) {
-        if (typeof scene.getUsedModelUrls === 'function') {
-            return scene.getUsedModelUrls();
-        }
+    collectFallbackModelUrls(scene) {
         const urls = scene.modelUrls ?? {};
         const used = new Set();
         for (const child of scene.props?.children ?? []) {

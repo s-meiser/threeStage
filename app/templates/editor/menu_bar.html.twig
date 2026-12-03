@@ -17,8 +17,19 @@
         },
         {
             label: 'Exportieren',
-            description: 'Exportiert das Projekt als ZIP mit allen Eigenschaften und Modellen als Vorlage',
-            action: 'export-project'
+            description: 'Projekt als Vorlage (ZIP) exportieren',
+            subitems: [
+                {
+                    label: 'Für Web (ZIP)',
+                    description: 'WebP-Modelle & prozedurales Terrain (optimal für schnelle Ladezeiten)',
+                    action: 'export-project-web'
+                },
+                {
+                    label: 'Originalqualität / Archiv (ZIP)',
+                    description: 'HQ-Modelle (falls vorhanden) & gebackenes terrain.glb',
+                    action: 'export-project-hq'
+                }
+            ]
         }
     ]},
     {label: 'Bearbeiten', items: []},
@@ -47,7 +58,7 @@
                     <ul class="editor-menu-bar__items{% if menu.align|default('start') == 'end' %} editor-menu-bar__items--end{% endif %}">
                         {% for item in menu.items %}
                             <li>
-                                {% if item.submenu|default('') == 'templates' %}
+                                {% if item.submenu|default('') == 'templates' or item.subitems is defined %}
                                     <details class="editor-menu-bar__submenu">
                                         <summary class="editor-menu-bar__submenu-trigger"
                                             {% if item.description is defined %}title="{{ item.description }}"{% endif %}>
@@ -59,7 +70,23 @@
                                                 <small class="editor-menu-bar__item-description">{{ item.description }}</small>
                                             {% endif %}
                                         </summary>
-                                        <ul class="editor-menu-bar__subitems" data-editor-template-list></ul>
+                                        {% if item.submenu|default('') == 'templates' %}
+                                            <ul class="editor-menu-bar__subitems" data-editor-template-list></ul>
+                                        {% else %}
+                                            <ul class="editor-menu-bar__subitems">
+                                                {% for subitem in item.subitems %}
+                                                    <li>
+                                                        <button type="button" data-editor-action="{{ subitem.action }}"
+                                                            {% if subitem.description is defined %}title="{{ subitem.description }}"{% endif %}>
+                                                            <span class="editor-menu-bar__item-label">{{ subitem.label }}</span>
+                                                            {% if subitem.description is defined %}
+                                                                <small class="editor-menu-bar__item-description">{{ subitem.description }}</small>
+                                                            {% endif %}
+                                                        </button>
+                                                    </li>
+                                                {% endfor %}
+                                            </ul>
+                                        {% endif %}
                                     </details>
                                 {% else %}
                                     <button type="button" data-editor-action="{{ item.action }}"
