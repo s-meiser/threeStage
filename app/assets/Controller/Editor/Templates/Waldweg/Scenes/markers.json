@@ -1,0 +1,158 @@
+[
+    {
+        "id": "91f2eca2-f34d-44a4-9d08-103bb0b11990",
+        "type": "marker",
+        "name": "Wegmarke 1",
+        "badge": "01",
+        "groupId": null,
+        "position": [
+            2.8351864747796744,
+            0.41365598112561663,
+            2.283268890730225
+        ],
+        "rotation": [
+            0,
+            -0.2617993877991494,
+            0
+        ],
+        "scale": [
+            0.8,
+            0.8,
+            0.8
+        ],
+        "billboard": false,
+        "locked": false,
+        "action": {
+            "type": "section",
+            "target": "start",
+            "label": "Start"
+        },
+        "style": {
+            "size": 1,
+            "color": "#7b5424",
+            "texture": "none",
+            "roughness": 0.85,
+            "emissive": "#ffbd66",
+            "glow": 0.45,
+            "castShadow": false,
+            "receiveShadow": false
+        }
+    },
+    {
+        "id": "e79f6b22-4cf3-46d2-9fff-22a5bd6168f9",
+        "type": "marker",
+        "name": "Wegmarke 2",
+        "badge": "02",
+        "groupId": null,
+        "position": [
+            3.820900720935335,
+            0.7638448921310532,
+            0.45467595146243056
+        ],
+        "rotation": [
+            0,
+            -0.4188790204786391,
+            0
+        ],
+        "scale": [
+            0.8,
+            0.8,
+            0.8
+        ],
+        "billboard": false,
+        "locked": false,
+        "action": {
+            "type": "section",
+            "target": "ueber-mich",
+            "label": "Über mich"
+        },
+        "style": {
+            "size": 1,
+            "color": "#7b5424",
+            "texture": "none",
+            "roughness": 0.85,
+            "emissive": "#ffbd66",
+            "glow": 0.45,
+            "castShadow": false,
+            "receiveShadow": false
+        }
+    },
+    {
+        "id": "89054395-029f-48dc-81b3-6d0901eaa4ac",
+        "type": "marker",
+        "name": "Wegmarke 3",
+        "badge": "03",
+        "groupId": null,
+        "position": [
+            4.938395258319065,
+            1.3838249621442618,
+            -5.038320002390799
+        ],
+        "rotation": [
+            0,
+            -0.2617993877991494,
+            0
+        ],
+        "scale": [
+            0.9,
+            0.9,
+            0.9
+        ],
+        "billboard": false,
+        "locked": false,
+        "action": {
+            "type": "section",
+            "target": "projekte",
+            "label": "Projekte"
+        },
+        "style": {
+            "size": 1,
+            "color": "#7b5424",
+            "texture": "none",
+            "roughness": 0.85,
+            "emissive": "#ffbd66",
+            "glow": 0.45,
+            "castShadow": false,
+            "receiveShadow": false
+        }
+    },
+    {
+        "id": "56e10151-8eba-4f3c-8a65-71480fc840d3",
+        "type": "marker",
+        "name": "Wegmarke 4",
+        "badge": "04",
+        "groupId": null,
+        "position": [
+            3.647197460258135,
+            1.6176580655715034,
+            -10.162798357535863
+        ],
+        "rotation": [
+            0,
+            -0.08726646259971647,
+            0
+        ],
+        "scale": [
+            0.9,
+            0.9,
+            0.9
+        ],
+        "billboard": false,
+        "locked": false,
+        "action": {
+            "type": "section",
+            "target": "kontakt",
+            "label": "Kontakt"
+        },
+        "style": {
+            "size": 1,
+            "color": "#7b5424",
+            "texture": "none",
+            "roughness": 0.85,
+            "emissive": "#ffbd66",
+            "glow": 0.45,
+            "castShadow": false,
+            "receiveShadow": false
+        }
+    }
+]

@@ -33,6 +33,8 @@ export class EmptyScene {
     templateName = 'Empty';
     terrainType = 'flat';
     modelUrls = {};
+    /** @type {Record<string, {generator: string, metaUrl: string}>} */
+    proceduralModels = {};
     /** @type {AssetCatalog} */
     assetCatalog = new AssetCatalog();
     /** @type {Map<string, Promise<Group>>} */
@@ -74,23 +76,29 @@ export class EmptyScene {
      */
     async loadTemplate(templateId, isCurrent = () => !this.loading.signal.aborted) {
         const {signal} = this.loading;
-        const {manifest, terrainType, modelUrls, projectDocument, editorData} = await this.templateLoader.load(
+        const {manifest, terrainType, modelUrls, proceduralModels, projectDocument, editorData} = await this.templateLoader.load(
             templateId,
             signal
         );
         const validated = this.projectDocument.validateProject(projectDocument, true);
 
-        const [terrain, loadedModels] = await Promise.all([
+        const [terrain, loadedModels, loadedProcedural] = await Promise.all([
             this.templateLoader.createTerrain(terrainType, signal, validated.world.terrain ?? DEFAULT_TERRAIN),
-            this.modelsLoader.loadModels(modelUrls, signal)
+            this.modelsLoader.loadModels(modelUrls, signal),
+            this.loadProceduralModels(proceduralModels, signal)
         ]);
 
         if (signal.aborted || !isCurrent()) {
-            this.resources.disposeObjects(terrain.parent, loadedModels.sources);
+            this.resources.disposeObjects(terrain.parent, loadedModels.sources, loadedProcedural.sources);
             if (signal.aborted) {
                 signal.throwIfAborted();
             }
             return null;
+        }
+
+        for (const [key, model] of Object.entries(loadedProcedural.models)) {
+            loadedModels.sources.add(model);
+            loadedModels.models[key] = model;
         }
 
         this.clearTemplateResources();
@@ -98,7 +106,13 @@ export class EmptyScene {
         this.templateId = manifest.id ?? templateId;
         this.templateName = manifest.name ?? templateId;
         this.terrainType = terrainType;
-        this.modelUrls = modelUrls;
+        this.modelUrls = {
+            ...modelUrls,
+            ...Object.fromEntries(
+                Object.entries(proceduralModels ?? {}).map(([key, entry]) => [key, entry.metaUrl])
+            )
+        };
+        this.proceduralModels = {...(proceduralModels ?? {})};
         this.terrain = terrain;
         this.scene.add(terrain.parent);
 
@@ -179,6 +193,12 @@ export class EmptyScene {
             this.models[assetId] = model;
             this.resources.sharedResources(model, this.shared);
             this.modelUrls[assetId] = resolvedUrl;
+            if (catalogAsset?.kind === 'procedural') {
+                this.proceduralModels[assetId] = {
+                    generator: catalogAsset.generator ?? assetId,
+                    metaUrl: resolvedUrl
+                };
+            }
             this.projectDocument.registerModelKeys([assetId]);
             return model;
         })();
@@ -191,6 +211,35 @@ export class EmptyScene {
                 this.pendingModels.delete(assetId);
             }
         }
+    }
+
+    /**
+     * Loads a map of procedural template models in parallel and groups them for disposal.
+     * @param {Record<string, {generator: string, metaUrl: string}>} proceduralModels Procedural model entries from template.json.
+     * @param {AbortSignal} signal Cancels downloads on scene disposal.
+     * @returns {Promise<{models: Record<string, Group>, sources: Group}>}
+     */
+    async loadProceduralModels(proceduralModels, signal) {
+        const entries = Object.entries(proceduralModels ?? {});
+        const sources = new Group();
+        const models = {};
+        if (entries.length === 0) {
+            return {models, sources};
+        }
+
+        const results = await Promise.allSettled(entries.map(async ([key, {generator, metaUrl}]) => {
+            const model = await this.loadProceduralModel({id: key, generator}, metaUrl, signal);
+            sources.add(model);
+            models[key] = model;
+        }));
+        const failure = results.find((result) => result.status === 'rejected');
+        if (signal.aborted || failure) {
+            this.resources.disposeObjects(sources);
+            signal.throwIfAborted();
+            throw failure.reason;
+        }
+
+        return {models, sources};
     }
 
     /**
@@ -371,6 +420,7 @@ export class EmptyScene {
             this.sources = null;
         }
         this.models = null;
+        this.proceduralModels = {};
         this.shared = new WeakSet();
 
         if (this.lights) {

@@ -73,10 +73,14 @@ export class TemplateExporter {
         const modelUrls = this.resolveExportModelUrls(scene, quality);
         for (const [key, entry] of Object.entries(modelUrls)) {
             signal.throwIfAborted();
+            const proceduralEntry = scene.proceduralModels?.[key] ?? null;
             const catalogAsset = scene.assetCatalog?.getAsset(key);
-            if (catalogAsset?.kind === 'procedural') {
-                const metaUrl = Array.isArray(entry) ? entry[0] : entry;
-                const exported = await this.addProceduralPackage(zip, key, catalogAsset, metaUrl, signal);
+            if (proceduralEntry || catalogAsset?.kind === 'procedural') {
+                const metaUrl = proceduralEntry?.metaUrl ?? (Array.isArray(entry) ? entry[0] : entry);
+                const proceduralAsset = {
+                    generator: proceduralEntry?.generator ?? catalogAsset?.generator ?? key
+                };
+                const exported = await this.addProceduralPackage(zip, key, proceduralAsset, metaUrl, signal);
                 if (exported) {
                     proceduralModelsManifest[key] = exported;
                 }
@@ -129,7 +133,7 @@ export class TemplateExporter {
      * Packages a procedural model's metadata JSON, binary parameters, and textures into Procedural/<folder>/ in the ZIP.
      * @param {ZipArchive} zip Target ZIP archive builder.
      * @param {string} key Asset identifier.
-     * @param {import('../Assets/AssetCatalog.js').AssetEntry} asset Catalog entry for the procedural asset.
+     * @param {{generator?: string}} asset Procedural model descriptor.
      * @param {string} metaUrl Fetchable URL to the procedural asset's metadata JSON.
      * @param {AbortSignal} signal Cancels downloads if the editor closes.
      * @returns {Promise<{generator: string, meta: string} | null>}
@@ -184,6 +188,10 @@ export class TemplateExporter {
 
         const resolved = {};
         for (const [key, webUrl] of Object.entries(webUrls)) {
+            if (scene.proceduralModels?.[key]) {
+                resolved[key] = scene.proceduralModels[key].metaUrl ?? webUrl;
+                continue;
+            }
             const hqUrl = scene.assetCatalog?.getAsset(key)?.hqUrl ?? null;
             resolved[key] = hqUrl ? [hqUrl, webUrl] : webUrl;
         }

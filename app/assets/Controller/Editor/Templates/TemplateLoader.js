@@ -41,6 +41,16 @@ export class TemplateLoader {
             ])
         );
 
+        const proceduralModels = Object.fromEntries(
+            Object.entries(manifest.proceduralModels ?? {}).map(([key, entry]) => [
+                key,
+                {
+                    generator: entry.generator,
+                    metaUrl: new URL(entry.meta, manifestUrl).href
+                }
+            ])
+        );
+
         const projectDocument = {
             ...(loadedScenes.project ?? {}),
             ...(loadedScenes.assets ? {assets: loadedScenes.assets} : {}),
@@ -66,6 +76,7 @@ export class TemplateLoader {
             manifest,
             terrainType: manifest.terrainType ?? 'flat',
             modelUrls,
+            proceduralModels,
             projectDocument,
             editorData
         };

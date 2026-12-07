@@ -10,12 +10,18 @@
         "environment": "Scenes/environment.json",
         "terrain": "Scenes/terrain.json",
         "objects": "Scenes/objects.json",
+        "markers": "Scenes/markers.json",
         "placements": "Scenes/placements.json"
     },
     "models": {
-        "tree": "/build/models/nature/treea.webp.glb",
         "sign": "/build/models/props/a_welcoming_sign.webp.glb",
         "stone": "/build/models/nature/granite_stone_brown_scale_10.webp.glb",
         "grass": "/build/models/nature/meadow-grass.webp.glb"
+    },
+    "proceduralModels": {
+        "tree": {
+            "generator": "treea",
+            "meta": "/build/models/procedural/treea/treea-meta.json"
+        }
     }
 }

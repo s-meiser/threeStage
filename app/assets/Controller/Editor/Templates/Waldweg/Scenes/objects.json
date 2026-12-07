@@ -209,19 +209,19 @@
         "materials": []
     },
     "models/tree/0/0": {
-        "type": "Object3D",
+        "type": "Mesh",
         "asset": null,
         "values": {
-            "name": "Sketchfab_model",
+            "name": "Object002_bottom_0",
             "visible": true,
             "renderOrder": 0,
-            "castShadow": false,
-            "receiveShadow": false
+            "castShadow": true,
+            "receiveShadow": true
         },
         "position": [
             0,
             0,
-            0
+            0.046349562878844175
         ],
         "rotation": [
             -1.5707963267948963,
@@ -235,126 +235,10 @@
         ],
         "light": null,
         "shadow": null,
-        "materials": []
-    },
-    "models/tree/0/0/0": {
-        "type": "Object3D",
-        "asset": null,
-        "values": {
-            "name": "292550a0e39d4ddd9a1ece6dab927c7dfbx",
-            "visible": true,
-            "renderOrder": 0,
-            "castShadow": false,
-            "receiveShadow": false
-        },
-        "position": [
-            0,
-            0,
-            0
-        ],
-        "rotation": [
-            1.5707963267948963,
-            0,
-            0
-        ],
-        "scale": [
-            1,
-            1,
-            1
-        ],
-        "light": null,
-        "shadow": null,
-        "materials": []
-    },
-    "models/tree/0/0/0/0": {
-        "type": "Object3D",
-        "asset": null,
-        "values": {
-            "name": "RootNode",
-            "visible": true,
-            "renderOrder": 0,
-            "castShadow": false,
-            "receiveShadow": false
-        },
-        "position": [
-            0,
-            0,
-            0
-        ],
-        "rotation": [
-            0,
-            0,
-            0
-        ],
-        "scale": [
-            1,
-            1,
-            1
-        ],
-        "light": null,
-        "shadow": null,
-        "materials": []
-    },
-    "models/tree/0/0/0/0/0": {
-        "type": "Object3D",
-        "asset": null,
-        "values": {
-            "name": "Object002",
-            "visible": true,
-            "renderOrder": 0,
-            "castShadow": false,
-            "receiveShadow": false
-        },
-        "position": [
-            0,
-            0,
-            34.29235076904297
-        ],
-        "rotation": [
-            -1.5707963267948963,
-            0,
-            0
-        ],
-        "scale": [
-            1,
-            1,
-            1
-        ],
-        "light": null,
-        "shadow": null,
-        "materials": []
-    },
-    "models/tree/0/0/0/0/0/0": {
-        "type": "Mesh",
-        "asset": null,
-        "values": {
-            "name": "Object002_bottom_0",
-            "visible": true,
-            "renderOrder": 0,
-            "castShadow": true,
-            "receiveShadow": true
-        },
-        "position": [
-            0,
-            0,
-            0
-        ],
-        "rotation": [
-            0,
-            0,
-            0
-        ],
-        "scale": [
-            1,
-            1,
-            1
-        ],
-        "light": null,
-        "shadow": null,
         "materials": [
             {
                 "values": {
-                    "name": "bottom",
+                    "name": "",
                     "color": [
                         1,
                         1,
@@ -447,36 +331,7 @@
             }
         ]
     },
-    "models/tree/0/0/0/0/1": {
-        "type": "Object3D",
-        "asset": null,
-        "values": {
-            "name": "Object004",
-            "visible": true,
-            "renderOrder": 0,
-            "castShadow": false,
-            "receiveShadow": false
-        },
-        "position": [
-            0,
-            0,
-            34.29235076904297
-        ],
-        "rotation": [
-            -1.5707963267948963,
-            0,
-            0
-        ],
-        "scale": [
-            1,
-            1,
-            1
-        ],
-        "light": null,
-        "shadow": null,
-        "materials": []
-    },
-    "models/tree/0/0/0/0/1/0": {
+    "models/tree/0/1": {
         "type": "Mesh",
         "asset": null,
         "values": {
@@ -489,24 +344,24 @@
         "position": [
             0,
             0,
-            0
+            0.046349562878844175
         ],
         "rotation": [
-            0,
+            -1.5707963267948963,
             0,
             0
         ],
         "scale": [
-            1,
-            1,
-            1
+            0.0013516006292775273,
+            0.0013516006292775273,
+            0.0013516006292775273
         ],
         "light": null,
         "shadow": null,
         "materials": [
             {
                 "values": {
-                    "name": "branch",
+                    "name": "",
                     "color": [
                         1,
                         1,
@@ -599,11 +454,11 @@
             }
         ]
     },
-    "models/tree/0/0/0/0/2": {
-        "type": "Object3D",
+    "models/tree/0/2": {
+        "type": "Group",
         "asset": null,
         "values": {
-            "name": "Object005",
+            "name": "Object005_leaves_0",
             "visible": true,
             "renderOrder": 0,
             "castShadow": false,
@@ -612,7 +467,7 @@
         "position": [
             0,
             0,
-            34.29235076904297
+            0.046349562878844175
         ],
         "rotation": [
             -1.5707963267948963,
@@ -620,19 +475,19 @@
             0
         ],
         "scale": [
-            0.3937007784843445,
-            0.3937007784843445,
-            0.3937007784843445
+            0.0005321262199464924,
+            0.0005321262199464924,
+            0.0005321262199464924
         ],
         "light": null,
         "shadow": null,
         "materials": []
     },
-    "models/tree/0/0/0/0/2/0": {
+    "models/tree/0/2/0": {
         "type": "Mesh",
         "asset": null,
         "values": {
-            "name": "Object005_leaves_0",
+            "name": "Reconstructed leaves",
             "visible": true,
             "renderOrder": 0,
             "castShadow": true,
@@ -658,7 +513,7 @@
         "materials": [
             {
                 "values": {
-                    "name": "leaves",
+                    "name": "",
                     "color": [
                         1,
                         1,
