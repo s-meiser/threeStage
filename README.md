@@ -25,10 +25,10 @@
 ## Highlights
 
 - **Familiar Studio Workflow** — Dedicated **Layout** and **Modeling** workspaces with a hierarchical layer outliner, custom groups & subgroups, drag-and-drop reordering, visibility & viewport lock toggles (with inheritance), undo/redo (`Ctrl+Z` / `Ctrl+Y`), and real-time property inspectors.
-- **Procedural & Sculpted Terrain** — Combine custom heightfields, procedural path and ground textures, instanced scatter systems (grass & stones with per-layer visibility), and non-destructive terrain modifiers such as Gaussian hills.
-- **Global Asset Browser & Lazy Loading** — Browse categorized, searchable `.glb` 3D assets directly from the Modeling workspace sidebar rail (available in both `Empty` and template scenes) with on-demand loading and shared resource caching.
-- **Modular Scene Templates** — Boot into a clean wireframe `Empty` stage or load complete multi-asset worlds like `Waldweg` (`project.json`, `camera.json`, `environment.json`, `terrain.json`, `objects.json`, `placements.json`, and shared `.glb` models).
-- **Local Snapshots & Dual-Quality ZIP Export** — Save work-in-progress instantaneously to browser `localStorage` or export either a lightweight **Web ZIP** (procedural terrain JSONs + only used `.webp.glb` models) or a full-resolution **HQ Archive ZIP** (uncompressed HQ `.glb` sources + baked `terrain.glb`).
+- **Procedural & Sculpted Terrain** — Combine custom heightfields, procedural path and ground textures, instanced scatter systems (grass & stones with per-layer visibility), and click-to-place non-destructive terrain modifiers (such as Gaussian hills via the dedicated Terrain tool menu).
+- **Global Asset Browser, Procedural Models & Lazy Loading** — Browse categorized, searchable `.glb` and procedural 3D assets (including 3D waypoint pins and the lightweight WebGL `TreeA` curve-and-leaf reconstruction) from the Asset Browser or the categorized Cube+ add menu with on-demand loading and shared resource caching.
+- **Modular Scene Templates** — Boot into a clean wireframe `Empty` stage or load complete multi-asset worlds like `Waldweg` (`project.json`, `camera.json`, `environment.json`, `terrain.json`, `objects.json`, `markers.json`, `placements.json`, procedural `TreeA`, and shared `.glb` models).
+- **Local Snapshots & Dual-Quality ZIP Export** — Save work-in-progress instantaneously to browser `localStorage` or export either a lightweight **Web ZIP** (procedural terrain JSONs + only used `.webp.glb` and `Procedural/` asset packages) or a full-resolution **HQ Archive ZIP** (uncompressed HQ `.glb` sources, `Procedural/` packages, and baked `terrain.glb`).
 - **Clean ES6 Class Architecture** — Every editor subsystem (viewport, controls, terrain, panels, serialization, and template loading) is implemented as a standalone ES6 class with centralized configuration constants.
 
 ---
@@ -42,7 +42,7 @@
 | Workspace | Purpose & Tools |
 | :--- | :--- |
 | **Layout** | Organize the full scene graph (`Lights`, `Landscape`, `Scatter`, `Models`, and custom user groups), toggle object/instance visibility and 3D viewport locks (inherited by child layers), reorder nodes via drag-and-drop, jump directly to waypoints (`#1 - Waypoint`), and tune camera projection, fog, sky, exposure, and shadow parameters. |
-| **Modeling** | Place customizable 3D waypoint pins (badge text, rotation/scale, camera billboard) or pick `.glb` assets from the categorized, searchable **Asset Browser** (lazy-loaded in any scene, including `Empty`), hover & select objects with distinct 3D bounding boxes, drag objects smoothly across the terrain, scale uniformly or per-axis, configure declarative click interactions (`section`, `url`, `event`), and stack terrain generators. |
+| **Modeling** | Split sidebar with a compact categorized scene overview (`Models`, `Waypoints`, `Terrain`, `Scatter`) on top and a pure context inspector below. Place customizable 3D waypoint pins (badge text, rotation/scale, camera billboard), `.glb` models, or procedural reconstructions via the categorized **Cube+ menu** or searchable **Asset Browser**, sculpt the ground with the dedicated **Terrain tool button** (click-to-place Gaussian hills), hover & select with distinct 3D bounding boxes, drag objects smoothly across the terrain, scale uniformly or per-axis, and configure declarative click interactions (`section`, `url`, `event`). |
 
 ---
 
@@ -104,7 +104,7 @@ ThreeStage/
     │   ├── editor.html.twig              # Editor shell
     │   └── editor/                       # Menu bar, sidebar, tools & property panels
     └── assets/
-        ├── models/                       # Global asset library (catalog.json, categorized .webp.glb & hq/ sources)
+        ├── models/                       # Global asset library (catalog.json, .webp.glb, procedural/ & hq/ sources)
         ├── Controller/
         │   ├── scene_editor_controller.js
         │   └── Editor/
@@ -112,7 +112,7 @@ ThreeStage/
         │       ├── Assets/               # Asset catalog, manifest, lazy GLB loader & shared resources
         │       ├── Data/                 # Constants, undo/redo history, scene state, groups & validation
         │       ├── Scenes/               # Base scene setup
-        │       ├── Procedural/           # Procedural 3D models (WaypointPin, future primitives)
+        │       ├── Procedural/           # Procedural 3D models (WaypointPin & TreeA WebGL reconstruction)
         │       ├── World/                # Lighting, props, scatter, billboard & MarkerWorld
         │       ├── Terrain/              # Terrain mesh & procedural modifiers
         │       ├── Viewport/             # WebGL renderer, visibility/lock & selection/hover outlines
@@ -135,7 +135,7 @@ ThreeStage/
 - [Grass](https://skfb.ly/6TQw7) by **Fred Drabble**
 - [A Welcoming Sign](https://skfb.ly/6SN7B) by **Raneman**
 
-*Changes made: model textures were compressed to WebP (`.webp.glb`) and geometries were rescaled and positioned for real-time web rendering.*
+*Changes made: model textures were compressed to WebP (`.webp.glb`), geometries were rescaled and positioned for real-time web rendering, and `TreeA` is additionally provided as a procedural curve-and-instance reconstruction (`procedural/treea/`) using WebP textures and compressed parameters.*
 
 ### Public Domain Assets ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/))
 
