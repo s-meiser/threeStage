@@ -493,60 +493,62 @@ export class ModelingWorkspace {
     }
 
     /**
-     * Rebuilds available scatter groups, top-level templates, and categorized catalog submenus in the Cube+ menu.
+     * Rebuilds available scatter inspector options and categorized catalog submenus in the Cube+ menu.
      */
     rebuildSceneCapabilities() {
         const {scatter, assetCatalog} = this.trail;
         this.instancePanel.world = scatter;
 
-        const assets = scatter ? [...scatter.assets].map(([id, {group, label}]) => (
+        const scatterGroups = scatter ? [...scatter.assets].map(([id, {group, label}]) => (
             [id, {label: group.parent === scatter.grass ? `Gras · ${label}` : label}]
         )) : [];
 
         if (this.scatterControls) {
-            this.scatterControls.hidden = assets.length === 0;
+            this.scatterControls.hidden = scatterGroups.length === 0;
         }
         this.assetSelect.replaceChildren(
             new Option('Auswählen …', ''),
-            ...assets.map(([id, {label}]) => new Option(label, id))
+            ...scatterGroups.map(([id, {label}]) => new Option(label, id))
         );
 
-        const menuItems = [...OBJECT_TEMPLATES, ...assets].map(([id, {label}]) => {
-            const item = this.optionTemplate.content.firstElementChild.cloneNode(true);
-            const button = item.firstElementChild;
-            button.dataset.modelingTemplate = id;
-            button.textContent = label;
-            return item;
-        });
-
+        const menuItems = [];
         if (assetCatalog?.loaded && this.submenuTemplate) {
-            const models = assetCatalog.getModelAssets();
             const grouped = new Map();
-            for (const model of models) {
-                if (!grouped.has(model.category)) {
-                    grouped.set(model.category, []);
+            for (const asset of assetCatalog.getAssets()) {
+                if (!grouped.has(asset.category)) {
+                    grouped.set(asset.category, []);
                 }
-                grouped.get(model.category).push(model);
+                grouped.get(asset.category).push(asset);
             }
 
             for (const category of assetCatalog.getCategories()) {
-                const categoryModels = grouped.get(category.id);
-                if (!categoryModels?.length) {
+                const categoryAssets = grouped.get(category.id);
+                if (!categoryAssets?.length) {
                     continue;
                 }
                 const submenuItem = this.submenuTemplate.content.firstElementChild.cloneNode(true);
                 submenuItem.querySelector('.editor-modeling-tools__submenu-label').textContent = category.label;
                 const list = submenuItem.querySelector('.editor-modeling-tools__subitems');
-                list.append(...categoryModels.map((model) => {
+                list.append(...categoryAssets.map((asset) => {
                     const option = this.optionTemplate.content.firstElementChild.cloneNode(true);
                     const button = option.firstElementChild;
                     delete button.dataset.modelingTemplate;
-                    button.dataset.modelingAsset = model.id;
-                    button.textContent = model.label;
+                    button.dataset.modelingAsset = asset.id;
+                    button.textContent = asset.label;
                     return option;
                 }));
                 menuItems.push(submenuItem);
             }
+        }
+
+        if (menuItems.length === 0) {
+            menuItems.push(...[...OBJECT_TEMPLATES].map(([id, {label}]) => {
+                const item = this.optionTemplate.content.firstElementChild.cloneNode(true);
+                const button = item.firstElementChild;
+                button.dataset.modelingTemplate = id;
+                button.textContent = label;
+                return item;
+            }));
         }
 
         if (this.browserOptionTemplate) {
