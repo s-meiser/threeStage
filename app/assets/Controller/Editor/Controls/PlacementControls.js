@@ -25,7 +25,7 @@ export class PlacementControls {
      * @param {import('../Scenes/EmptyScene.js').EmptyScene} options.trail Scene to edit.
      * @param {import('three/addons/controls/OrbitControls.js').OrbitControls} options.orbit Camera controls.
      * @param {import('../UI/ModelingWorkspace.js').ModelingWorkspace} options.modeling Modeling palette and inspector.
-     * @param {import('../Viewport/MarkerWorld.js').MarkerWorld} options.markers Rendered marker objects.
+     * @param {import('../World/MarkerWorld.js').MarkerWorld} options.markers Rendered marker objects.
      * @param {() => void} [options.onHoverChange] Schedules a redraw when the hovered object changes.
      * @param {() => void} [options.onDragCommit] Records an undo snapshot after a completed drag move.
      * @param {AbortSignal} options.signal Removes input listeners when the scene closes.
@@ -42,13 +42,13 @@ export class PlacementControls {
         this.canvas = trail.renderer.domElement;
         modeling.onRequestPlacement = (templateId) => this.start(templateId);
         modeling.selectionTool.addEventListener('click', () => {
-            modeling.addMenu.open = false;
+            modeling.closeAddMenu?.();
             this.finish();
         }, {signal});
         modeling.templates.addEventListener('click', (event) => {
             const option = event.target.closest('[data-modeling-template]');
             if (option) {
-                modeling.addMenu.open = false;
+                modeling.closeAddMenu?.();
                 modeling.addTool.focus();
                 this.start(option.dataset.modelingTemplate);
             }

@@ -112,9 +112,10 @@ ThreeStage/
         │       ├── Assets/               # Asset catalog, manifest, lazy GLB loader & shared resources
         │       ├── Data/                 # Constants, undo/redo history, scene state, groups & validation
         │       ├── Scenes/               # Base scene setup
-        │       ├── World/                # Lighting, props & instanced scatter
+        │       ├── Procedural/           # Procedural 3D models (WaypointPin, future primitives)
+        │       ├── World/                # Lighting, props, scatter, billboard & MarkerWorld
         │       ├── Terrain/              # Terrain mesh & procedural modifiers
-        │       ├── Viewport/             # WebGL renderer, outlines & waypoint markers
+        │       ├── Viewport/             # WebGL renderer, visibility/lock & selection/hover outlines
         │       ├── Controls/             # Orbit, WASD/QE keyboard, placement & terrain drag-to-move
         │       ├── Panels/               # Camera, object, material, marker & terrain UI
         │       ├── UI/                   # Menu bar, layer tree sidebar, workspaces & Asset Browser
