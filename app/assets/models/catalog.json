@@ -39,6 +39,19 @@
             "thumbnail": null
         },
         {
+            "id": "tree-procedural",
+            "kind": "procedural",
+            "generator": "treea",
+            "label": "Baum (Prozedural)",
+            "category": "nature",
+            "file": "procedural/treea/treea-meta.json",
+            "hqFile": null,
+            "height": 10,
+            "icon": "fa-solid fa-tree",
+            "tags": ["wald", "pflanze", "baum", "prozedural", "kurven", "tree", "procedural"],
+            "thumbnail": null
+        },
+        {
             "id": "stone",
             "label": "Fels",
             "category": "nature",

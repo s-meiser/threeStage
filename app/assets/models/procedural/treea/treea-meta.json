@@ -1,0 +1,171 @@
+{
+    "version": 1,
+    "generator": "treea",
+    "parametersFile": "treea-parameters.bin.gz",
+    "payloadBytes": 1093872,
+    "textures": [
+        "textures/bottom-baseColorTexture.webp",
+        "textures/bottom-normalTexture.webp",
+        "textures/bottom-metallicRoughnessTexture.webp",
+        "textures/branch-baseColorTexture.webp",
+        "textures/branch-normalTexture.webp",
+        "textures/branch-metallicRoughnessTexture.webp",
+        "textures/leaves-baseColorTexture.webp",
+        "textures/leaves-normalTexture.webp",
+        "textures/leaves-metallicRoughnessTexture.webp"
+    ],
+    "tree": {
+        "name": "Sketchfab_Scene",
+        "meshes": [
+            {
+                "name": "Object002_bottom_0",
+                "matrix": [
+                    0.0013516006292775273,
+                    0,
+                    0,
+                    0,
+                    0,
+                    3.0011562774435226e-19,
+                    -0.0013516006292775273,
+                    0,
+                    0,
+                    0.0013516006292775273,
+                    3.0011562774435226e-19,
+                    0,
+                    0,
+                    0,
+                    0.046349562878844175,
+                    1
+                ],
+                "curveCount": 1,
+                "vertices": 19574,
+                "streams": {
+                    "indices": [
+                        94417,
+                        123188,
+                        105900,
+                        2
+                    ],
+                    "normal": [
+                        217605,
+                        119034,
+                        19574,
+                        8
+                    ],
+                    "tangent": [
+                        336639,
+                        117802,
+                        19574,
+                        8
+                    ],
+                    "uv": [
+                        454441,
+                        62188,
+                        19574,
+                        4
+                    ],
+                    "color": [
+                        516629,
+                        2304,
+                        19574,
+                        4
+                    ]
+                },
+                "curves": [
+                    0,
+                    96
+                ],
+                "parameters": [
+                    96,
+                    94321,
+                    19574,
+                    8
+                ]
+            },
+            {
+                "name": "Object004_branch_0",
+                "matrix": [
+                    0.0013516006292775273,
+                    0,
+                    0,
+                    0,
+                    0,
+                    3.0011562774435226e-19,
+                    -0.0013516006292775273,
+                    0,
+                    0,
+                    0.0013516006292775273,
+                    3.0011562774435226e-19,
+                    0,
+                    0,
+                    0,
+                    0.046349562878844175,
+                    1
+                ],
+                "curveCount": 318,
+                "vertices": 17911,
+                "streams": {
+                    "indices": [
+                        652761,
+                        78055,
+                        77976,
+                        2
+                    ],
+                    "normal": [
+                        730816,
+                        109751,
+                        17911,
+                        8
+                    ],
+                    "tangent": [
+                        840567,
+                        110020,
+                        17911,
+                        8
+                    ],
+                    "uv": [
+                        950587,
+                        46781,
+                        17911,
+                        4
+                    ]
+                },
+                "curves": [
+                    518933,
+                    30528
+                ],
+                "parameters": [
+                    549461,
+                    103300,
+                    17911,
+                    8
+                ]
+            }
+        ],
+        "foliage": {
+            "name": "Object005_leaves_0",
+            "matrix": [
+                0.0005321262199464924,
+                0,
+                0,
+                0,
+                0,
+                1.1815575627826922e-19,
+                -0.0005321262199464924,
+                0,
+                0,
+                0.0005321262199464924,
+                1.1815575627826922e-19,
+                0,
+                0,
+                0,
+                0.046349562878844175,
+                1
+            ],
+            "parameters": [
+                997368,
+                96504
+            ]
+        }
+    }
+}

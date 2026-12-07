@@ -58,7 +58,7 @@ export class TemplateExporter {
             zip.addJson('Scenes/placements.json', snapshot.placements);
         }
 
-        if (isHq && scene.assetCatalog && !scene.assetCatalog.loaded) {
+        if (scene.assetCatalog && !scene.assetCatalog.loaded) {
             try {
                 await scene.assetCatalog.load(signal);
             } catch (error) {
@@ -69,9 +69,19 @@ export class TemplateExporter {
         }
 
         const modelsManifest = {};
+        const proceduralModelsManifest = {};
         const modelUrls = this.resolveExportModelUrls(scene, quality);
         for (const [key, entry] of Object.entries(modelUrls)) {
             signal.throwIfAborted();
+            const catalogAsset = scene.assetCatalog?.getAsset(key);
+            if (catalogAsset?.kind === 'procedural') {
+                const metaUrl = Array.isArray(entry) ? entry[0] : entry;
+                const exported = await this.addProceduralPackage(zip, key, catalogAsset, metaUrl, signal);
+                if (exported) {
+                    proceduralModelsManifest[key] = exported;
+                }
+                continue;
+            }
             const candidates = Array.isArray(entry) ? entry : [entry];
             for (const url of candidates) {
                 if (!url) {
@@ -108,10 +118,52 @@ export class TemplateExporter {
             terrainType: scene.terrainType ?? 'flat',
             ...(terrainModel ? {terrainModel} : {}),
             scenes: scenesManifest,
-            models: modelsManifest
+            models: modelsManifest,
+            ...(Object.keys(proceduralModelsManifest).length > 0 ? {proceduralModels: proceduralModelsManifest} : {})
         });
 
         return zip.toBlob();
+    }
+
+    /**
+     * Packages a procedural model's metadata JSON, binary parameters, and textures into Procedural/<folder>/ in the ZIP.
+     * @param {ZipArchive} zip Target ZIP archive builder.
+     * @param {string} key Asset identifier.
+     * @param {import('../Assets/AssetCatalog.js').AssetEntry} asset Catalog entry for the procedural asset.
+     * @param {string} metaUrl Fetchable URL to the procedural asset's metadata JSON.
+     * @param {AbortSignal} signal Cancels downloads if the editor closes.
+     * @returns {Promise<{generator: string, meta: string} | null>}
+     */
+    async addProceduralPackage(zip, key, asset, metaUrl, signal) {
+        const resolvedMetaUrl = new URL(metaUrl, window.location.origin);
+        const metaResponse = await fetch(resolvedMetaUrl, {signal});
+        if (!metaResponse.ok) {
+            return null;
+        }
+        const meta = await metaResponse.json();
+        const folderName = (asset.generator || key).replace(/[^a-z0-9_-]+/gi, '-').toLowerCase();
+        const zipPrefix = `Procedural/${folderName}`;
+        const metaFileName = resolvedMetaUrl.pathname.split('/').pop() || `${folderName}-meta.json`;
+        const metaZipPath = `${zipPrefix}/${metaFileName}`;
+        zip.addJson(metaZipPath, meta);
+
+        const filesToBundle = [
+            ...(meta.parametersFile ? [meta.parametersFile] : []),
+            ...(Array.isArray(meta.textures) ? meta.textures : [])
+        ];
+        for (const relativePath of filesToBundle) {
+            signal.throwIfAborted();
+            const normalizedPath = String(relativePath).replace(/^\/+/, '');
+            const fileResponse = await fetch(new URL(relativePath, resolvedMetaUrl), {signal});
+            if (fileResponse.ok) {
+                await zip.addBinary(`${zipPrefix}/${normalizedPath}`, await fileResponse.arrayBuffer());
+            }
+        }
+
+        return {
+            generator: asset.generator ?? key,
+            meta: metaZipPath
+        };
     }
 
     /**

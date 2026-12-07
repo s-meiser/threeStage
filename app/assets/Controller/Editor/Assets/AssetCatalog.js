@@ -14,14 +14,15 @@ export class AssetCatalog {
     /**
      * @typedef {object} AssetEntry
      * @property {string} id Unique asset identifier used for scene serialization.
-     * @property {'model' | 'marker'} kind Asset type ('model' for GLB files, 'marker' for procedural waypoint pins).
+     * @property {'model' | 'procedural' | 'marker'} kind Asset type ('model' for GLB, 'procedural' for code-reconstructed models, 'marker' for waypoint pins).
+     * @property {string | null} generator Optional procedural generator key (e.g. 'treea') when kind is 'procedural'.
      * @property {string} label Display name shown in the Asset Browser and layer tree.
      * @property {string} category Category identifier matching an AssetCategory.
-     * @property {string | null} file File path relative to the model directory or absolute URL (null for built-in objects).
-     * @property {string | null} url Resolved URL ready for fetch() (null for built-in objects).
+     * @property {string | null} file File path relative to the model directory or absolute URL (null for built-in markers).
+     * @property {string | null} url Resolved URL ready for fetch() (null for built-in markers).
      * @property {string | null} hqFile Optional uncompressed HQ GLB filename inside assets/models/hq/.
      * @property {string | null} hqUrl Optional endpoint URL for downloading the HQ GLB source model.
-     * @property {number} height Target height in scene units when placing a GLB model.
+     * @property {number} height Target height in scene units when placing a 3D model.
      * @property {string} icon Font Awesome icon class rendered on the asset tile.
      * @property {string[]} tags Searchable keywords for the asset.
      * @property {string | null} thumbnail Optional preview thumbnail URL.
@@ -98,18 +99,22 @@ export class AssetCatalog {
                     if (!entry || typeof entry.id !== 'string') {
                         return false;
                     }
-                    const kind = entry.kind === 'marker' ? 'marker' : 'model';
+                    const kind = entry.kind === 'marker' || entry.kind === 'procedural' ? entry.kind : 'model';
                     return kind === 'marker' || typeof entry.file === 'string';
                 })
                 .map((entry) => {
-                    const kind = entry.kind === 'marker' ? 'marker' : 'model';
-                    const file = kind === 'model' && typeof entry.file === 'string' ? entry.file : null;
+                    const kind = entry.kind === 'marker' || entry.kind === 'procedural' ? entry.kind : 'model';
+                    const file = kind !== 'marker' && typeof entry.file === 'string' ? entry.file : null;
                     const hqFile = kind === 'model' && typeof entry.hqFile === 'string' && entry.hqFile.trim()
                         ? entry.hqFile.trim()
+                        : null;
+                    const generator = kind === 'procedural' && typeof entry.generator === 'string' && entry.generator.trim()
+                        ? entry.generator.trim()
                         : null;
                     return {
                         id: entry.id,
                         kind,
+                        generator,
                         label: typeof entry.label === 'string' ? entry.label : entry.id,
                         category: typeof entry.category === 'string' ? entry.category : 'uncategorized',
                         file,
@@ -159,11 +164,11 @@ export class AssetCatalog {
     }
 
     /**
-     * Returns only GLB model assets (excluding built-in procedural objects such as markers).
+     * Returns all placeable 3D model assets (both GLB models and procedural reconstructions, excluding markers).
      * @returns {AssetEntry[]}
      */
     getModelAssets() {
-        return this.assets.filter((asset) => asset.kind === 'model');
+        return this.assets.filter((asset) => asset.kind === 'model' || asset.kind === 'procedural');
     }
 
     /**

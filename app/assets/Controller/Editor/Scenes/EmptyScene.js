@@ -149,17 +149,20 @@ export class EmptyScene {
 
         const generation = this.templateGeneration;
         const loadTask = (async () => {
-            let resolvedUrl = url;
-            if (!resolvedUrl) {
+            let catalogAsset = this.assetCatalog.getAsset(assetId);
+            if (!catalogAsset && (!url || !this.assetCatalog.loaded)) {
                 await this.assetCatalog.load(signal);
                 this.projectDocument.registerModelKeys(this.assetCatalog.getModelAssets().map((entry) => entry.id));
-                resolvedUrl = this.assetCatalog.getAsset(assetId)?.url;
+                catalogAsset = this.assetCatalog.getAsset(assetId);
             }
+            const resolvedUrl = url ?? catalogAsset?.url;
             if (!resolvedUrl) {
                 throw new Error(`Unbekanntes Modell-Asset: ${assetId}`);
             }
 
-            const model = await this.modelsLoader.loadSingleModel(resolvedUrl, signal);
+            const model = catalogAsset?.kind === 'procedural'
+                ? await this.loadProceduralModel(catalogAsset, resolvedUrl, signal)
+                : await this.modelsLoader.loadSingleModel(resolvedUrl, signal);
             if (signal.aborted || generation !== this.templateGeneration) {
                 this.resources.disposeObjects(model);
                 signal.throwIfAborted();
@@ -188,6 +191,22 @@ export class EmptyScene {
                 this.pendingModels.delete(assetId);
             }
         }
+    }
+
+    /**
+     * Dynamically loads a procedural 3D model generator and reconstructs its Three.js scene group.
+     * @param {import('../Assets/AssetCatalog.js').AssetEntry} asset Catalog entry with generator metadata.
+     * @param {string} metaUrl Resolved metadata URL for the procedural asset.
+     * @param {AbortSignal} signal Cancels downloads on scene disposal.
+     * @returns {Promise<Group>}
+     */
+    async loadProceduralModel(asset, metaUrl, signal) {
+        if (asset.generator === 'treea') {
+            const {TreeAReconstruction} = await import('../Procedural/TreeA/TreeAReconstruction.js');
+            signal.throwIfAborted();
+            return new TreeAReconstruction().load(metaUrl, signal);
+        }
+        throw new Error(`Unbekannter prozeduraler Modell-Generator: ${asset.generator ?? asset.id}`);
     }
 
     /**

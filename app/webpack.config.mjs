@@ -14,7 +14,7 @@ Encore
     .copyFiles({
         from: './assets/models',
         to: 'models/[path][name].[ext]',
-        pattern: /(\.webp\.glb|catalog\.json)$/,
+        pattern: /(\.webp\.glb|\.webp|\.bin\.gz|\.json)$/,
     })
     .copyFiles({
         from: './assets/Controller/Editor/Templates',
