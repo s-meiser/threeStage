@@ -2,6 +2,11 @@
     "version": 1,
     "categories": [
         {
+            "id": "basis",
+            "label": "Basis",
+            "icon": "fa-solid fa-shapes"
+        },
+        {
             "id": "nature",
             "label": "Natur",
             "icon": "fa-solid fa-leaf"
@@ -13,6 +18,15 @@
         }
     ],
     "assets": [
+        {
+            "id": "marker",
+            "kind": "marker",
+            "label": "Wegmarke",
+            "category": "basis",
+            "icon": "fa-solid fa-location-dot",
+            "tags": ["wegmarke", "pin", "waypoint", "marker", "interaktiv"],
+            "thumbnail": null
+        },
         {
             "id": "tree",
             "label": "Baum",

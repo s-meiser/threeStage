@@ -41,11 +41,13 @@ export class ModelingWorkspace {
         this.groups = groups;
         this.trail = trail;
         this.mobile = mobile;
+        this.signal = signal;
         this.onMarkerEdit = onMarkerEdit;
         this.onInstanceEdit = onInstanceEdit;
         this.onCancelPlacement = onCancelPlacement;
 
         this.tools = host.querySelector('#editor-modeling-tools');
+        this.placementHint = host.querySelector('[data-editor-placement-hint]');
         this.inspector = host.querySelector('#editor-modeling-properties');
         this.inspectorView = this.inspector.querySelector('[data-modeling-properties-view]');
         this.inspectorToggle = host.querySelector('[data-modeling-properties-toggle]');
@@ -110,8 +112,33 @@ export class ModelingWorkspace {
         }, {signal});
 
         this.optionTemplate = this.tools.querySelector('[data-modeling-template-option]');
+        this.submenuTemplate = this.tools.querySelector('[data-modeling-submenu-template]');
+        this.browserOptionTemplate = this.tools.querySelector('[data-modeling-browser-option]');
         this.assetSelect.addEventListener('change', () => this.selectInstance(this.assetSelect.value || undefined), {signal});
         this.rebuildSceneCapabilities();
+
+        this.addMenu.addEventListener('toggle', () => {
+            if (this.addMenu.open) {
+                void this.loadCatalogForAddMenu();
+            }
+        }, {signal});
+        this.templates.addEventListener('click', (event) => {
+            const browserButton = event.target.closest('[data-modeling-open-browser]');
+            if (browserButton) {
+                this.closeAddMenu();
+                this.assetBrowser.open();
+                return;
+            }
+            const assetButton = event.target.closest('[data-modeling-asset]');
+            if (assetButton) {
+                const asset = this.trail.assetCatalog.getAsset(assetButton.dataset.modelingAsset);
+                this.closeAddMenu();
+                this.addTool.focus();
+                if (asset) {
+                    void this.prepareAssetPlacement(asset);
+                }
+            }
+        }, {signal});
 
         this.inspectorToggle.addEventListener('click', () => {
             this.inspectorOpen = !this.inspectorOpen;
@@ -119,13 +146,13 @@ export class ModelingWorkspace {
         }, {signal});
         host.ownerDocument.addEventListener('pointerdown', (event) => {
             if (!this.addMenu.contains(event.target)) {
-                this.addMenu.open = false;
+                this.closeAddMenu();
             }
         }, {signal});
         this.addMenu.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && this.addMenu.open) {
                 event.stopPropagation();
-                this.addMenu.open = false;
+                this.closeAddMenu();
                 this.addTool.focus();
             }
         }, {signal});
@@ -154,13 +181,43 @@ export class ModelingWorkspace {
     }
 
     /**
+     * Closes the Cube+ add menu and collapses any open category submenus inside it.
+     */
+    closeAddMenu() {
+        this.addMenu.open = false;
+        for (const submenu of this.addMenu.querySelectorAll('.editor-modeling-tools__submenu[open]')) {
+            submenu.open = false;
+        }
+    }
+
+    /**
+     * Loads catalog metadata once so the Cube+ menu can display categorized model submenus without preloading GLBs.
+     * @returns {Promise<void>}
+     */
+    async loadCatalogForAddMenu() {
+        if (this.trail.assetCatalog.loaded) {
+            return;
+        }
+        try {
+            await this.trail.assetCatalog.load(this.signal);
+            if (!this.signal?.aborted) {
+                this.rebuildSceneCapabilities();
+            }
+        } catch {
+            // Keep basic menu items usable even if the catalog request fails.
+        }
+    }
+
+    /**
      * Activates or deactivates the Modeling workspace UI.
      * @param {boolean} active Whether the Modeling workspace is currently active.
      */
     setActive(active) {
         this.active = active;
-        if (!active) {
-            this.addMenu.open = false;
+        if (active) {
+            void this.loadCatalogForAddMenu();
+        } else {
+            this.closeAddMenu();
             this.assetBrowser.close();
         }
         this.updatePanels();
@@ -174,7 +231,12 @@ export class ModelingWorkspace {
     setPlacing(placing, templateId = null) {
         this.placing = placing;
         this.selectionTool.setAttribute('aria-pressed', !placing);
-        const assetId = placing && templateId?.startsWith('asset:') ? templateId.slice('asset:'.length) : null;
+        let assetId = null;
+        if (placing && templateId) {
+            assetId = templateId.startsWith('asset:')
+                ? templateId.slice('asset:'.length)
+                : (OBJECT_TEMPLATES.has(templateId) ? templateId : null);
+        }
         this.assetBrowser.setSelectedAsset(assetId);
         if (placing && this.mobile.matches) {
             this.assetBrowser.close();
@@ -197,14 +259,34 @@ export class ModelingWorkspace {
     }
 
     /**
-     * Loads a global catalog asset on demand and arms viewport click placement.
+     * Prepares a catalog asset (built-in marker or lazy-loaded GLB model) and arms viewport click placement.
      * @param {import('../Assets/AssetCatalog.js').AssetEntry} asset Selected catalog entry.
      * @returns {Promise<void>}
      */
     async prepareAssetPlacement(asset) {
-        await this.trail.ensureModel(asset.id, asset.url);
-        this.addMenu.open = false;
-        this.onRequestPlacement?.(`asset:${asset.id}`);
+        if (asset.kind === 'marker') {
+            this.closeAddMenu();
+            this.onRequestPlacement?.(asset.id);
+            return;
+        }
+        const needsDownload = !this.trail.models?.[asset.id];
+        if (needsDownload && this.placementHint) {
+            this.placementHint.textContent = `„${asset.label}“ wird geladen …`;
+            this.placementHint.hidden = false;
+        }
+        try {
+            await this.trail.ensureModel(asset.id, asset.url);
+            if (this.signal?.aborted) {
+                return;
+            }
+            this.closeAddMenu();
+            this.onRequestPlacement?.(`asset:${asset.id}`);
+        } catch (error) {
+            if (needsDownload && this.placementHint && !this.placing) {
+                this.placementHint.hidden = true;
+            }
+            throw error;
+        }
     }
 
     /**
@@ -411,10 +493,10 @@ export class ModelingWorkspace {
     }
 
     /**
-     * Rebuilds available scatter groups and add-menu templates after loading a new scene template.
+     * Rebuilds available scatter groups, top-level templates, and categorized catalog submenus in the Cube+ menu.
      */
     rebuildSceneCapabilities() {
-        const {scatter} = this.trail;
+        const {scatter, assetCatalog} = this.trail;
         this.instancePanel.world = scatter;
 
         const assets = scatter ? [...scatter.assets].map(([id, {group, label}]) => (
@@ -429,13 +511,49 @@ export class ModelingWorkspace {
             ...assets.map(([id, {label}]) => new Option(label, id))
         );
 
-        this.templates.replaceChildren(...[...OBJECT_TEMPLATES, ...assets].map(([id, {label}]) => {
+        const menuItems = [...OBJECT_TEMPLATES, ...assets].map(([id, {label}]) => {
             const item = this.optionTemplate.content.firstElementChild.cloneNode(true);
             const button = item.firstElementChild;
             button.dataset.modelingTemplate = id;
             button.textContent = label;
             return item;
-        }));
+        });
+
+        if (assetCatalog?.loaded && this.submenuTemplate) {
+            const models = assetCatalog.getModelAssets();
+            const grouped = new Map();
+            for (const model of models) {
+                if (!grouped.has(model.category)) {
+                    grouped.set(model.category, []);
+                }
+                grouped.get(model.category).push(model);
+            }
+
+            for (const category of assetCatalog.getCategories()) {
+                const categoryModels = grouped.get(category.id);
+                if (!categoryModels?.length) {
+                    continue;
+                }
+                const submenuItem = this.submenuTemplate.content.firstElementChild.cloneNode(true);
+                submenuItem.querySelector('.editor-modeling-tools__submenu-label').textContent = category.label;
+                const list = submenuItem.querySelector('.editor-modeling-tools__subitems');
+                list.append(...categoryModels.map((model) => {
+                    const option = this.optionTemplate.content.firstElementChild.cloneNode(true);
+                    const button = option.firstElementChild;
+                    delete button.dataset.modelingTemplate;
+                    button.dataset.modelingAsset = model.id;
+                    button.textContent = model.label;
+                    return option;
+                }));
+                menuItems.push(submenuItem);
+            }
+        }
+
+        if (this.browserOptionTemplate) {
+            menuItems.push(this.browserOptionTemplate.content.firstElementChild.cloneNode(true));
+        }
+
+        this.templates.replaceChildren(...menuItems);
     }
 
     /**

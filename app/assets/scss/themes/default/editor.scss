@@ -386,9 +386,10 @@ html:has(.trail-viewer) {
     &__options {
         position: absolute;
         inset: 0 auto auto calc(100% + .35rem);
-        min-width: 8rem;
+        min-width: 10.5rem;
         max-height: calc(100dvh - 9rem);
         overflow-y: auto;
+        scrollbar-width: thin;
         margin: 0;
         padding: .25rem;
         list-style: none;
@@ -403,10 +404,71 @@ html:has(.trail-viewer) {
             text-align: start;
             font: inherit;
             font-size: .75rem;
+            white-space: nowrap;
+            cursor: pointer;
 
             &:hover {
                 background: #36393e;
             }
+        }
+    }
+
+    &__submenu-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .6rem;
+        width: 100%;
+        padding: .4rem .55rem;
+        border-radius: .2rem;
+        font-size: .75rem;
+        white-space: nowrap;
+        cursor: pointer;
+        list-style: none;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &:hover {
+            background: #36393e;
+        }
+
+        i {
+            font-size: .62rem;
+            color: #9ea4aa;
+            transition: transform .15s ease;
+        }
+    }
+
+    &__submenu[open] > &__submenu-trigger i {
+        transform: rotate(90deg);
+    }
+
+    &__subitems {
+        margin: .15rem 0 .2rem;
+        padding: .15rem 0 .15rem .55rem;
+        border-top: 1px solid #32363b;
+        border-bottom: 1px solid #32363b;
+        background: #181a1d;
+        list-style: none;
+    }
+
+    &__divider {
+        margin-top: .2rem;
+        padding-top: .2rem;
+        border-top: 1px solid #32363b;
+    }
+
+    &__browser-link {
+        display: flex;
+        align-items: center;
+        gap: .45rem;
+        color: #cfd5db !important;
+
+        i {
+            font-size: .7rem;
+            color: #9ea4aa;
         }
     }
 

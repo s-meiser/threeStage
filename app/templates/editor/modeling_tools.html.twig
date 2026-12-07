@@ -13,4 +13,23 @@
     <template data-modeling-template-option>
         <li><button type="button" data-modeling-template></button></li>
     </template>
+    <template data-modeling-submenu-template>
+        <li>
+            <details class="editor-modeling-tools__submenu">
+                <summary class="editor-modeling-tools__submenu-trigger">
+                    <span class="editor-modeling-tools__submenu-label"></span>
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </summary>
+                <ul class="editor-modeling-tools__subitems"></ul>
+            </details>
+        </li>
+    </template>
+    <template data-modeling-browser-option>
+        <li class="editor-modeling-tools__divider">
+            <button type="button" class="editor-modeling-tools__browser-link" data-modeling-open-browser>
+                <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+                <span>Asset-Browser …</span>
+            </button>
+        </li>
+    </template>
 </div>

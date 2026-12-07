@@ -152,7 +152,7 @@ export class EmptyScene {
             let resolvedUrl = url;
             if (!resolvedUrl) {
                 await this.assetCatalog.load(signal);
-                this.projectDocument.registerModelKeys(this.assetCatalog.getAssets().map((entry) => entry.id));
+                this.projectDocument.registerModelKeys(this.assetCatalog.getModelAssets().map((entry) => entry.id));
                 resolvedUrl = this.assetCatalog.getAsset(assetId)?.url;
             }
             if (!resolvedUrl) {
@@ -232,7 +232,7 @@ export class EmptyScene {
     async applyProject(document, isCurrent = () => !this.loading.signal.aborted) {
         try {
             await this.assetCatalog.load(this.loading.signal);
-            this.projectDocument.registerModelKeys(this.assetCatalog.getAssets().map((entry) => entry.id));
+            this.projectDocument.registerModelKeys(this.assetCatalog.getModelAssets().map((entry) => entry.id));
         } catch (error) {
             if (this.loading.signal.aborted) {
                 throw error;

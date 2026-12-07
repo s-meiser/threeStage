@@ -14,13 +14,14 @@ export class AssetCatalog {
     /**
      * @typedef {object} AssetEntry
      * @property {string} id Unique asset identifier used for scene serialization.
+     * @property {'model' | 'marker'} kind Asset type ('model' for GLB files, 'marker' for procedural waypoint pins).
      * @property {string} label Display name shown in the Asset Browser and layer tree.
      * @property {string} category Category identifier matching an AssetCategory.
-     * @property {string} file File path relative to the model directory or absolute URL.
-     * @property {string} url Resolved URL ready for fetch().
+     * @property {string | null} file File path relative to the model directory or absolute URL (null for built-in objects).
+     * @property {string | null} url Resolved URL ready for fetch() (null for built-in objects).
      * @property {string | null} hqFile Optional uncompressed HQ GLB filename inside assets/models/hq/.
      * @property {string | null} hqUrl Optional endpoint URL for downloading the HQ GLB source model.
-     * @property {number} height Target height in scene units when placing the model.
+     * @property {number} height Target height in scene units when placing a GLB model.
      * @property {string} icon Font Awesome icon class rendered on the asset tile.
      * @property {string[]} tags Searchable keywords for the asset.
      * @property {string | null} thumbnail Optional preview thumbnail URL.
@@ -71,7 +72,7 @@ export class AssetCatalog {
      * @returns {Promise<AssetCatalog>}
      */
     async fetchCatalog(signal) {
-        const response = await fetch(this.catalogUrl, {signal});
+        const response = await fetch(this.catalogUrl, {signal, cache: 'no-cache'});
         if (!response.ok) {
             throw new Error(`Asset-Katalog konnte nicht geladen werden (${response.status}).`);
         }
@@ -93,22 +94,34 @@ export class AssetCatalog {
 
         this.assets = Array.isArray(data?.assets)
             ? data.assets
-                .filter((entry) => entry && typeof entry.id === 'string' && typeof entry.file === 'string')
-                .map((entry) => ({
-                    id: entry.id,
-                    label: typeof entry.label === 'string' ? entry.label : entry.id,
-                    category: typeof entry.category === 'string' ? entry.category : 'uncategorized',
-                    file: entry.file,
-                    url: this.resolveAssetUrl(entry.file),
-                    hqFile: typeof entry.hqFile === 'string' && entry.hqFile.trim() ? entry.hqFile.trim() : null,
-                    hqUrl: typeof entry.hqFile === 'string' && entry.hqFile.trim()
-                        ? this.resolveAssetUrl(entry.hqFile.trim(), this.hqModelDirectory)
-                        : null,
-                    height: Number.isFinite(entry.height) && entry.height > 0 ? entry.height : 1,
-                    icon: typeof entry.icon === 'string' ? entry.icon : 'fa-solid fa-cube',
-                    tags: Array.isArray(entry.tags) ? entry.tags.filter((tag) => typeof tag === 'string') : [],
-                    thumbnail: typeof entry.thumbnail === 'string' ? entry.thumbnail : null
-                }))
+                .filter((entry) => {
+                    if (!entry || typeof entry.id !== 'string') {
+                        return false;
+                    }
+                    const kind = entry.kind === 'marker' ? 'marker' : 'model';
+                    return kind === 'marker' || typeof entry.file === 'string';
+                })
+                .map((entry) => {
+                    const kind = entry.kind === 'marker' ? 'marker' : 'model';
+                    const file = kind === 'model' && typeof entry.file === 'string' ? entry.file : null;
+                    const hqFile = kind === 'model' && typeof entry.hqFile === 'string' && entry.hqFile.trim()
+                        ? entry.hqFile.trim()
+                        : null;
+                    return {
+                        id: entry.id,
+                        kind,
+                        label: typeof entry.label === 'string' ? entry.label : entry.id,
+                        category: typeof entry.category === 'string' ? entry.category : 'uncategorized',
+                        file,
+                        url: file ? this.resolveAssetUrl(file) : null,
+                        hqFile,
+                        hqUrl: hqFile ? this.resolveAssetUrl(hqFile, this.hqModelDirectory) : null,
+                        height: Number.isFinite(entry.height) && entry.height > 0 ? entry.height : 1,
+                        icon: typeof entry.icon === 'string' ? entry.icon : 'fa-solid fa-cube',
+                        tags: Array.isArray(entry.tags) ? entry.tags.filter((tag) => typeof tag === 'string') : [],
+                        thumbnail: typeof entry.thumbnail === 'string' ? entry.thumbnail : null
+                    };
+                })
             : [];
 
         this.assetsById = new Map(this.assets.map((asset) => [asset.id, asset]));
@@ -143,6 +156,14 @@ export class AssetCatalog {
      */
     getAssets() {
         return this.assets;
+    }
+
+    /**
+     * Returns only GLB model assets (excluding built-in procedural objects such as markers).
+     * @returns {AssetEntry[]}
+     */
+    getModelAssets() {
+        return this.assets.filter((asset) => asset.kind === 'model');
     }
 
     /**
