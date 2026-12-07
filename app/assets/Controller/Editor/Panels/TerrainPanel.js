@@ -13,25 +13,12 @@ export class TerrainPanel {
      */
     constructor(root, sidebar, terrain, onSelect, onEdit, signal) {
         this.terrain = terrain;
-        this.section = root.querySelector('[data-editor-terrain-section]');
-        this.templateSelect = root.querySelector('[data-editor-terrain-template]');
-        this.addButton = root.querySelector('[data-editor-terrain-add]');
+        this.section = root.querySelector('[data-modeling-group="terrain"]');
         this.list = root.querySelector('[data-editor-terrain-list]');
         this.remove = root.querySelector('[data-editor-terrain-remove]').content.firstElementChild.cloneNode(true);
-        this.templateSelect.replaceChildren(
-            ...[...TERRAIN_GENERATORS].map(([key, {label}]) => new Option(label, key))
-        );
         this.panel = new PropertyPanel(root.querySelector('[data-editor-terrain-properties]'), sidebar, onEdit, signal);
         this.refresh();
 
-        this.addButton.addEventListener('click', () => {
-            const id = this.terrain.add(this.templateSelect.value);
-            this.id = id;
-            this.refresh();
-            onEdit();
-            onSelect(id);
-            this.rows.get(id)?.focus();
-        }, {signal});
         this.list.addEventListener('click', (event) => {
             const button = event.target.closest('[data-terrain-id]');
             if (button) {
@@ -47,7 +34,7 @@ export class TerrainPanel {
             this.refresh();
             onEdit();
             onSelect(next);
-            (this.rows.get(next) ?? this.addButton).focus();
+            this.rows.get(next)?.focus();
         }, {signal});
     }
 
@@ -80,7 +67,7 @@ export class TerrainPanel {
         this.id = this.rows.has(id) ? id : undefined;
         this.rows.get(this.id)?.setAttribute('aria-pressed', 'true');
         const operation = this.terrain.records.get(this.id);
-        if (operation) {
+        if (operation && this.section) {
             this.section.open = true;
         }
         this.panel.show(operation ? [{

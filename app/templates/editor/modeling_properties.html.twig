@@ -10,43 +10,89 @@
             </svg>
         </button>
     </div>
-    <section class="editor-sidebar__view" data-modeling-properties-view>
-        <h2>Modeling-Eigenschaften</h2>
-        <nav class="editor-modeling-path" data-modeling-breadcrumb aria-label="Pfad zur Auswahl" tabindex="-1" hidden></nav>
-        <div class="editor-placement__controls" data-modeling-scatter-controls hidden>
-            <label class="editor-inspector__field">
-                <span>Instanzgruppe</span>
-                <select data-modeling-placement-asset>
-                    <option value="">Auswählen …</option>
-                </select>
-            </label>
+    <section class="editor-sidebar__view editor-modeling-properties__view" data-modeling-properties-view>
+        <h2>Modeling</h2>
+
+        <div class="editor-modeling-overview" data-modeling-overview aria-label="Szenen-Übersicht">
+            <details class="editor-modeling-overview__group" data-modeling-group="models" open hidden>
+                <summary class="editor-modeling-overview__summary">
+                    <span class="editor-modeling-overview__label">
+                        <i class="fa-solid fa-chevron-right editor-modeling-overview__chevron" aria-hidden="true"></i>
+                        <i class="fa-solid fa-cube" aria-hidden="true"></i>
+                        <span>Modelle</span>
+                    </span>
+                    <span class="editor-modeling-overview__count" data-modeling-count="models">0</span>
+                </summary>
+                <ul class="editor-modeling-overview__list" data-editor-model-list aria-label="Modelle"></ul>
+            </details>
+
+            <details class="editor-modeling-overview__group" data-modeling-group="markers" open hidden>
+                <summary class="editor-modeling-overview__summary">
+                    <span class="editor-modeling-overview__label">
+                        <i class="fa-solid fa-chevron-right editor-modeling-overview__chevron" aria-hidden="true"></i>
+                        <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+                        <span>Wegmarken</span>
+                    </span>
+                    <span class="editor-modeling-overview__count" data-modeling-count="markers">0</span>
+                </summary>
+                <ul class="editor-modeling-overview__list" data-editor-marker-list aria-label="Wegmarken"></ul>
+            </details>
+
+            <details class="editor-modeling-overview__group" data-modeling-group="terrain" open hidden>
+                <summary class="editor-modeling-overview__summary">
+                    <span class="editor-modeling-overview__label">
+                        <i class="fa-solid fa-chevron-right editor-modeling-overview__chevron" aria-hidden="true"></i>
+                        <i class="fa-solid fa-mountain" aria-hidden="true"></i>
+                        <span>Gelände</span>
+                    </span>
+                    <span class="editor-modeling-overview__count" data-modeling-count="terrain">0</span>
+                </summary>
+                <ul class="editor-modeling-overview__list" data-editor-terrain-list aria-label="Gelände-Einträge"></ul>
+            </details>
+
+            <details class="editor-modeling-overview__group" data-modeling-group="scatter" hidden>
+                <summary class="editor-modeling-overview__summary">
+                    <span class="editor-modeling-overview__label">
+                        <i class="fa-solid fa-chevron-right editor-modeling-overview__chevron" aria-hidden="true"></i>
+                        <i class="fa-solid fa-seedling" aria-hidden="true"></i>
+                        <span>Streuobjekte</span>
+                    </span>
+                    <span class="editor-modeling-overview__count" data-modeling-count="scatter">0</span>
+                </summary>
+                <ul class="editor-modeling-overview__list" data-editor-scatter-list aria-label="Streuobjekte"></ul>
+            </details>
+
+            <p class="editor-modeling-overview__empty" data-modeling-overview-empty hidden>
+                Noch keine Objekte in der Szene. Nutze die Werkzeuge links, um Modelle, Wegmarken oder Geländeformen hinzuzufügen.
+            </p>
         </div>
-        <ul class="editor-layers editor-marker-list" data-editor-marker-list aria-label="Wegmarken"></ul>
-        <div class="editor-panel__section" data-editor-instance-panel hidden>
-            <div data-editor-instance-properties></div>
-            <p class="editor-modeling-properties__empty" data-editor-instance-empty hidden>Keine Instanzen vorhanden.</p>
-            <div class="editor-placement__controls" data-editor-texture-controls hidden>
-                <label class="editor-placement__file">
-                    <span>Textur hinzufügen</span>
-                    <input type="file" data-editor-instance-texture accept="image/png,image/jpeg,image/webp,image/avif,image/gif">
-                </label>
-                <p class="editor-placement__message" data-editor-texture-status role="status"></p>
+
+        <div class="editor-modeling-inspector" data-modeling-inspector aria-label="Eigenschaften der Auswahl">
+            <div class="editor-modeling-inspector__header" data-modeling-selection-header hidden>
+                <span class="editor-modeling-inspector__badge" data-modeling-selection-type></span>
+                <span class="editor-modeling-inspector__title" data-modeling-selection-title></span>
             </div>
-        </div>
-        <div data-editor-marker-properties></div>
-        <div data-editor-model-properties></div>
-        <details class="editor-panel__section" data-editor-terrain-section open>
-            <summary>Gelände</summary>
-            <div class="editor-placement__controls">
-                <label class="editor-inspector__field">
-                    <span>Vorlage</span>
-                    <select data-editor-terrain-template></select>
-                </label>
-                <button type="button" data-editor-terrain-add>Hinzufügen</button>
+            <nav class="editor-modeling-path" data-modeling-breadcrumb aria-label="Pfad zur Auswahl" tabindex="-1" hidden></nav>
+            <p class="editor-modeling-properties__empty" data-modeling-selection-empty>
+                Wähle ein Objekt im Viewport oder oben in der Übersicht aus.
+            </p>
+
+            <div class="editor-panel__section" data-editor-instance-panel hidden>
+                <div data-editor-instance-properties></div>
+                <p class="editor-modeling-properties__empty" data-editor-instance-empty hidden>Keine Instanzen vorhanden.</p>
+                <div class="editor-placement__controls" data-editor-texture-controls hidden>
+                    <label class="editor-placement__file">
+                        <span>Textur hinzufügen</span>
+                        <input type="file" data-editor-instance-texture accept="image/png,image/jpeg,image/webp,image/avif,image/gif">
+                    </label>
+                    <p class="editor-placement__message" data-editor-texture-status role="status"></p>
+                </div>
             </div>
-            <ul class="editor-layers editor-marker-list" data-editor-terrain-list aria-label="Gelände-Einträge"></ul>
+            <div data-editor-marker-properties></div>
+            <div data-editor-model-properties></div>
             <div data-editor-terrain-properties></div>
-        </details>
+        </div>
+
         <template data-editor-model-remove-template>
             <div class="editor-placement__controls">
                 <button type="button" data-editor-model-remove>Modell löschen</button>

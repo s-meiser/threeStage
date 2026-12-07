@@ -23,7 +23,7 @@ export class MarkerPanel {
             const button = this.rows.get(this.id);
             const record = objects.records.get(this.id);
             if (button && record) {
-                button.textContent = button.title = record.name;
+                this.renderRowContent(button, record);
             }
             onEdit();
         }, signal);
@@ -47,19 +47,40 @@ export class MarkerPanel {
     }
 
     /**
+     * Renders the badge pill (when set) and display name inside a waypoint overview row button.
+     * @param {HTMLButtonElement} button Target row button.
+     * @param {import('../Data/SceneObjects.js').Marker} record Waypoint data.
+     */
+    renderRowContent(button, record) {
+        const badgeText = (record.badge ?? '').trim();
+        button.title = badgeText ? `${badgeText} · ${record.name}` : record.name;
+        const label = document.createElement('span');
+        label.className = 'editor-modeling-overview__item-name';
+        label.textContent = record.name;
+        if (badgeText) {
+            const badge = document.createElement('span');
+            badge.className = 'editor-modeling-overview__item-badge';
+            badge.textContent = badgeText;
+            button.replaceChildren(badge, label);
+        } else {
+            button.replaceChildren(label);
+        }
+    }
+
+    /**
      * Rebuilds the list after adding, removing, renaming, or importing waypoints.
      */
     refresh() {
         this.rows = new Map();
         const items = [];
-        for (const {id, name} of this.objects.records.values()) {
+        for (const record of this.objects.records.values()) {
             const item = document.createElement('li');
             const button = document.createElement('button');
             button.type = 'button';
-            button.dataset.markerId = id;
-            button.textContent = button.title = name;
+            button.dataset.markerId = record.id;
+            this.renderRowContent(button, record);
             button.setAttribute('aria-pressed', 'false');
-            this.rows.set(id, button);
+            this.rows.set(record.id, button);
             item.append(button);
             items.push(item);
         }

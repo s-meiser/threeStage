@@ -53,6 +53,14 @@ export class PlacementControls {
                 this.start(option.dataset.modelingTemplate);
             }
         }, {signal});
+        modeling.terrainTemplates?.addEventListener('click', (event) => {
+            const option = event.target.closest('[data-modeling-terrain-template]');
+            if (option) {
+                modeling.closeAddMenu?.();
+                modeling.terrainTool?.focus();
+                this.start(`terrain:${option.dataset.modelingTerrainTemplate}`);
+            }
+        }, {signal});
         // Capture phase runs before OrbitControls so dragging an unlocked marker or GLB model pauses camera orbit.
         this.canvas.addEventListener('pointerdown', this.onPointerDown, {capture: true, signal});
         this.canvas.addEventListener('pointermove', this.onCanvasHover, {signal});
@@ -71,8 +79,9 @@ export class PlacementControls {
                 event.preventDefault();
                 this.endDrag(true);
             } else if (event.key === 'Escape' && this.templateId !== null) {
+                const isTerrain = this.templateId.startsWith('terrain:');
                 this.finish();
-                modeling.addTool.focus();
+                (isTerrain ? (modeling.terrainTool ?? modeling.addTool) : modeling.addTool).focus();
             }
         }, {signal});
     }
@@ -87,8 +96,11 @@ export class PlacementControls {
         this.templateId = templateId;
         this.orbit.enabled = false;
         this.modeling.setPlacing(true, templateId);
-        this.viewport.dataset.placementMode = 'place';
-        this.hint.textContent = 'Auf das Gelände klicken, um das Objekt zu platzieren.';
+        const isTerrain = templateId.startsWith('terrain:');
+        this.viewport.dataset.placementMode = isTerrain ? 'terrain' : 'place';
+        this.hint.textContent = isTerrain
+            ? 'Auf das Gelände klicken, um die Geländeform zu platzieren.'
+            : 'Auf das Gelände klicken, um das Objekt zu platzieren.';
         this.hint.hidden = false;
     }
 
@@ -428,7 +440,10 @@ export class PlacementControls {
             return;
         }
         this.finish();
-        if (group) {
+        if (templateId.startsWith('terrain:')) {
+            const localPoint = terrain.worldToLocal(hit.point.clone());
+            this.modeling.addTerrainOperation(templateId.slice('terrain:'.length), localPoint);
+        } else if (group) {
             const id = scatter.add(templateId, group.worldToLocal(hit.point));
             this.modeling.selectInstance(templateId, id);
         } else if (templateId.startsWith('asset:')) {

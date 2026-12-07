@@ -1,6 +1,6 @@
 import {Box3, MathUtils, Vector3} from 'three';
 import {Resources} from '../Assets/Resources.js';
-import {OBJECT_TEMPLATES} from '../Data/Constants.js';
+import {OBJECT_TEMPLATES, TERRAIN_GENERATORS} from '../Data/Constants.js';
 import {InstancePanel} from '../Panels/InstancePanel.js';
 import {MarkerPanel} from '../Panels/MarkerPanel.js';
 import {ObjectProperties} from '../Panels/ObjectProperties.js';
@@ -39,10 +39,12 @@ export class ModelingWorkspace {
     }) {
         this.objects = objects;
         this.groups = groups;
+        this.terrainOperations = terrain;
         this.trail = trail;
         this.mobile = mobile;
         this.signal = signal;
         this.onMarkerEdit = onMarkerEdit;
+        this.onTerrainEdit = onTerrainEdit;
         this.onInstanceEdit = onInstanceEdit;
         this.onCancelPlacement = onCancelPlacement;
 
@@ -52,9 +54,12 @@ export class ModelingWorkspace {
         this.inspectorView = this.inspector.querySelector('[data-modeling-properties-view]');
         this.inspectorToggle = host.querySelector('[data-modeling-properties-toggle]');
         this.selectionTool = this.tools.querySelector('[data-modeling-select]');
-        this.addMenu = this.tools.querySelector('details');
+        this.addMenu = this.tools.querySelector('details:not([data-modeling-terrain-menu])');
         this.addTool = this.addMenu.querySelector('summary');
         this.templates = this.addMenu.querySelector('[data-modeling-templates]');
+        this.terrainMenu = this.tools.querySelector('[data-modeling-terrain-menu]');
+        this.terrainTool = this.terrainMenu?.querySelector('summary') ?? null;
+        this.terrainTemplates = this.terrainMenu?.querySelector('[data-modeling-terrain-templates]') ?? null;
         const {scatter} = trail;
 
         this.assetBrowser = new AssetBrowser({
@@ -73,6 +78,29 @@ export class ModelingWorkspace {
             }
         }, {signal});
 
+        this.overviewGroups = {
+            models: this.inspector.querySelector('[data-modeling-group="models"]'),
+            markers: this.inspector.querySelector('[data-modeling-group="markers"]'),
+            terrain: this.inspector.querySelector('[data-modeling-group="terrain"]'),
+            scatter: this.inspector.querySelector('[data-modeling-group="scatter"]')
+        };
+        this.overviewCounts = {
+            models: this.inspector.querySelector('[data-modeling-count="models"]'),
+            markers: this.inspector.querySelector('[data-modeling-count="markers"]'),
+            terrain: this.inspector.querySelector('[data-modeling-count="terrain"]'),
+            scatter: this.inspector.querySelector('[data-modeling-count="scatter"]')
+        };
+        this.overviewEmpty = this.inspector.querySelector('[data-modeling-overview-empty]');
+        this.modelList = this.inspector.querySelector('[data-editor-model-list]');
+        this.scatterList = this.inspector.querySelector('[data-editor-scatter-list]');
+        this.selectionHeader = this.inspector.querySelector('[data-modeling-selection-header]');
+        this.selectionType = this.inspector.querySelector('[data-modeling-selection-type]');
+        this.selectionTitle = this.inspector.querySelector('[data-modeling-selection-title]');
+        this.selectionEmpty = this.inspector.querySelector('[data-modeling-selection-empty]');
+        this.modelRows = new Map();
+        this.scatterRows = new Map();
+        this.scatterLabels = new Map();
+
         this.markerPanel = new MarkerPanel(
             this.inspector,
             sidebar,
@@ -80,27 +108,45 @@ export class ModelingWorkspace {
             groups,
             (id) => this.selectMarker(id),
             () => {
+                this.updateSelectionHeader();
                 this.updateBreadcrumb();
                 onMarkerEdit();
             },
             signal
         );
         this.terrainPanel = new TerrainPanel(this.inspector, sidebar, terrain, (id) => this.selectTerrain(id), () => {
+            this.syncOverview();
+            this.updateSelectionHeader();
             this.updateBreadcrumb();
             onTerrainEdit();
         }, signal);
         this.instancePanel = new InstancePanel(this.inspector, sidebar, scatter, onInstanceEdit, () => {
+            this.updateSelectionHeader();
             this.updateBreadcrumb();
             onInstanceSelect();
         }, signal);
 
-        this.scatterControls = this.inspector.querySelector('[data-modeling-scatter-controls]');
-        this.assetSelect = this.inspector.querySelector('[data-modeling-placement-asset]');
         this.modelPanel = new PropertyPanel(this.inspector.querySelector('[data-editor-model-properties]'), sidebar, () => {
+            this.refreshModelList();
+            this.updateSelectionHeader();
             this.updateBreadcrumb();
             onInstanceEdit();
         }, signal);
         this.onModelTreeChange = onModelTreeChange;
+
+        this.modelList?.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-model-index]');
+            const model = button ? this.trail.props?.children[Number(button.dataset.modelIndex)] : null;
+            if (model) {
+                this.selectModel(model);
+            }
+        }, {signal});
+        this.scatterList?.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-scatter-asset]');
+            if (button) {
+                this.selectInstance(button.dataset.scatterAsset);
+            }
+        }, {signal});
 
         this.modelRemove = this.inspector.querySelector('[data-editor-model-remove-template]').content.firstElementChild.cloneNode(true);
         this.modelRemove.querySelector('button').addEventListener('click', () => {
@@ -108,18 +154,27 @@ export class ModelingWorkspace {
             this.model.removeFromParent();
             this.selectModel();
             this.onModelTreeChange();
+            this.refreshModelList();
             this.addTool.focus();
         }, {signal});
 
         this.optionTemplate = this.tools.querySelector('[data-modeling-template-option]');
         this.submenuTemplate = this.tools.querySelector('[data-modeling-submenu-template]');
         this.browserOptionTemplate = this.tools.querySelector('[data-modeling-browser-option]');
-        this.assetSelect.addEventListener('change', () => this.selectInstance(this.assetSelect.value || undefined), {signal});
+        this.populateTerrainMenu();
         this.rebuildSceneCapabilities();
 
         this.addMenu.addEventListener('toggle', () => {
             if (this.addMenu.open) {
+                if (this.terrainMenu) {
+                    this.terrainMenu.open = false;
+                }
                 void this.loadCatalogForAddMenu();
+            }
+        }, {signal});
+        this.terrainMenu?.addEventListener('toggle', () => {
+            if (this.terrainMenu.open) {
+                this.addMenu.open = false;
             }
         }, {signal});
         this.templates.addEventListener('click', (event) => {
@@ -145,7 +200,7 @@ export class ModelingWorkspace {
             this.updatePanels();
         }, {signal});
         host.ownerDocument.addEventListener('pointerdown', (event) => {
-            if (!this.addMenu.contains(event.target)) {
+            if (!this.addMenu.contains(event.target) && !this.terrainMenu?.contains(event.target)) {
                 this.closeAddMenu();
             }
         }, {signal});
@@ -154,6 +209,13 @@ export class ModelingWorkspace {
                 event.stopPropagation();
                 this.closeAddMenu();
                 this.addTool.focus();
+            }
+        }, {signal});
+        this.terrainMenu?.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && this.terrainMenu.open) {
+                event.stopPropagation();
+                this.closeAddMenu();
+                this.terrainTool?.focus();
             }
         }, {signal});
         mobile.addEventListener('change', () => this.updatePanels(), {signal});
@@ -181,10 +243,30 @@ export class ModelingWorkspace {
     }
 
     /**
-     * Closes the Cube+ add menu and collapses any open category submenus inside it.
+     * Populates the terrain tool submenu from registered procedural terrain generators.
+     */
+    populateTerrainMenu() {
+        if (!this.terrainTemplates) {
+            return;
+        }
+        this.terrainTemplates.replaceChildren(...[...TERRAIN_GENERATORS].map(([key, {label}]) => {
+            const item = this.optionTemplate.content.firstElementChild.cloneNode(true);
+            const button = item.firstElementChild;
+            delete button.dataset.modelingTemplate;
+            button.dataset.modelingTerrainTemplate = key;
+            button.textContent = label;
+            return item;
+        }));
+    }
+
+    /**
+     * Closes both the Cube+ add menu and the terrain submenu, collapsing any nested category submenus.
      */
     closeAddMenu() {
         this.addMenu.open = false;
+        if (this.terrainMenu) {
+            this.terrainMenu.open = false;
+        }
         for (const submenu of this.addMenu.querySelectorAll('.editor-modeling-tools__submenu[open]')) {
             submenu.open = false;
         }
@@ -290,6 +372,19 @@ export class ModelingWorkspace {
     }
 
     /**
+     * Creates a new terrain operation at the clicked terrain-local XZ position and selects it.
+     * @param {string} templateId Terrain generator key (e.g. 'gaussianHill').
+     * @param {{x: number, z: number}} position Terrain-local hit coordinates.
+     */
+    addTerrainOperation(templateId, position) {
+        const id = this.terrainOperations.add(templateId, position);
+        this.terrainPanel.refresh();
+        this.onTerrainEdit();
+        this.selectTerrain(id);
+        this.terrainPanel.rows.get(id)?.focus();
+    }
+
+    /**
      * Creates a new waypoint at the clicked world position and selects it.
      */
     addMarker(templateId, position) {
@@ -300,14 +395,19 @@ export class ModelingWorkspace {
     }
 
     /**
-     * Selects a waypoint in the inspector and updates its breadcrumb path.
+     * Selects a waypoint in the inspector and updates its overview row and breadcrumb path.
      */
     selectMarker(id) {
         this.clearModel();
         this.terrainPanel.select();
         this.instancePanel.show();
-        this.assetSelect.value = '';
+        this.updateScatterSelection();
         this.markerPanel.select(id);
+        if (id && this.overviewGroups.markers) {
+            this.overviewGroups.markers.open = true;
+        }
+        this.syncOverview();
+        this.updateSelectionHeader();
         this.inspectorOpen = id !== undefined;
         this.updatePanels();
         this.updateBreadcrumb();
@@ -318,19 +418,24 @@ export class ModelingWorkspace {
     }
 
     /**
-     * Selects a terrain operation in the Gelände panel.
+     * Selects a terrain operation in the Modeling overview and context inspector.
      */
     selectTerrain(id) {
         this.onCancelPlacement?.();
         this.clearModel();
         this.markerPanel.select();
         this.instancePanel.show();
-        this.assetSelect.value = '';
+        this.updateScatterSelection();
         this.terrainPanel.select(id);
-        this.inspectorOpen = true;
+        this.syncOverview();
+        this.updateSelectionHeader();
+        this.inspectorOpen = id !== undefined;
         this.updatePanels();
         this.updateBreadcrumb();
         this.onMarkerEdit();
+        if (id === undefined) {
+            (this.terrainTool ?? this.addTool).focus();
+        }
     }
 
     /**
@@ -341,22 +446,27 @@ export class ModelingWorkspace {
         this.markerPanel.select();
         this.terrainPanel.select();
         this.instancePanel.show(assetId, id);
-        this.assetSelect.value = assetId ?? '';
-        this.inspectorOpen = true;
+        this.updateScatterSelection(assetId);
+        if (assetId && this.overviewGroups.scatter) {
+            this.overviewGroups.scatter.open = true;
+        }
+        this.syncOverview();
+        this.updateSelectionHeader();
+        this.inspectorOpen = Boolean(assetId);
         this.updatePanels();
         this.updateBreadcrumb();
         this.onMarkerEdit();
     }
 
     /**
-     * Selects a placed GLB model or child node.
+     * Selects a placed GLB or procedural model or child node.
      */
     selectModel(object) {
         this.model = object;
         this.markerPanel.select();
         this.terrainPanel.select();
         this.instancePanel.show();
-        this.assetSelect.value = '';
+        this.updateScatterSelection();
         const sections = object
             ? this.objectProperties.objectProperties(object, this.trail.terrain, this.trail.shared)
             : [];
@@ -364,6 +474,12 @@ export class ModelingWorkspace {
             sections[0].actions = this.modelRemove;
         }
         this.modelPanel.show(sections);
+        if (object && this.overviewGroups.models) {
+            this.overviewGroups.models.open = true;
+        }
+        this.updateModelSelection();
+        this.syncOverview();
+        this.updateSelectionHeader();
         this.inspectorOpen = Boolean(object);
         this.updatePanels();
         this.updateBreadcrumb();
@@ -393,6 +509,7 @@ export class ModelingWorkspace {
         model.position.copy(props.worldToLocal(position)).addScaledVector(anchor, -scale);
         props.add(model);
         this.onModelTreeChange();
+        this.refreshModelList();
         this.selectModel(model);
     }
 
@@ -419,6 +536,124 @@ export class ModelingWorkspace {
         if (this.model) {
             this.model = undefined;
             this.modelPanel.show([]);
+        }
+        this.updateModelSelection();
+    }
+
+    /**
+     * Rebuilds the top-level Models list in the Modeling overview (excluding internal GLB sub-meshes).
+     */
+    refreshModelList() {
+        this.modelRows = new Map();
+        if (!this.modelList) {
+            return;
+        }
+        const children = this.trail.props?.children ?? [];
+        const items = children.map((model, index) => {
+            const label = model.name || model.userData?.projectKey || model.type;
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.modelIndex = String(index);
+            button.textContent = button.title = label;
+            button.setAttribute('aria-pressed', 'false');
+            this.modelRows.set(model, button);
+            item.append(button);
+            return item;
+        });
+        this.modelList.replaceChildren(...items);
+        this.updateModelSelection();
+        this.syncOverview();
+    }
+
+    /**
+     * Highlights the top-level model row matching the active model or child-mesh selection.
+     */
+    updateModelSelection() {
+        let root = this.model ?? null;
+        if (root && this.trail.props) {
+            while (root.parent && root.parent !== this.trail.props) {
+                root = root.parent;
+            }
+        }
+        for (const [model, button] of this.modelRows) {
+            button.setAttribute('aria-pressed', String(model === root));
+        }
+    }
+
+    /**
+     * Highlights the active scatter group row in the Modeling overview.
+     * @param {string} [assetId] Currently selected scatter group identifier.
+     */
+    updateScatterSelection(assetId) {
+        for (const [id, button] of this.scatterRows) {
+            button.setAttribute('aria-pressed', String(id === assetId));
+        }
+    }
+
+    /**
+     * Updates category counts, hides empty overview groups, and toggles the empty-scene message.
+     */
+    syncOverview() {
+        const counts = {
+            models: this.trail.props?.children?.length ?? 0,
+            markers: this.objects.records.size,
+            terrain: this.terrainOperations.records.size,
+            scatter: this.scatterRows.size
+        };
+        let total = 0;
+        for (const [key, count] of Object.entries(counts)) {
+            total += count;
+            if (this.overviewCounts[key]) {
+                this.overviewCounts[key].textContent = String(count);
+            }
+            if (this.overviewGroups[key]) {
+                this.overviewGroups[key].hidden = count === 0;
+            }
+        }
+        if (this.overviewEmpty) {
+            this.overviewEmpty.hidden = total > 0;
+        }
+    }
+
+    /**
+     * Synchronizes the context-inspector header and empty hint with the currently selected element.
+     */
+    updateSelectionHeader() {
+        let type = '';
+        let title = '';
+        if (this.model) {
+            type = 'Modell';
+            title = this.model.name || this.model.userData?.projectKey || this.model.type;
+        } else if (this.markerPanel.id) {
+            const marker = this.objects.records.get(this.markerPanel.id);
+            if (marker) {
+                type = 'Wegmarke';
+                title = marker.badge ? `${marker.badge} · ${marker.name}` : marker.name;
+            }
+        } else if (this.terrainPanel.id) {
+            type = 'Gelände';
+            title = this.terrainPanel.selectedLabel() ?? '';
+        } else if (this.instancePanel.placementAsset) {
+            const {placementAsset, id, ids} = this.instancePanel;
+            const groupLabel = this.scatterLabels.get(placementAsset) ?? placementAsset;
+            type = 'Streuobjekt';
+            title = id ? `${groupLabel} #${ids.indexOf(id) + 1}` : groupLabel;
+        }
+
+        const hasSelection = Boolean(type);
+        if (this.selectionHeader) {
+            this.selectionHeader.hidden = !hasSelection;
+        }
+        if (this.selectionType) {
+            this.selectionType.textContent = type;
+        }
+        if (this.selectionTitle) {
+            this.selectionTitle.textContent = title;
+            this.selectionTitle.title = title;
+        }
+        if (this.selectionEmpty) {
+            this.selectionEmpty.hidden = hasSelection;
         }
     }
 
@@ -485,15 +720,17 @@ export class ModelingWorkspace {
     }
 
     /**
-     * Synchronizes group dropdowns, marker rows, and breadcrumbs when hierarchy changes in Layout.
+     * Synchronizes group dropdowns, overview lists, and breadcrumbs when hierarchy changes in Layout.
      */
     syncHierarchy() {
         this.markerPanel.refresh();
+        this.refreshModelList();
+        this.updateSelectionHeader();
         this.updateBreadcrumb();
     }
 
     /**
-     * Rebuilds available scatter inspector options and categorized catalog submenus in the Cube+ menu.
+     * Rebuilds available scatter overview rows and categorized catalog submenus in the Cube+ menu.
      */
     rebuildSceneCapabilities() {
         const {scatter, assetCatalog} = this.trail;
@@ -503,13 +740,24 @@ export class ModelingWorkspace {
             [id, {label: group.parent === scatter.grass ? `Gras · ${label}` : label}]
         )) : [];
 
-        if (this.scatterControls) {
-            this.scatterControls.hidden = scatterGroups.length === 0;
+        this.scatterRows = new Map();
+        this.scatterLabels = new Map();
+        if (this.scatterList) {
+            const items = scatterGroups.map(([id, {label}]) => {
+                const item = document.createElement('li');
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.dataset.scatterAsset = id;
+                button.textContent = button.title = label;
+                button.setAttribute('aria-pressed', 'false');
+                this.scatterRows.set(id, button);
+                this.scatterLabels.set(id, label);
+                item.append(button);
+                return item;
+            });
+            this.scatterList.replaceChildren(...items);
         }
-        this.assetSelect.replaceChildren(
-            new Option('Auswählen …', ''),
-            ...scatterGroups.map(([id, {label}]) => new Option(label, id))
-        );
+        this.refreshModelList();
 
         const menuItems = [];
         if (assetCatalog?.loaded && this.submenuTemplate) {
@@ -559,7 +807,7 @@ export class ModelingWorkspace {
     }
 
     /**
-     * Reloads the inspector after opening a project or switching templates.
+     * Reloads the overview and inspector after opening a project or switching templates.
      */
     refresh() {
         this.rebuildSceneCapabilities();
@@ -567,6 +815,9 @@ export class ModelingWorkspace {
         this.markerPanel.refresh();
         this.terrainPanel.refresh();
         this.instancePanel.show();
+        this.updateScatterSelection();
+        this.syncOverview();
+        this.updateSelectionHeader();
         this.updateBreadcrumb();
         this.onMarkerEdit();
     }

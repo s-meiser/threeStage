@@ -9,15 +9,26 @@ export class TerrainOperations {
     }
 
     /**
-     * Appends a new operation initialized with its generator defaults.
+     * Appends a new operation initialized with its generator defaults and optional terrain-local XZ coordinates.
+     * @param {string} [templateId='gaussianHill'] Generator template identifier.
+     * @param {{x?: number, z?: number} | null} [position=null] Optional terrain-local XZ coordinates.
+     * @returns {string}
      */
-    add(templateId = 'gaussianHill') {
+    add(templateId = 'gaussianHill', position = null) {
         const generator = TERRAIN_GENERATORS.get(templateId);
         if (!generator) {
             throw new Error('Unbekannte Gelände-Vorlage.');
         }
+        const clampAxis = (key, value) => {
+            const [min, max] = TERRAIN_FIELD_LIMITS[key];
+            const rounded = Math.round(MathUtils.clamp(value, min, max) * 100) / 100;
+            return rounded === 0 ? 0 : rounded;
+        };
+        const coords = position && Number.isFinite(position.x) && Number.isFinite(position.z)
+            ? {x: clampAxis('x', position.x), z: clampAxis('z', position.z)}
+            : {};
         const id = MathUtils.generateUUID();
-        this.records.set(id, {id, type: generator.type, ...generator.defaults});
+        this.records.set(id, {id, type: generator.type, ...generator.defaults, ...coords});
         return id;
     }
 
