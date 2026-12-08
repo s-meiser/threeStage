@@ -1,0 +1,75 @@
+<div class="editor-tool-options" data-tool-options-bar role="toolbar" aria-label="Werkzeugoptionen" hidden>
+    <div class="editor-tool-options__badge">
+        <i class="fa-solid fa-cube" data-tool-options-icon aria-hidden="true"></i>
+        <span data-tool-options-label>Objekt</span>
+    </div>
+
+    <div class="editor-tool-options__group" data-tool-options-group="model" hidden>
+        <label class="editor-tool-options__field">
+            <span>Größe</span>
+            <input type="number" data-tool-opt="scale" value="100" min="10" max="400" step="5">
+            <span class="editor-tool-options__unit">%</span>
+        </label>
+        <label class="editor-tool-options__field" title="Zufällige Größenabweichung je platziertem Objekt">
+            <span>Variation</span>
+            <input type="number" data-tool-opt="scaleJitter" value="0" min="0" max="80" step="5">
+            <span class="editor-tool-options__unit">±%</span>
+        </label>
+        <label class="editor-tool-options__field">
+            <span>Drehung</span>
+            <input type="number" data-tool-opt="rotation" value="0" min="0" max="360" step="5">
+            <span class="editor-tool-options__unit">°</span>
+        </label>
+        <label class="editor-tool-options__check" title="Jedes platzierte Objekt zufällig um Y drehen">
+            <input type="checkbox" data-tool-opt="randomRotation">
+            <span>Zufällig</span>
+        </label>
+        <label class="editor-tool-options__check" title="Objekt empfängt globales Windfeld">
+            <input type="checkbox" data-tool-opt="receiveWind">
+            <span>Wind</span>
+        </label>
+    </div>
+
+    <div class="editor-tool-options__group" data-tool-options-group="marker" hidden>
+        <label class="editor-tool-options__field">
+            <span>Größe</span>
+            <input type="number" data-tool-opt="markerScale" value="100" min="20" max="300" step="5">
+            <span class="editor-tool-options__unit">%</span>
+        </label>
+        <label class="editor-tool-options__field">
+            <span>Drehung</span>
+            <input type="number" data-tool-opt="markerRotation" value="0" min="0" max="360" step="5">
+            <span class="editor-tool-options__unit">°</span>
+        </label>
+        <label class="editor-tool-options__check">
+            <input type="checkbox" data-tool-opt="markerBillboard">
+            <span>Zur Kamera</span>
+        </label>
+    </div>
+
+    <div class="editor-tool-options__group" data-tool-options-group="terrain" hidden>
+        <label class="editor-tool-options__field">
+            <span>Radius</span>
+            <input type="number" data-tool-opt="terrainRadius" value="6" min="0.5" max="40" step="0.5">
+        </label>
+        <label class="editor-tool-options__field" title="Positiv = Hügel, Negativ = Senke/Tal">
+            <span>Stärke</span>
+            <input type="number" data-tool-opt="terrainStrength" value="2.2" min="-20" max="20" step="0.2">
+        </label>
+    </div>
+
+    <div class="editor-tool-options__group editor-tool-options__common">
+        <label class="editor-tool-options__check" title="Werkzeug nach dem Klick aktiv lassen (Beenden mit Esc)">
+            <input type="checkbox" data-tool-opt="continuous">
+            <span>Mehrfach</span>
+        </label>
+        <button type="button" class="editor-tool-options__action" data-tool-opt-reset
+                title="Optionen zurücksetzen" aria-label="Optionen zurücksetzen">
+            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="editor-tool-options__action editor-tool-options__done" data-tool-opt-cancel
+                title="Platzieren beenden (Esc)">
+            <span>Fertig</span>
+        </button>
+    </div>
+</div>

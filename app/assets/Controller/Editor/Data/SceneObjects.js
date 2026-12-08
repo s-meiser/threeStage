@@ -42,13 +42,21 @@ export class SceneObjects {
     }
 
     /**
-     * Adds a new object with the defaults of the selected template.
+     * Adds a new object with the defaults of the selected template and optional pre-placement overrides.
+     * @param {string} templateId Template key from OBJECT_TEMPLATES.
+     * @param {import('three').Vector3} point Target world position.
+     * @param {string | null} [groupId=null] Optional parent group ID.
+     * @param {{scale?: number, rotationY?: number, billboard?: boolean} | null} [overrides=null] Pre-placement overrides.
+     * @returns {string}
      */
-    add(templateId, point, groupId = null) {
+    add(templateId, point, groupId = null, overrides = null) {
         const {type, name, style} = OBJECT_TEMPLATES.get(templateId);
         const id = MathUtils.generateUUID();
         const count = ++this.counter;
         const label = `${name} ${count}`;
+        const scale = Number.isFinite(overrides?.scale) ? MathUtils.clamp(overrides.scale, 0.05, POSITION_LIMIT) : 1;
+        const rotationY = Number.isFinite(overrides?.rotationY) ? overrides.rotationY : 0;
+        const billboard = Boolean(overrides?.billboard);
         this.records.set(id, {
             id,
             type,
@@ -56,9 +64,9 @@ export class SceneObjects {
             badge: String(count).padStart(2, '0'),
             groupId,
             position: point.toArray(),
-            rotation: [0, 0, 0],
-            scale: [1, 1, 1],
-            billboard: false,
+            rotation: [0, rotationY, 0],
+            scale: [scale, scale, scale],
+            billboard,
             locked: false,
             action: null,
             style: {...style}

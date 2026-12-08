@@ -439,7 +439,10 @@ export class PlacementControls {
             this.hint.textContent = 'Hier ist kein sichtbares Gelände für dieses Objekt.';
             return;
         }
-        this.finish();
+        const keepPlacing = Boolean(this.modeling.isContinuousPlacement);
+        if (!keepPlacing) {
+            this.finish();
+        }
         if (templateId.startsWith('terrain:')) {
             const localPoint = terrain.worldToLocal(hit.point.clone());
             this.modeling.addTerrainOperation(templateId.slice('terrain:'.length), localPoint);
@@ -450,6 +453,10 @@ export class PlacementControls {
             this.modeling.addModel(templateId.slice('asset:'.length), hit.point);
         } else {
             this.modeling.addMarker(templateId, hit.point);
+        }
+        if (keepPlacing) {
+            this.hint.textContent = 'Mehrfach aktiv – weiter klicken oder Esc zum Beenden.';
+            this.hint.hidden = false;
         }
     }
 

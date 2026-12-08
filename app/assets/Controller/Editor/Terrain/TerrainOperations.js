@@ -9,26 +9,34 @@ export class TerrainOperations {
     }
 
     /**
-     * Appends a new operation initialized with its generator defaults and optional terrain-local XZ coordinates.
+     * Appends a new operation initialized with its generator defaults, optional XZ coordinates, and field overrides.
      * @param {string} [templateId='gaussianHill'] Generator template identifier.
      * @param {{x?: number, z?: number} | null} [position=null] Optional terrain-local XZ coordinates.
+     * @param {{radius?: number, strength?: number} | null} [overrides=null] Optional generator parameter overrides.
      * @returns {string}
      */
-    add(templateId = 'gaussianHill', position = null) {
+    add(templateId = 'gaussianHill', position = null, overrides = null) {
         const generator = TERRAIN_GENERATORS.get(templateId);
         if (!generator) {
             throw new Error('Unbekannte Gelände-Vorlage.');
         }
-        const clampAxis = (key, value) => {
+        const clampField = (key, value) => {
             const [min, max] = TERRAIN_FIELD_LIMITS[key];
             const rounded = Math.round(MathUtils.clamp(value, min, max) * 100) / 100;
             return rounded === 0 ? 0 : rounded;
         };
         const coords = position && Number.isFinite(position.x) && Number.isFinite(position.z)
-            ? {x: clampAxis('x', position.x), z: clampAxis('z', position.z)}
+            ? {x: clampField('x', position.x), z: clampField('z', position.z)}
             : {};
+        const params = {};
+        if (overrides && Number.isFinite(overrides.radius)) {
+            params.radius = clampField('radius', overrides.radius);
+        }
+        if (overrides && Number.isFinite(overrides.strength)) {
+            params.strength = clampField('strength', overrides.strength);
+        }
         const id = MathUtils.generateUUID();
-        this.records.set(id, {id, type: generator.type, ...generator.defaults, ...coords});
+        this.records.set(id, {id, type: generator.type, ...generator.defaults, ...params, ...coords});
         return id;
     }
 

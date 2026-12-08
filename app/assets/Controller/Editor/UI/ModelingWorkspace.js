@@ -8,6 +8,7 @@ import {PropertyPanel} from '../Panels/PropertyPanel.js';
 import {TerrainPanel} from '../Panels/TerrainPanel.js';
 import {Props} from '../World/Props.js';
 import {AssetBrowser} from './AssetBrowser.js';
+import {PlacementOptionsBar} from './PlacementOptionsBar.js';
 
 /** Handles the Modeling tool palette, asset browser, inspector, and narrow-screen panels. */
 export class ModelingWorkspace {
@@ -67,6 +68,10 @@ export class ModelingWorkspace {
             toggleButton: this.inspector.querySelector('[data-modeling-tool="asset-browser"]'),
             catalog: trail.assetCatalog,
             onSelectAsset: (asset) => this.prepareAssetPlacement(asset),
+            signal
+        });
+        this.optionsBar = new PlacementOptionsBar(host.querySelector('[data-tool-options-bar]'), {
+            onCancel: () => this.onCancelPlacement?.(),
             signal
         });
 
@@ -294,6 +299,14 @@ export class ModelingWorkspace {
     }
 
     /**
+     * Returns whether the continuous multi-stamp option is enabled in the tool options bar.
+     * @returns {boolean}
+     */
+    get isContinuousPlacement() {
+        return this.optionsBar.continuous;
+    }
+
+    /**
      * Activates or deactivates the Modeling workspace UI.
      * @param {boolean} active Whether the Modeling workspace is currently active.
      */
@@ -304,12 +317,13 @@ export class ModelingWorkspace {
         } else {
             this.closeAddMenu();
             this.assetBrowser.close();
+            this.optionsBar.hide();
         }
         this.updatePanels();
     }
 
     /**
-     * Sets whether the next viewport click places an object.
+     * Sets whether the next viewport click places an object and updates the top tool options bar.
      * @param {boolean} placing Whether placement mode is active.
      * @param {string | null} [templateId=null] Optional active placement template key.
      */
@@ -321,12 +335,56 @@ export class ModelingWorkspace {
             assetId = templateId.startsWith('asset:')
                 ? templateId.slice('asset:'.length)
                 : (OBJECT_TEMPLATES.has(templateId) ? templateId : null);
+            this.showOptionsBarForTemplate(templateId);
+        } else {
+            this.optionsBar.hide();
         }
         this.assetBrowser.setSelectedAsset(assetId);
         if (placing && this.mobile.matches) {
             this.assetBrowser.close();
         }
         this.updatePanels();
+    }
+
+    /**
+     * Configures and reveals the Photoshop-style tool options bar for the active placement key.
+     * @param {string} templateId Active placement key ('asset:...', 'terrain:...', or marker template ID).
+     */
+    showOptionsBarForTemplate(templateId) {
+        if (templateId.startsWith('asset:')) {
+            const id = templateId.slice('asset:'.length);
+            const asset = this.trail.assetCatalog.getAsset(id);
+            const source = this.trail.models?.[id];
+            this.optionsBar.show({
+                mode: 'model',
+                label: asset?.label ?? id,
+                icon: asset?.icon ?? 'fa-solid fa-cube',
+                defaultReceiveWind: Boolean(source?.userData?.defaultWind?.receive)
+            });
+            return;
+        }
+        if (templateId.startsWith('terrain:')) {
+            const key = templateId.slice('terrain:'.length);
+            const generator = TERRAIN_GENERATORS.get(key);
+            this.optionsBar.show({
+                mode: 'terrain',
+                label: generator?.label ?? key,
+                icon: 'fa-solid fa-mountain',
+                defaultTerrainRadius: generator?.defaults?.radius,
+                defaultTerrainStrength: generator?.defaults?.strength
+            });
+            return;
+        }
+        if (OBJECT_TEMPLATES.has(templateId)) {
+            const tpl = OBJECT_TEMPLATES.get(templateId);
+            this.optionsBar.show({
+                mode: 'marker',
+                label: tpl.label,
+                icon: 'fa-solid fa-location-dot'
+            });
+            return;
+        }
+        this.optionsBar.hide();
     }
 
     /**
@@ -375,26 +433,32 @@ export class ModelingWorkspace {
     }
 
     /**
-     * Creates a new terrain operation at the clicked terrain-local XZ position and selects it.
+     * Creates a new terrain operation at the clicked terrain-local XZ position using the options bar overrides.
      * @param {string} templateId Terrain generator key (e.g. 'gaussianHill').
      * @param {{x: number, z: number}} position Terrain-local hit coordinates.
      */
     addTerrainOperation(templateId, position) {
-        const id = this.terrainOperations.add(templateId, position);
+        const overrides = this.optionsBar.readTerrainOptions();
+        const id = this.terrainOperations.add(templateId, position, overrides);
         this.terrainPanel.refresh();
         this.onTerrainEdit();
-        this.selectTerrain(id);
-        this.terrainPanel.rows.get(id)?.focus();
+        this.selectTerrain(id, {cancelPlacement: !this.isContinuousPlacement});
+        if (!this.isContinuousPlacement) {
+            this.terrainPanel.rows.get(id)?.focus();
+        }
     }
 
     /**
-     * Creates a new waypoint at the clicked world position and selects it.
+     * Creates a new waypoint at the clicked world position using the options bar overrides and selects it.
      */
     addMarker(templateId, position) {
-        const id = this.objects.add(templateId, position);
+        const overrides = this.optionsBar.readMarkerOptions();
+        const id = this.objects.add(templateId, position, null, overrides);
         this.markerPanel.refresh();
         this.selectMarker(id);
-        this.markerPanel.rows.get(id)?.focus();
+        if (!this.isContinuousPlacement) {
+            this.markerPanel.rows.get(id)?.focus();
+        }
     }
 
     /**
@@ -422,9 +486,13 @@ export class ModelingWorkspace {
 
     /**
      * Selects a terrain operation in the Modeling overview and context inspector.
+     * @param {string} [id] Terrain operation ID.
+     * @param {{cancelPlacement?: boolean}} [options] Whether selecting cancels active placement mode.
      */
-    selectTerrain(id) {
-        this.onCancelPlacement?.();
+    selectTerrain(id, {cancelPlacement = true} = {}) {
+        if (cancelPlacement) {
+            this.onCancelPlacement?.();
+        }
         this.clearModel();
         this.markerPanel.select();
         this.instancePanel.show();
@@ -502,14 +570,23 @@ export class ModelingWorkspace {
         }
         const props = this.trail.ensurePropsGroup();
         const model = this.propsBuilder.createProp(source, asset.id, MathUtils.generateUUID());
+        const options = this.optionsBar.sampleModelOptions();
         const bounds = new Box3().setFromObject(model);
         const rawHeight = bounds.max.y - bounds.min.y;
-        const scale = rawHeight > 0 ? asset.height / rawHeight : 1;
+        const baseScale = rawHeight > 0 ? asset.height / rawHeight : 1;
+        const scale = baseScale * options.scaleFactor;
         const anchor = bounds.getCenter(new Vector3());
         anchor.y = bounds.min.y;
+        anchor.applyAxisAngle(new Vector3(0, 1, 0), options.rotationY);
         model.name = asset.label;
+        model.rotation.y = options.rotationY;
         model.scale.setScalar(scale);
         model.position.copy(props.worldToLocal(position)).addScaledVector(anchor, -scale);
+        if (options.receiveWind) {
+            model.userData.wind = {receive: true, strength: 1};
+        } else {
+            delete model.userData.wind;
+        }
         props.add(model);
         this.trail.conformToTerrain?.(model);
         this.trail.wind?.syncObjectTree(model, this.trail.shared);
