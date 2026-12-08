@@ -270,6 +270,15 @@ export class EmptyScene {
                 ? generator.createPatchGroup(this.wind)
                 : generator.createBladeGroup(this.wind);
         }
+        if (asset.generator?.startsWith('grass-hq-')) {
+            const [{HighQualityGrass}, {MeadowGrass}] = await Promise.all([
+                import('../Procedural/MeadowGrass/HighQualityGrass.js'),
+                import('../Procedural/MeadowGrass/MeadowGrass.js')
+            ]);
+            signal.throwIfAborted();
+            this.meadowGrassModule = MeadowGrass;
+            return new HighQualityGrass().createPatchGroup(this.wind, {preset: asset.generator.slice('grass-hq-'.length)});
+        }
         throw new Error(`Unbekannter prozeduraler Modell-Generator: ${asset.generator ?? asset.id}`);
     }
 

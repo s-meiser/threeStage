@@ -111,6 +111,36 @@
             "thumbnail": null
         },
         {
+            "id": "grass-hq-meadow",
+            "kind": "procedural",
+            "generator": "grass-hq-meadow",
+            "label": "Wiesengras (HQ)",
+            "category": "nature",
+            "height": 0.34,
+            "icon": "fa-solid fa-seedling",
+            "tags": ["gras", "wiese", "grass", "meadow", "hq", "prozedural"]
+        },
+        {
+            "id": "grass-hq-lawn",
+            "kind": "procedural",
+            "generator": "grass-hq-lawn",
+            "label": "Kurzer Rasen (HQ)",
+            "category": "nature",
+            "height": 0.12,
+            "icon": "fa-solid fa-seedling",
+            "tags": ["gras", "rasen", "grass", "lawn", "hq", "prozedural"]
+        },
+        {
+            "id": "grass-hq-wild",
+            "kind": "procedural",
+            "generator": "grass-hq-wild",
+            "label": "Wildgras mit Samenständen (HQ)",
+            "category": "nature",
+            "height": 0.84,
+            "icon": "fa-solid fa-seedling",
+            "tags": ["gras", "wildgras", "wiese", "samenstände", "grass", "hq", "prozedural"]
+        },
+        {
             "id": "sign",
             "label": "Wegschild",
             "category": "props",
