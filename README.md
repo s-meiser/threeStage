@@ -25,8 +25,9 @@
 ## Highlights
 
 - **Familiar Studio Workflow** — Dedicated **Layout** and **Modeling** workspaces with a hierarchical layer outliner, custom groups & subgroups, drag-and-drop reordering, visibility & viewport lock toggles (with inheritance), undo/redo (`Ctrl+Z` / `Ctrl+Y`), and real-time property inspectors.
-- **Procedural & Sculpted Terrain** — Combine custom heightfields, procedural path and ground textures, instanced scatter systems (grass & stones with per-layer visibility), and click-to-place non-destructive terrain modifiers (such as Gaussian hills via the dedicated Terrain tool menu).
-- **Global Asset Browser, Procedural Models & Lazy Loading** — Browse categorized, searchable `.glb` and procedural 3D assets (including 3D waypoint pins and the lightweight WebGL `TreeA` curve-and-leaf reconstruction) from the Asset Browser or the categorized Cube+ add menu with on-demand loading and shared resource caching.
+- **Procedural & Sculpted Terrain** — Combine custom heightfields, procedural path and ground textures (including an archived anti-tiling detail shader module), instanced scatter systems (grass & stones with per-layer visibility), and click-to-place non-destructive terrain modifiers (Gaussian hills and valleys with pre-placement radius & strength controls).
+- **Global Asset Browser, Procedural Models & Terrain-Conforming Grass** — Browse categorized, searchable `.glb` and procedural 3D assets (3D waypoint pins, lightweight WebGL `TreeA` curve-and-leaf reconstruction, and botanical procedural grass blades, patches, and HQ meadow/lawn/wild presets that automatically conform to sloped terrain) from the Asset Browser or Cube+ add menu with lazy loading and shared resource caching.
+- **GPU Wind Force-Field & Per-Object Wind Physics** — Configure scene-wide or localized spherical wind (`Layout → Szene → Wind`: strength, speed, direction, turbulence, origin XYZ, and radius) and opt any model, mesh, or scatter grass group into wind animation via `Wind / Physik → Empfängt Wind` with per-object influence multipliers (0 % idle CPU when wind is disabled).
 - **Modular Scene Templates** — Boot into a clean wireframe `Empty` stage or load complete multi-asset worlds like `Waldweg` (`project.json`, `camera.json`, `environment.json`, `terrain.json`, `objects.json`, `markers.json`, `placements.json`, procedural `TreeA`, and shared `.glb` models).
 - **Local Snapshots & Dual-Quality ZIP Export** — Save work-in-progress instantaneously to browser `localStorage` or export either a lightweight **Web ZIP** (procedural terrain JSONs + only used `.webp.glb` and `Procedural/` asset packages) or a full-resolution **HQ Archive ZIP** (uncompressed HQ `.glb` sources, `Procedural/` packages, and baked `terrain.glb`).
 - **Clean ES6 Class Architecture** — Every editor subsystem (viewport, controls, terrain, panels, serialization, and template loading) is implemented as a standalone ES6 class with centralized configuration constants.
@@ -41,8 +42,8 @@
 
 | Workspace | Purpose & Tools |
 | :--- | :--- |
-| **Layout** | Organize the full scene graph (`Lights`, `Landscape`, `Scatter`, `Models`, and custom user groups), toggle object/instance visibility and 3D viewport locks (inherited by child layers), reorder nodes via drag-and-drop, jump directly to waypoints (`#1 - Waypoint`), and tune camera projection, fog, sky, exposure, and shadow parameters. |
-| **Modeling** | Split sidebar with a compact categorized scene overview (`Models`, `Waypoints`, `Terrain`, `Scatter`) on top and a pure context inspector below. Place customizable 3D waypoint pins (badge text, rotation/scale, camera billboard), `.glb` models, or procedural reconstructions via the categorized **Cube+ menu** or searchable **Asset Browser**, sculpt the ground with the dedicated **Terrain tool button** (click-to-place Gaussian hills), hover & select with distinct 3D bounding boxes, drag objects smoothly across the terrain, scale uniformly or per-axis, and configure declarative click interactions (`section`, `url`, `event`). |
+| **Layout** | Organize the full scene graph (`Lights`, `Landscape`, `Scatter`, `Models`, and custom user groups), toggle object/instance visibility and 3D viewport locks (inherited by child layers), reorder nodes via drag-and-drop, jump directly to waypoints (`#1 - Waypoint`), configure per-object wind reception (`Wind / Physik`), and tune camera projection, fog, sky, exposure, shadow, and global/local **Wind** parameters. |
+| **Modeling** | Split sidebar with a compact categorized scene overview (`Models`, `Waypoints`, `Terrain`, `Scatter`) on top and a pure context inspector below, plus a Photoshop-style **Tool Options Bar** under the menu bar (`Scale %`, `Variation ±%`, `Rotation` / `Random`, `Wind`, `Radius/Strength`, and `Multi-Stamp` mode). Place 3D waypoint pins, `.glb` models, or procedural reconstructions (including terrain-conforming grass patches & HQ presets) via the categorized **Cube+ menu** or **Asset Browser**, sculpt the ground with the dedicated **Terrain tool button**, hover & select with distinct 3D bounding boxes, drag objects smoothly across the terrain, scale uniformly or per-axis, and configure declarative click interactions (`section`, `url`, `event`). |
 
 ---
 
@@ -112,13 +113,13 @@ ThreeStage/
         │       ├── Assets/               # Asset catalog, manifest, lazy GLB loader & shared resources
         │       ├── Data/                 # Constants, undo/redo history, scene state, groups & validation
         │       ├── Scenes/               # Base scene setup
-        │       ├── Procedural/           # Procedural 3D models (WaypointPin & TreeA WebGL reconstruction)
-        │       ├── World/                # Lighting, props, scatter, billboard & MarkerWorld
-        │       ├── Terrain/              # Terrain mesh & procedural modifiers
+        │       ├── Procedural/           # Procedural 3D models (WaypointPin, TreeA & MeadowGrass / HighQualityGrass)
+        │       ├── World/                # Lighting, WindSystem, props, scatter, billboard & MarkerWorld
+        │       ├── Terrain/              # Terrain mesh, DetailedGroundTexture & procedural modifiers
         │       ├── Viewport/             # WebGL renderer, visibility/lock & selection/hover outlines
         │       ├── Controls/             # Orbit, WASD/QE keyboard, placement & terrain drag-to-move
         │       ├── Panels/               # Camera, object, material, marker & terrain UI
-        │       ├── UI/                   # Menu bar, layer tree sidebar, workspaces & Asset Browser
+        │       ├── UI/                   # Menu bar, PlacementOptionsBar, layer tree, workspaces & Asset Browser
         │       ├── Files/                # Local snapshots & zero-dependency ZIP exporter
         │       └── Templates/            # Empty & Waldweg scene templates
         └── scss/                         # Editor theme & component styles
