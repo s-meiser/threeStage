@@ -85,6 +85,32 @@
             "thumbnail": null
         },
         {
+            "id": "grass-patch-procedural",
+            "kind": "procedural",
+            "generator": "grass-patch",
+            "label": "Gras-Teppich (Prozedural)",
+            "category": "nature",
+            "file": null,
+            "hqFile": null,
+            "height": 0.55,
+            "icon": "fa-solid fa-seedling",
+            "tags": ["gras", "wiese", "teppich", "patch", "prozedural", "wind", "grass", "procedural"],
+            "thumbnail": null
+        },
+        {
+            "id": "grass-blade-procedural",
+            "kind": "procedural",
+            "generator": "grass-blade",
+            "label": "Grashalm (Prozedural)",
+            "category": "nature",
+            "file": null,
+            "hqFile": null,
+            "height": 0.45,
+            "icon": "fa-solid fa-leaf",
+            "tags": ["gras", "halm", "einzeln", "prozedural", "wind", "blade", "grass", "procedural"],
+            "thumbnail": null
+        },
+        {
             "id": "sign",
             "label": "Wegschild",
             "category": "props",

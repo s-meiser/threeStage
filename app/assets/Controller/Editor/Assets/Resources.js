@@ -54,6 +54,9 @@ export class Resources {
             if (!object.isMesh) {
                 return;
             }
+            if (object.geometry) {
+                shared.add(object.geometry);
+            }
             for (const material of [object.material].flat()) {
                 shared.add(material);
                 for (const value of Object.values(material)) {
@@ -74,6 +77,9 @@ export class Resources {
         root.traverse((object) => {
             if (!object.isMesh) {
                 return;
+            }
+            if (object.geometry && !shared?.has(object.geometry)) {
+                edits.add(object.geometry);
             }
             for (const material of [object.material].flat()) {
                 if (!shared?.has(material)) {

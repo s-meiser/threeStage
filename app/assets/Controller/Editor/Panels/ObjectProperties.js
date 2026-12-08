@@ -174,8 +174,13 @@ export class ObjectProperties {
 
     /**
      * Builds sections that match the selected object's capabilities.
+     * @param {import('three').Object3D} object Selected scene node.
+     * @param {import('three').Mesh | null} terrain Active terrain mesh.
+     * @param {WeakSet<object>} shared Shared resources registry.
+     * @param {boolean} [groupTransform=false] Whether transform section represents a group.
+     * @param {import('../World/WindSystem.js').WindSystem | null} [windSystem=null] Active scene wind system.
      */
-    objectProperties(object, terrain, shared, groupTransform = false) {
+    objectProperties(object, terrain, shared, groupTransform = false, windSystem = null) {
         const general = [
             this.property(object, 'name', 'Name', 'text'),
             this.property(object, 'visible', 'Sichtbar', 'checkbox'),
@@ -200,6 +205,9 @@ export class ObjectProperties {
         }
         if (this.supportsInteraction(object, terrain)) {
             sections.push(this.interaction(object));
+        }
+        if (this.supportsWind(object, terrain)) {
+            sections.push(this.wind(object, shared, windSystem));
         }
         if (object.isMesh) {
             sections.push(...this.materials(object, shared));
@@ -242,6 +250,73 @@ export class ObjectProperties {
             return false;
         }
         return Boolean(object.userData.projectAsset || object.isMesh);
+    }
+
+    /**
+     * Checks whether a scene node can opt into scene-wide GPU wind physics.
+     * @param {import('three').Object3D} object Inspected scene object.
+     * @param {import('three').Mesh | null} terrain Active terrain mesh.
+     * @returns {boolean}
+     */
+    supportsWind(object, terrain) {
+        if (!object || object === terrain || object.isLight) {
+            return false;
+        }
+        if (object.userData?.projectAsset || object.userData?.placementAsset || object.isMesh) {
+            return true;
+        }
+        return object.name === 'Gras';
+    }
+
+    /**
+     * Exposes per-object wind reception controls stored in object.userData.wind.
+     * @param {import('three').Object3D} object Target scene node.
+     * @param {WeakSet<object>} shared Shared resources registry.
+     * @param {import('../World/WindSystem.js').WindSystem | null} windSystem Active scene wind system.
+     * @returns {{label: string, open: boolean, fields: Array<object>}}
+     */
+    wind(object, shared, windSystem) {
+        const ensure = () => {
+            if (!object.userData.wind) {
+                object.userData.wind = {receive: false, strength: 1};
+            }
+            return object.userData.wind;
+        };
+        const sync = () => {
+            const current = object.userData.wind;
+            if (current && !current.receive && (current.strength ?? 1) === 1) {
+                delete object.userData.wind;
+            }
+            windSystem?.syncObjectTree(object, shared);
+        };
+        const current = object.userData.wind;
+        return {
+            label: 'Wind / Physik',
+            open: Boolean(current?.receive),
+            fields: [
+                {
+                    label: 'Empfängt Wind',
+                    type: 'checkbox',
+                    refresh: true,
+                    read: () => Boolean(object.userData.wind?.receive),
+                    write: (value) => {
+                        ensure().receive = Boolean(value);
+                        sync();
+                    }
+                },
+                {
+                    label: 'Wind-Einfluss',
+                    type: 'number',
+                    min: 0,
+                    max: 3,
+                    read: () => object.userData.wind?.strength ?? 1,
+                    write: (value) => {
+                        ensure().strength = Math.max(0, value);
+                        sync();
+                    }
+                }
+            ]
+        };
     }
 
     /**

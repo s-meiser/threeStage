@@ -76,11 +76,13 @@ export class TemplateExporter {
             const proceduralEntry = scene.proceduralModels?.[key] ?? null;
             const catalogAsset = scene.assetCatalog?.getAsset(key);
             if (proceduralEntry || catalogAsset?.kind === 'procedural') {
-                const metaUrl = proceduralEntry?.metaUrl ?? (Array.isArray(entry) ? entry[0] : entry);
-                const proceduralAsset = {
-                    generator: proceduralEntry?.generator ?? catalogAsset?.generator ?? key
-                };
-                const exported = await this.addProceduralPackage(zip, key, proceduralAsset, metaUrl, signal);
+                const metaUrl = proceduralEntry?.metaUrl ?? (Array.isArray(entry) ? entry[0] : entry) ?? null;
+                const generator = proceduralEntry?.generator ?? catalogAsset?.generator ?? key;
+                if (!metaUrl) {
+                    proceduralModelsManifest[key] = {generator, meta: null};
+                    continue;
+                }
+                const exported = await this.addProceduralPackage(zip, key, {generator}, metaUrl, signal);
                 if (exported) {
                     proceduralModelsManifest[key] = exported;
                 }
@@ -189,7 +191,7 @@ export class TemplateExporter {
         const resolved = {};
         for (const [key, webUrl] of Object.entries(webUrls)) {
             if (scene.proceduralModels?.[key]) {
-                resolved[key] = scene.proceduralModels[key].metaUrl ?? webUrl;
+                resolved[key] = scene.proceduralModels[key].metaUrl ?? null;
                 continue;
             }
             const hqUrl = scene.assetCatalog?.getAsset(key)?.hqUrl ?? null;

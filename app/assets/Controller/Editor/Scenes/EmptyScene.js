@@ -11,6 +11,7 @@ import {Renderer} from '../Viewport/Renderer.js';
 import {Lighting} from '../World/Lighting.js';
 import {Props} from '../World/Props.js';
 import {ScatterWorld} from '../World/ScatterWorld.js';
+import {WindSystem} from '../World/WindSystem.js';
 import {DefaultCamera} from './DefaultCamera.js';
 
 /** Editor scene supporting both a clean Empty Scene and modular template loading. */
@@ -29,6 +30,8 @@ export class EmptyScene {
     scatter = null;
     /** @type {Group | null} */
     props = null;
+    /** @type {WindSystem} */
+    wind = new WindSystem();
     templateId = 'empty';
     templateName = 'Empty';
     terrainType = 'flat';
@@ -61,7 +64,10 @@ export class EmptyScene {
         this.lights = this.lighting.addLights(this.scene);
         this.camera = new DefaultCamera();
         this.renderer = this.rendererManager.createRenderer(host);
-        this.resizeTerrain = (mesh, size) => this.terrainManager.resizeTerrain(mesh, size);
+        this.resizeTerrain = (mesh, size) => {
+            this.terrainManager.resizeTerrain(mesh, size);
+            this.conformToTerrain();
+        };
     }
 
     /**
@@ -109,7 +115,7 @@ export class EmptyScene {
         this.modelUrls = {
             ...modelUrls,
             ...Object.fromEntries(
-                Object.entries(proceduralModels ?? {}).map(([key, entry]) => [key, entry.metaUrl])
+                Object.entries(proceduralModels ?? {}).map(([key, entry]) => [key, entry.metaUrl ?? null])
             )
         };
         this.proceduralModels = {...(proceduralModels ?? {})};
@@ -169,8 +175,8 @@ export class EmptyScene {
                 this.projectDocument.registerModelKeys(this.assetCatalog.getModelAssets().map((entry) => entry.id));
                 catalogAsset = this.assetCatalog.getAsset(assetId);
             }
-            const resolvedUrl = url ?? catalogAsset?.url;
-            if (!resolvedUrl) {
+            const resolvedUrl = url ?? catalogAsset?.url ?? null;
+            if (!resolvedUrl && catalogAsset?.kind !== 'procedural') {
                 throw new Error(`Unbekanntes Modell-Asset: ${assetId}`);
             }
 
@@ -254,6 +260,15 @@ export class EmptyScene {
             const {TreeAReconstruction} = await import('../Procedural/TreeA/TreeAReconstruction.js');
             signal.throwIfAborted();
             return new TreeAReconstruction().load(metaUrl, signal);
+        }
+        if (asset.generator === 'grass-patch' || asset.generator === 'grass-blade') {
+            const {MeadowGrass} = await import('../Procedural/MeadowGrass/MeadowGrass.js');
+            signal.throwIfAborted();
+            this.meadowGrassModule = MeadowGrass;
+            const generator = new MeadowGrass();
+            return asset.generator === 'grass-patch'
+                ? generator.createPatchGroup(this.wind)
+                : generator.createBladeGroup(this.wind);
         }
         throw new Error(`Unbekannter prozeduraler Modell-Generator: ${asset.generator ?? asset.id}`);
     }
@@ -376,11 +391,17 @@ export class EmptyScene {
             }
             this.viewport = null;
             this.renderer.shadowMap.needsUpdate = true;
+            this.conformToTerrain();
+            this.syncWind();
         };
 
         try {
             if (placements && this.scatter) {
-                return await this.scatter.replace(placements, isCurrent, commitWorld);
+                const replaced = await this.scatter.replace(placements, isCurrent, commitWorld);
+                if (replaced) {
+                    this.syncWind();
+                }
+                return replaced;
             }
             if (!isCurrent()) {
                 return false;
@@ -395,11 +416,85 @@ export class EmptyScene {
     }
 
     /**
+     * Computes the world-space vector pointing toward the active directional sun light, if present.
+     * @returns {import('three').Vector3 | null}
+     */
+    getSunDirection() {
+        const sun = this.lights?.children.find((child) => child.userData?.projectKey === 'sun');
+        if (!sun) {
+            return null;
+        }
+        const target = this.lights?.children.find((child) => child.userData?.projectKey === 'sun-target');
+        const direction = sun.position.clone();
+        if (target) {
+            direction.sub(target.position);
+        }
+        return direction.lengthSq() > 0 ? direction.normalize() : null;
+    }
+
+    /**
+     * Snaps terrain-conforming procedural assets (such as grass carpet patches) to the live terrain surface.
+     * @param {import('three').Object3D | null} [target=this.props] Specific object or full props group.
+     */
+    conformToTerrain(target = this.props) {
+        if (!target || !this.terrain) {
+            return;
+        }
+        let hasConforming = false;
+        target.traverse((node) => {
+            if (node.isMesh && node.userData?.conformToTerrain) {
+                hasConforming = true;
+            }
+        });
+        if (!hasConforming) {
+            return;
+        }
+        if (this.meadowGrassModule) {
+            this.meadowGrassModule.conformObjectToTerrain(target, this.terrain, this.shared);
+            return;
+        }
+        void import('../Procedural/MeadowGrass/MeadowGrass.js').then(({MeadowGrass}) => {
+            this.meadowGrassModule = MeadowGrass;
+            if (!this.loading.signal.aborted && this.terrain) {
+                MeadowGrass.conformObjectToTerrain(target, this.terrain, this.shared);
+            }
+        });
+    }
+
+    /**
+     * Synchronizes global wind uniforms and per-object wind material hooks across models and landscape.
+     */
+    syncWind() {
+        this.wind.setSunDirection(this.getSunDirection());
+        this.wind.syncUniforms();
+        this.wind.syncObjectTree(this.props, this.shared);
+        this.wind.syncObjectTree(this.terrain?.parent, this.shared);
+    }
+
+    /**
+     * Returns whether continuous animation frames are needed (e.g. active GPU wind).
+     * @returns {boolean}
+     */
+    get hasActiveAnimation() {
+        return this.wind.isAnimated;
+    }
+
+    /**
+     * Advances scene-level GPU shader animations such as global/local wind.
+     * @param {number} timeSeconds Elapsed time in seconds.
+     */
+    updateAnimation(timeSeconds) {
+        this.wind.setSunDirection(this.getSunDirection());
+        this.wind.update(timeSeconds);
+    }
+
+    /**
      * Disposes previous template terrain, scatter batches, models, and resets default scene environment & lights.
      */
     clearTemplateResources() {
         this.templateGeneration += 1;
         this.pendingModels.clear();
+        this.wind.reset();
         this.scatter?.dispose();
         this.scatter = null;
 

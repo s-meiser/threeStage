@@ -95,6 +95,9 @@ export class SceneEditor {
             this.resetHistory();
             this.host.dataset.sceneReady = '';
             this.render();
+            if (this.scene?.hasActiveAnimation) {
+                this.schedule();
+            }
         } catch (error) {
             this.handleLoadError(error);
         }
@@ -112,6 +115,11 @@ export class SceneEditor {
 
         this.resizeObserver = new ResizeObserver(this.schedule);
         this.resizeObserver.observe(this.viewport);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && this.scene?.hasActiveAnimation) {
+                this.schedule();
+            }
+        }, {signal});
     }
 
     /**
@@ -336,6 +344,7 @@ export class SceneEditor {
         this.terrainOperations.replace(terrainOperations);
         if (this.scene.terrain) {
             this.terrainManager.updateTerrain(this.scene.terrain, this.terrainOperations.records.values());
+            this.scene.conformToTerrain();
         }
         this.updateMarkers();
     }
@@ -439,6 +448,7 @@ export class SceneEditor {
      */
     updateTerrainMesh = () => {
         this.terrainManager.updateTerrain(this.scene.terrain, this.terrainOperations.records.values());
+        this.scene.conformToTerrain();
         this.recordHistory();
         this.redraw();
     };
@@ -655,6 +665,7 @@ export class SceneEditor {
             this.terrainOperations.replace(terrainOperations);
             if (this.scene.terrain) {
                 this.terrainManager.updateTerrain(this.scene.terrain, this.terrainOperations.records.values());
+                this.scene.conformToTerrain();
             }
             this.updateMarkers();
             this.restoreProjectCamera();
@@ -701,9 +712,10 @@ export class SceneEditor {
     schedule = () => {
         this.frame ??= requestAnimationFrame((time) => {
             this.input?.update(time);
+            this.scene?.updateAnimation?.(time * 0.001);
             this.frame = null;
             this.render();
-            if (this.input?.active) {
+            if (this.input?.active || (this.scene?.hasActiveAnimation && !document.hidden)) {
                 this.schedule();
             }
         });

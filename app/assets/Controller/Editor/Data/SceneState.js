@@ -1,4 +1,5 @@
 import {Resources} from '../Assets/Resources.js';
+import {WindSystem} from '../World/WindSystem.js';
 import {
     INTERACTION_ACTIONS,
     LIGHT_FIELDS,
@@ -12,6 +13,7 @@ export class SceneState {
 
     constructor() {
         this.resources = new Resources();
+        this.windSystem = new WindSystem();
     }
 
     /**
@@ -37,10 +39,13 @@ export class SceneState {
         const hasTerrain = Boolean(resizeTerrain) && state?.terrain !== null && state?.terrain !== undefined;
 
         if (hasEnvironment) {
-            if (!this.matchesShape(state.environment, expected.environment)) {
+            const {wind, ...baseEnvironment} = state.environment ?? {};
+            const {wind: _expectedWind, ...baseExpectedEnvironment} = expected.environment;
+            if (!this.matchesShape(baseEnvironment, baseExpectedEnvironment)
+                || !this.windSystem.isValidState(wind)) {
                 throw new Error('Die gespeicherten Szeneneinstellungen passen nicht zum Aufbau der Szene.');
             }
-            if (state.environment.fog.density < 0 || state.environment.exposure < 0) {
+            if (baseEnvironment.fog.density < 0 || baseEnvironment.exposure < 0) {
                 throw new Error('Die Datei enthält ungültige Darstellungswerte.');
             }
         } else if (!resizeTerrain) {
@@ -68,10 +73,11 @@ export class SceneState {
                 if (!target) {
                     throw new Error('Die gespeicherten Szeneneinstellungen passen nicht zum Aufbau der Szene.');
                 }
-                const {interaction, locked, ...baseObject} = object ?? {};
-                const {interaction: _expectedInteraction, locked: _expectedLocked, ...baseTarget} = target;
+                const {interaction, locked, wind, ...baseObject} = object ?? {};
+                const {interaction: _expectedInteraction, locked: _expectedLocked, wind: _expectedWind, ...baseTarget} = target;
                 if (!this.matchesShape(baseObject, baseTarget)
                     || !this.isValidInteraction(interaction)
+                    || !this.windSystem.isValidObjectWind(wind)
                     || (locked !== undefined && typeof locked !== 'boolean')) {
                     throw new Error('Die gespeicherten Szeneneinstellungen passen nicht zum Aufbau der Szene.');
                 }
@@ -120,19 +126,20 @@ export class SceneState {
     /**
      * Captures both active and inactive environment controls.
      */
-    snapshotEnvironment({scene, fog, background, renderer}) {
+    snapshotEnvironment({scene, fog, background, renderer, wind}) {
         return {
             fog: {active: scene.fog !== null, color: fog.color.toArray(), density: fog.density},
             background: {active: scene.background !== null, color: background.color.toArray()},
             exposure: renderer.toneMappingExposure,
-            shadows: renderer.shadowMap.enabled
+            shadows: renderer.shadowMap.enabled,
+            ...(wind ? {wind: wind.snapshotState()} : {})
         };
     }
 
     /**
      * Applies environment settings to the active scene objects.
      */
-    restoreEnvironment({scene, fog, background, renderer}, state) {
+    restoreEnvironment({scene, fog, background, renderer, wind}, state) {
         fog.color.fromArray(state.fog.color);
         fog.density = state.fog.density;
         scene.fog = state.fog.active ? fog : null;
@@ -140,6 +147,9 @@ export class SceneState {
         scene.background = state.background.active ? background.color : null;
         renderer.toneMappingExposure = state.exposure;
         renderer.shadowMap.enabled = state.shadows;
+        if (wind) {
+            wind.restoreState(state.wind);
+        }
     }
 
     /**
@@ -163,6 +173,13 @@ export class SceneState {
         }
         if (object.userData?.locked) {
             snapshot.locked = true;
+        }
+        const wind = object.userData?.wind;
+        if (wind && typeof wind.receive === 'boolean' && (wind.receive || (Number.isFinite(wind.strength) && wind.strength !== 1))) {
+            snapshot.wind = {
+                receive: wind.receive,
+                strength: Number.isFinite(wind.strength) ? wind.strength : 1
+            };
         }
         return snapshot;
     }
@@ -228,6 +245,14 @@ export class SceneState {
             object.userData.locked = true;
         } else {
             delete object.userData.locked;
+        }
+        if (state.wind && typeof state.wind.receive === 'boolean') {
+            object.userData.wind = {
+                receive: state.wind.receive,
+                strength: Number.isFinite(state.wind.strength) ? state.wind.strength : 1
+            };
+        } else {
+            delete object.userData.wind;
         }
         if (state.light) {
             this.restoreFields(object, state.light);

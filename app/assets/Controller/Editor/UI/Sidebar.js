@@ -53,6 +53,9 @@ export class Sidebar {
                     this.onHierarchyChange?.();
                 }
             }
+            if (this.selection) {
+                this.trail.conformToTerrain?.(this.selection);
+            }
             onEdit();
         }, signal);
 
@@ -250,7 +253,7 @@ export class Sidebar {
         row.select.setAttribute('aria-pressed', 'true');
         const sections = this.isModel(row.object)
             ? []
-            : this.objectProperties.objectProperties(row.object, this.trail.terrain, this.shared, row.object.isGroup);
+            : this.objectProperties.objectProperties(row.object, this.trail.terrain, this.shared, row.object.isGroup, this.trail.wind);
         this.objectPanel.show(sections);
         this.updateToolbarState();
     }
@@ -695,8 +698,8 @@ export class Sidebar {
      * Builds the live scene environment property sections.
      */
     sceneProperties() {
-        const {scene, renderer, fog, background} = this.trail;
-        return [
+        const {scene, renderer, fog, background, wind} = this.trail;
+        const sections = [
             {
                 label: 'Nebel', open: true,
                 fields: [
@@ -728,6 +731,43 @@ export class Sidebar {
                 ]
             }
         ];
+        if (wind) {
+            const windField = (key, label, type = 'number', limits = {}) => ({
+                label,
+                type,
+                ...limits,
+                read: () => wind[key],
+                write: (value) => {
+                    wind[key] = type === 'checkbox' ? Boolean(value) : value;
+                    wind.syncUniforms();
+                }
+            });
+            const posField = (axis, label) => ({
+                label,
+                type: 'number',
+                read: () => wind.position[axis],
+                write: (value) => {
+                    wind.position[axis] = value;
+                    wind.syncUniforms();
+                }
+            });
+            sections.push({
+                label: 'Wind',
+                open: Boolean(wind.active),
+                fields: [
+                    windField('active', 'Aktiv', 'checkbox'),
+                    windField('strength', 'Stärke', 'number', {min: 0, max: 2.5}),
+                    windField('speed', 'Geschwindigkeit', 'number', {min: 0.1, max: 6}),
+                    windField('direction', 'Richtung (°)', 'number', {min: 0, max: 360}),
+                    windField('turbulence', 'Turbulenz', 'number', {min: 0, max: 1}),
+                    posField('x', 'Position X'),
+                    posField('y', 'Position Y'),
+                    posField('z', 'Position Z'),
+                    windField('radius', 'Radius (0 = global)', 'number', {min: 0})
+                ]
+            });
+        }
+        return sections;
     }
 
 }

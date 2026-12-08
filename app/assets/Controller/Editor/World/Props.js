@@ -10,6 +10,9 @@ export class Props {
         const prop = new Group();
         prop.userData.projectKey = id;
         prop.userData.projectAsset = asset;
+        if (source.userData?.defaultWind) {
+            prop.userData.wind = {...source.userData.defaultWind};
+        }
         prop.add(source.clone());
         return prop;
     }

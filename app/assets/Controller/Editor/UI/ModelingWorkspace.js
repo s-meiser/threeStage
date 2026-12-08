@@ -127,6 +127,9 @@ export class ModelingWorkspace {
         }, signal);
 
         this.modelPanel = new PropertyPanel(this.inspector.querySelector('[data-editor-model-properties]'), sidebar, () => {
+            if (this.model) {
+                this.trail.conformToTerrain?.(this.model);
+            }
             this.refreshModelList();
             this.updateSelectionHeader();
             this.updateBreadcrumb();
@@ -468,7 +471,7 @@ export class ModelingWorkspace {
         this.instancePanel.show();
         this.updateScatterSelection();
         const sections = object
-            ? this.objectProperties.objectProperties(object, this.trail.terrain, this.trail.shared)
+            ? this.objectProperties.objectProperties(object, this.trail.terrain, this.trail.shared, false, this.trail.wind)
             : [];
         if (object && this.trail.props && object.parent === this.trail.props) {
             sections[0].actions = this.modelRemove;
@@ -508,6 +511,8 @@ export class ModelingWorkspace {
         model.scale.setScalar(scale);
         model.position.copy(props.worldToLocal(position)).addScaledVector(anchor, -scale);
         props.add(model);
+        this.trail.conformToTerrain?.(model);
+        this.trail.wind?.syncObjectTree(model, this.trail.shared);
         this.onModelTreeChange();
         this.refreshModelList();
         this.selectModel(model);
@@ -525,6 +530,9 @@ export class ModelingWorkspace {
      * Refreshes the selected GLB model's live inspector fields and redraws after dragging.
      */
     refreshModelTransform() {
+        if (this.model) {
+            this.trail.conformToTerrain?.(this.model);
+        }
         this.modelPanel.refresh();
         this.onInstanceEdit();
     }

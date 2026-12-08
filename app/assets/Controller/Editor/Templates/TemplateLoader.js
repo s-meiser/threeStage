@@ -46,7 +46,7 @@ export class TemplateLoader {
                 key,
                 {
                     generator: entry.generator,
-                    metaUrl: new URL(entry.meta, manifestUrl).href
+                    metaUrl: entry.meta ? new URL(entry.meta, manifestUrl).href : null
                 }
             ])
         );

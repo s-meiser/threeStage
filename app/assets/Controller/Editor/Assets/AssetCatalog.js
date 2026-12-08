@@ -100,7 +100,9 @@ export class AssetCatalog {
                         return false;
                     }
                     const kind = entry.kind === 'marker' || entry.kind === 'procedural' ? entry.kind : 'model';
-                    return kind === 'marker' || typeof entry.file === 'string';
+                    return kind === 'marker'
+                        || typeof entry.file === 'string'
+                        || (kind === 'procedural' && typeof entry.generator === 'string');
                 })
                 .map((entry) => {
                     const kind = entry.kind === 'marker' || entry.kind === 'procedural' ? entry.kind : 'model';
