@@ -2,5 +2,42 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "timezone": "Europe/Berlin",
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 5,
+  "packageRules": [
+    {
+      "description": "Group Symfony and Twig minor/patch Composer updates",
+      "matchManagers": ["composer"],
+      "matchPackageNames": ["symfony/*", "twig/*"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Symfony & Twig (minor/patch)"
+    },
+    {
+      "description": "Group frontend build tooling minor/patch npm updates",
+      "matchManagers": ["npm"],
+      "matchPackageNames": [
+        "@symfony/*",
+        "@babel/*",
+        "webpack*",
+        "sass*",
+        "css-loader",
+        "cssnano",
+        "postcss*",
+        "core-js",
+        "babel-plugin-*"
+      ],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Frontend build tooling (minor/patch)"
+    },
+    {
+      "description": "Keep Three.js in its own PR for focused testing",
+      "matchPackageNames": ["three"],
+      "groupName": null
+    }
   ]
 }
