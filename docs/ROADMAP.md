@@ -41,6 +41,24 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 ### 2.4 Script-Editor Workspace
 - Ausbau des bislang deaktivierten **Scripting**-Workspaces für eigene prozedurale Objekte, Animationen oder Interaktions-Skripte.
 
+### 2.5 Terrain-Pinsel-Werkzeug (Splat-Painting auf der Ground-Fläche)
+- Direktes Aufmalen der PBR-Terrain-Layer (z. B. *Waldweg*, *Waldboden/Moos*, *Herbstlaub*) auf die Splat-Maske per 3D-Pinsel direkt im Viewport.
+- Einstellbare Pinselparameter in der Werkzeug-Optionsleiste (Pinselradius, Weichheit/Falloff, Stärke/Deckkraft, aktiver Layer, Radierer) inklusive Undo/Redo und Export der gemalten Splat-Maske im Projekt.
+
+### 2.6 3D-Pinsel-Ring & Live-Platzierungs-Bounding-Box (Photoshop-Stil im 3D-Viewport)
+- **3D-Pinselkreis (Terrain-/Sculpt-Werkzeuge):** Ein direkt an die Hangneigung des Terrains angeschmiegter 3D-Ring unter dem Mauszeiger im exakt eingestellten Radius (z. B. für Gauß-Hügel und Terrain-Pinsel – wie der Photoshop-Pinselkreis, nur im 3D-Raum).
+- **Live-Objekt-Vorschau beim Platzieren:** Beim Bewegen der Maus über das Terrain im Platzierungsmodus wird bereits vor dem Klick eine Live-Bounding-Box (oder halbtransparente Ghost-Vorschau) an der exakten Zielposition samt eingestellter Größe (`Skalierung %`) und Drehung aus der Optionsleiste angezeigt.
+
+### 2.7 Hochwertigere Streusteine & PBR-Felsen mit Mikro-Texturtiefe
+- Überarbeitung der prozeduralen/instanziierten **Streusteine** (`scatter-stone`), die im Vergleich zum neuen 2K-PBR-Waldboden zu simpel/plump wirken – Ersatz durch realistischere, detailreiche Stein-Varianten (z. B. mehrteilige Poly-Haven-Rocks oder prozedurale Felsen mit echten PBR-Normal-/Roughness-Maps).
+- Aufwertung der **großen Felsen** (`granite_stone_brown_scale_10.webp.glb`) für deutlich mehr Mikro-Texturtiefe (z. B. gekachelter TSL-Triplanar-Detail-Normal-/Roughness-Overlay, Moos-Blending auf Oberseiten über `normalWorld.y` oder höher aufgelöste PBR-Fels-Assets).
+
+### 2.8 Animation-Workspace im After-Effects-Stil (Timeline, Ebenen & Keyframes)
+- Ausbau des **Animation**-Workspaces mit einer unteren **Zeitleiste (Timeline)** nach Adobe-After-Effects-Vorbild:
+  - Zeitsteuerung mit Playhead/Scrubber, Play/Pause, Loop, Dauer & FPS sowie Timeline-Zoom.
+  - Ebenen- und Eigenschafts-Spuren für Szenenobjekte, Kamera, Lichter, Wind und Effekte (Position, Drehung, Skalierung, Kamera-Ziel/FOV, Windstärke, Lichtintensität, Sichtbarkeit).
+  - Keyframes mit wählbarer Interpolation/Easing (Linear, Ease In/Out, Bezier) sowie Serialisierung & Export im Template-ZIP (`animation.json`) für den `ThreeStagePlayer`.
+
 ---
 
 ## 3. Code-Qualität & Wartbarkeit
