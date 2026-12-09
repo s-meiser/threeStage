@@ -9,6 +9,8 @@
 <p align="center">
   <a href="#highlights">Highlights</a> ·
   <a href="#workspaces">Workspaces</a> ·
+  <a href="#screenshots--ui-tour">Screenshots</a> ·
+  <a href="docs/GUIDE.md">User Guide (DE)</a> ·
   <a href="#quick-start">Quick Start</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#attributions">Attributions</a>
@@ -28,6 +30,7 @@
 - **Procedural & Sculpted Terrain** — Combine custom heightfields, procedural path and ground textures (including an archived anti-tiling detail shader module), instanced scatter systems (grass & stones with per-layer visibility), and click-to-place non-destructive terrain modifiers (Gaussian hills and valleys with pre-placement radius & strength controls).
 - **Global Asset Browser, Procedural Models & Terrain-Conforming Grass** — Browse categorized, searchable `.glb` and procedural 3D assets (3D waypoint pins, lightweight WebGL `TreeA` curve-and-leaf reconstruction, and botanical procedural grass blades, patches, and HQ meadow/lawn/wild presets that automatically conform to sloped terrain) from the Asset Browser or Cube+ add menu with lazy loading and shared resource caching.
 - **GPU Wind Force-Field & Per-Object Wind Physics** — Configure scene-wide or localized spherical wind (`Layout → Szene → Wind`: strength, speed, direction, turbulence, origin XYZ, and radius) and opt any model, mesh, or scatter grass group into wind animation via `Wind / Physik → Empfängt Wind` with per-object influence multipliers (0 % idle CPU when wind is disabled).
+- **Safe Hand Navigation & Interactive Digital Keyboard** — Hold **`Space`** (or toggle the **Hand** tool via icon/`H` and return to Select via `V`) to orbit and pan freely without accidentally grabbing unlocked Modeling objects, and open **`Hilfe → Tastaturbefehle`** for a live dark QWERTZ keyboard overlay with highlighted shortcuts and mouse controls.
 - **Modular Scene Templates** — Boot into a clean wireframe `Empty` stage or load complete multi-asset worlds like `Waldweg` (`project.json`, `camera.json`, `environment.json`, `terrain.json`, `objects.json`, `markers.json`, `placements.json`, procedural `TreeA`, and shared `.glb` models).
 - **Local Snapshots & Dual-Quality ZIP Export** — Save work-in-progress instantaneously to browser `localStorage` or export either a lightweight **Web ZIP** (procedural terrain JSONs + only used `.webp.glb` and `Procedural/` asset packages) or a full-resolution **HQ Archive ZIP** (uncompressed HQ `.glb` sources, `Procedural/` packages, and baked `terrain.glb`).
 - **Clean ES6 Class Architecture** — Every editor subsystem (viewport, controls, terrain, panels, serialization, and template loading) is implemented as a standalone ES6 class with centralized configuration constants.
@@ -37,13 +40,40 @@
 ## Workspaces
 
 <p align="center">
-  <img src="docs/modeling-workspace.png" alt="ThreeStage Modeling Workspace — Bounding-Box Selection & Transform Inspector" width="100%" />
+  <img src="docs/modeling-workspace.png" alt="ThreeStage Modeling Workspace — Tool Options Bar, Asset Browser, Bounding-Box Selection & Split Sidebar" width="100%" />
 </p>
 
 | Workspace | Purpose & Tools |
 | :--- | :--- |
 | **Layout** | Organize the full scene graph (`Lights`, `Landscape`, `Scatter`, `Models`, and custom user groups), toggle object/instance visibility and 3D viewport locks (inherited by child layers), reorder nodes via drag-and-drop, jump directly to waypoints (`#1 - Waypoint`), configure per-object wind reception (`Wind / Physik`), and tune camera projection, fog, sky, exposure, shadow, and global/local **Wind** parameters. |
-| **Modeling** | Split sidebar with a compact categorized scene overview (`Models`, `Waypoints`, `Terrain`, `Scatter`) on top and a pure context inspector below, plus a Photoshop-style **Tool Options Bar** under the menu bar (`Scale %`, `Variation ±%`, `Rotation` / `Random`, `Wind`, `Radius/Strength`, and `Multi-Stamp` mode). Place 3D waypoint pins, `.glb` models, or procedural reconstructions (including terrain-conforming grass patches & HQ presets) via the categorized **Cube+ menu** or **Asset Browser**, sculpt the ground with the dedicated **Terrain tool button**, hover & select with distinct 3D bounding boxes, drag objects smoothly across the terrain, scale uniformly or per-axis, and configure declarative click interactions (`section`, `url`, `event`). |
+| **Modeling** | Split sidebar with a compact categorized scene overview (`Models`, `Waypoints`, `Terrain`, `Scatter`) on top and a pure context inspector below, plus a Photoshop-style **Tool Options Bar** under the menu bar (`Scale %`, `Variation ±%`, `Rotation` / `Random`, `Wind`, `Radius/Strength`, and `Multi-Stamp` mode). Switch safely between **Hand** (`Space`/`H`) and **Select** (`V`), place 3D waypoint pins, `.glb` models, or procedural reconstructions (including terrain-conforming grass patches & HQ presets) via the categorized **Cube+ menu** or **Asset Browser**, sculpt the ground with the dedicated **Terrain tool button**, hover & select with distinct 3D bounding boxes, drag objects smoothly across the terrain, scale uniformly or per-axis, and configure declarative click interactions (`section`, `url`, `event`). |
+
+---
+
+## Screenshots & UI Tour
+
+> Looking for step-by-step instructions, all keyboard shortcuts, and export workflows? See the full German handbook in **[docs/GUIDE.md](docs/GUIDE.md)**.
+
+### Modeling Tools, Inspector & Export
+
+| Modeling Toolbar & Cube+ Menu | Split Modeling Inspector | File & Dual-Quality ZIP Export |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/modeling-tools-menu.png" alt="Modeling Toolbar with Hand, Select, Cube+ categorized menu, and Terrain button" height="360" /> | <img src="docs/screenshots/modeling-properties.png" alt="Split Modeling Sidebar showing scene overview and Transform, Interaction, and Wind controls" height="360" /> | <img src="docs/screenshots/file-export-menu.png" alt="File menu with Web ZIP and HQ Archive ZIP export options" height="260" /> |
+| **Hand**, **Select**, categorized **Cube+** (`Basis`, `Natur`, `Objekte`, `Asset-Browser`) & **Terrain** sculpting tool. | Compact categorized overview on top; context inspector below with **Transform**, **Interaction** & **Wind / Physics**. | Start clean or from templates, save locally, or export lightweight **Web ZIP** / full-resolution **HQ Archive ZIP**. |
+
+### Layout Panels (Layers, Camera & Scene / Wind)
+
+| Layer Outliner & Object Properties | Camera Controls | Scene Environment & Wind |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/layout-layers.png" alt="Layout Layers outliner with visibility eyes, lock icons, waypoints, and Terrain inspector" height="360" /> | <img src="docs/screenshots/layout-camera.png" alt="Camera panel with live sliders for position, target, and projection" height="360" /> | <img src="docs/screenshots/layout-scene-wind.png" alt="Scene panel with Fog, Background, Exposure, Shadows, and global/local Wind settings" height="360" /> |
+| Full scene hierarchy with visibility eyes, inherited 3D viewport locks, waypoint jump buttons (`#1–#4`), and terrain geometry. | Real-time sliders and numeric fields for camera **Position**, orbit **Target**, **FOV**, aspect ratio, near/far planes & zoom. | Tune **Fog**, **Background**, **Exposure**, **Shadows**, and the global/localized **Wind** force-field (direction, speed, turbulence, origin & radius). |
+
+### Asset Browser & Interactive Digital Keyboard
+
+| Asset Browser & 3D Selection | Interactive QWERTZ Keyboard (`Hilfe → Tastaturbefehle`) |
+| :---: | :---: |
+| <img src="docs/screenshots/modeling-asset-browser.png" alt="Modeling Workspace with searchable Asset Browser and 3D bounding-box selection" width="100%" /> | <img src="docs/screenshots/keyboard-overlay.png" alt="Interactive dark digital QWERTZ keyboard overlay with highlighted shortcuts" width="100%" /> |
+| Search and filter `.glb` and procedural assets (`Basis`, `Natur`, `Objekte`) with lazy loading and crisp 3D selection/hover bounding boxes. | Open from **`Hilfe → Tastaturbefehle`**: hover, click, or press any physical key to inspect shortcuts live alongside the mouse control reference. |
 
 ---
 
@@ -98,7 +128,7 @@ ThreeStage separates server delivery (Symfony + Twig + Encore) from a pure ES6 c
 ThreeStage/
 ├── compose.yaml                          # Local PHP-FPM & Nginx stack (port 5547)
 ├── Dockerfile                            # PHP 8.5-FPM Alpine image
-├── docs/                                 # Branding & workspace screenshots
+├── docs/                                 # Branding, screenshots, ROADMAP.md & GUIDE.md
 └── app/
     ├── src/Controller/EditorController.php
     ├── templates/
@@ -119,7 +149,7 @@ ThreeStage/
         │       ├── Viewport/             # WebGL renderer, visibility/lock & selection/hover outlines
         │       ├── Controls/             # Orbit, WASD/QE keyboard, placement & terrain drag-to-move
         │       ├── Panels/               # Camera, object, material, marker & terrain UI
-        │       ├── UI/                   # Menu bar, PlacementOptionsBar, layer tree, workspaces & Asset Browser
+        │       ├── UI/                   # Menu bar, PlacementOptionsBar, KeyboardOverlay, sidebar, workspaces & Asset Browser
         │       ├── Files/                # Local snapshots & zero-dependency ZIP exporter
         │       └── Templates/            # Empty & Waldweg scene templates
         └── scss/                         # Editor theme & component styles
