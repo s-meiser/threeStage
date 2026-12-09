@@ -50,3 +50,13 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 
 ### 3.2 Zusätzliche GLB-Kompression für Web-Assets
 - Optionale Meshopt-/Draco-Optimierung (z. B. via `gltf-transform`) für größere Web-Modelle wie `treea.webp.glb`, um die Ladezeiten auf Mobilfunk (4G/5G) weiter zu drücken.
+
+---
+
+## 4. Rendering & GPU-Architektur
+
+### 4.1 GPU-Compute-Simulationen (`WebGPURenderer` & TSL)
+- Aufbauend auf dem umgestellten `WebGPURenderer` + TSL (`three/webgpu`, `three/tsl`) Nutzung von WebGPU Compute-Shadern für:
+  - GPU-basiertes Frustum-Culling & LOD für sehr große, dichte Gras- und Vegetationsflächen,
+  - GPU-Partikelsysteme (Regen, Schnee, fallendes Laub, Nebelschwaden),
+  - erweiterte Wind-, Kollisions- und Physik-Simulationen direkt auf der GPU.

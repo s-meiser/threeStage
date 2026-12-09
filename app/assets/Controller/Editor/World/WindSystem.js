@@ -1,9 +1,38 @@
 import {MathUtils, Vector2, Vector3} from 'three';
+import {
+    MeshBasicNodeMaterial,
+    MeshLambertNodeMaterial,
+    MeshPhongNodeMaterial,
+    MeshPhysicalNodeMaterial,
+    MeshStandardNodeMaterial
+} from 'three/webgpu';
+import {
+    abs,
+    clamp,
+    distance,
+    dot,
+    float,
+    Fn,
+    If,
+    length,
+    max,
+    modelWorldMatrix,
+    modelWorldMatrixInverse,
+    positionGeometry,
+    positionLocal,
+    select,
+    sin,
+    smoothstep,
+    uniform,
+    vec2,
+    vec3,
+    vec4
+} from 'three/tsl';
 
 /**
- * Reusable scene-wide GPU wind engine supporting global wind and localized spherical force-fields
- * (origin + radius), with per-object 'receiveWind'opt-in for regular meshes, instanced scatter groups,
- * and procedural MeadowGrass assets.
+ * Reusable scene-wide GPU wind engine powered by Three Shading Language (TSL) supporting global wind
+ * and localized spherical force-fields (origin + radius), with per-object 'receiveWind' opt-in for
+ * regular meshes, instanced scatter groups, and procedural MeadowGrass assets.
  */
 export class WindSystem {
     static DEFAULT_STATE = {
@@ -16,6 +45,38 @@ export class WindSystem {
         radius: 0
     };
 
+    static NODE_MATERIAL_CLASSES = {
+        MeshStandardMaterial: MeshStandardNodeMaterial,
+        MeshPhysicalMaterial: MeshPhysicalNodeMaterial,
+        MeshBasicMaterial: MeshBasicNodeMaterial,
+        MeshLambertMaterial: MeshLambertNodeMaterial,
+        MeshPhongMaterial: MeshPhongNodeMaterial
+    };
+
+    /**
+     * Stores per-material TSL wind uniform bindings outside userData so NodeMaterial.clone() stays JSON-safe.
+     * @type {WeakMap<import('three').Material, object>}
+     */
+    static materialBindings = new WeakMap();
+
+    /**
+     * Registers a TSL wind binding for a material instance.
+     * @param {import('three').Material} material Bound material.
+     * @param {object} binding Wind binding metadata.
+     */
+    static registerMaterialBinding(material, binding) {
+        WindSystem.materialBindings.set(material, binding);
+    }
+
+    /**
+     * Returns the registered TSL wind binding for a material, if any.
+     * @param {import('three').Material} material Candidate material.
+     * @returns {object | undefined}
+     */
+    static getMaterialBinding(material) {
+        return WindSystem.materialBindings.get(material);
+    }
+
     constructor() {
         this.active = WindSystem.DEFAULT_STATE.active;
         this.strength = WindSystem.DEFAULT_STATE.strength;
@@ -26,14 +87,14 @@ export class WindSystem {
         this.radius = WindSystem.DEFAULT_STATE.radius;
 
         this.uniforms = {
-            uWindTime: {value: 0},
-            uWindStrength: {value: 0},
-            uWindSpeed: {value: this.speed},
-            uWindDir: {value: new Vector2()},
-            uWindTurbulence: {value: this.turbulence},
-            uWindOrigin: {value: this.position.clone()},
-            uWindRadius: {value: this.radius},
-            uWindSunDir: {value: new Vector3(0.55, 0.65, 0.52).normalize()}
+            uWindTime: uniform(0),
+            uWindStrength: uniform(0),
+            uWindSpeed: uniform(this.speed),
+            uWindDir: uniform(new Vector2()),
+            uWindTurbulence: uniform(this.turbulence),
+            uWindOrigin: uniform(this.position.clone()),
+            uWindRadius: uniform(this.radius),
+            uWindSunDir: uniform(new Vector3(0.55, 0.65, 0.52).normalize())
         };
         this.syncUniforms();
     }
@@ -46,7 +107,7 @@ export class WindSystem {
     }
 
     /**
-     * Synchronizes GPU shader uniforms from the current editable wind settings.
+     * Synchronizes GPU TSL uniforms from the current editable wind settings.
      */
     syncUniforms() {
         const radians = MathUtils.degToRad(Number.isFinite(this.direction) ? this.direction : 0);
@@ -190,7 +251,7 @@ export class WindSystem {
     }
 
     /**
-     * Binds or updates wind uniforms on a single Mesh or InstancedMesh (both standard and procedural grass).
+     * Binds or updates TSL wind uniforms on a single Mesh or InstancedMesh (standard and procedural grass).
      * @param {import('three').Mesh} mesh Target mesh or instanced mesh.
      * @param {number} effectiveStrength Effective local wind multiplier (0 disables wind on this mesh).
      * @param {WeakSet<object> | null} [shared=null] Shared resource set to clone materials before patching.
@@ -203,19 +264,42 @@ export class WindSystem {
             if (!mat) {
                 return mat;
             }
-            // Procedural MeadowGrass materials already integrate WindSystem uniforms natively
-            if (mat.userData?.meadowGrassWindFactor) {
-                if (shared?.has(mat) && mat.userData.meadowGrassWindFactor.value !== effectiveStrength) {
-                    const cloned = this.cloneMeadowGrassMaterial(mat, effectiveStrength);
+            const binding = WindSystem.materialBindings.get(mat);
+
+            if (binding?.kind === 'meadowGrass') {
+                const needsIsolation = Boolean(shared?.has(mat) || (binding.owner && binding.owner !== mesh));
+                if (needsIsolation) {
+                    if (binding.strengthUniform.value === effectiveStrength) {
+                        return mat;
+                    }
+                    const cloned = mat.clone();
+                    const factorUniform = uniform(effectiveStrength);
+                    binding.rebind(cloned, factorUniform, mesh);
                     changedArray = true;
                     return cloned;
                 }
-                mat.userData.meadowGrassWindFactor.value = effectiveStrength;
+                if (!binding.owner && !shared?.has(mat)) {
+                    binding.owner = mesh;
+                }
+                binding.strengthUniform.value = effectiveStrength;
                 return mat;
             }
 
-            if (mat.userData?.windObjectUniforms) {
-                mat.userData.windObjectUniforms.uObjectWindStrength.value = effectiveStrength;
+            if (binding?.kind === 'generic' && binding.windSystem === this) {
+                const needsIsolation = Boolean(shared?.has(mat) || (binding.owner && binding.owner !== mesh));
+                if (needsIsolation) {
+                    if (binding.strengthUniform.value === effectiveStrength) {
+                        return mat;
+                    }
+                    const cloned = mat.clone();
+                    this.attachGenericWindNode(cloned, mesh, effectiveStrength);
+                    changedArray = true;
+                    return cloned;
+                }
+                if (!binding.owner && !shared?.has(mat)) {
+                    binding.owner = mesh;
+                }
+                binding.strengthUniform.value = effectiveStrength;
                 return mat;
             }
 
@@ -223,12 +307,11 @@ export class WindSystem {
                 return mat;
             }
 
-            let target = mat;
-            if (shared?.has(mat)) {
-                target = mat.clone();
+            const target = this.createWritableNodeMaterial(mat, shared);
+            this.attachGenericWindNode(target, mesh, effectiveStrength);
+            if (target !== mat) {
                 changedArray = true;
             }
-            this.patchStandardMaterial(target, mesh, effectiveStrength);
             return target;
         });
 
@@ -238,116 +321,92 @@ export class WindSystem {
     }
 
     /**
-     * Clones a shared MeadowGrass material with its own independent per-object wind multiplier uniform.
-     * @param {import('three').Material} source Shared MeadowGrass material.
-     * @param {number} effectiveStrength Initial object wind multiplier.
-     * @returns {import('three').Material}
+     * Converts a classic Three.js Material into its matching NodeMaterial (or clones a shared NodeMaterial).
+     * @param {import('three').Material} material Source material.
+     * @param {WeakSet<object> | null} shared Shared resource registry.
+     * @returns {import('three/webgpu').NodeMaterial}
      */
-    cloneMeadowGrassMaterial(source, effectiveStrength) {
-        const cloned = source.clone();
-        const factorUniform = {value: effectiveStrength};
-        cloned.userData = {
-            ...source.userData,
-            meadowGrassWindFactor: factorUniform
-        };
-        if (typeof source.userData?.bindMeadowGrassShader === 'function') {
-            source.userData.bindMeadowGrassShader(cloned, factorUniform);
+    createWritableNodeMaterial(material, shared) {
+        if (material.isNodeMaterial) {
+            return shared?.has(material) ? material.clone() : material;
         }
-        return cloned;
+        const NodeMaterialClass = WindSystem.NODE_MATERIAL_CLASSES[material.type] ?? MeshStandardNodeMaterial;
+        return new NodeMaterialClass().copy(material);
     }
 
     /**
-     * Injects generic height-anchored GPU wind vertex displacement into a Three.js material.
-     * Works for both regular Meshes (GLB models, TreeA leaves) and InstancedMeshes (GLB scatter grass).
-     * @param {import('three').Material} material Material instance to patch.
+     * Attaches height-anchored TSL wind vertex displacement to a NodeMaterial.
+     * Works seamlessly for both regular Meshes (GLB models, TreeA leaves) and InstancedMeshes (scatter grass).
+     * @param {import('three/webgpu').NodeMaterial} material Target node material.
      * @param {import('three').Mesh} mesh Owning mesh used to determine vertical anchor bounds.
-     * @param {number} effectiveStrength Initial object wind multiplier.
+     * @param {number} effectiveStrength Initial per-object wind multiplier.
      */
-    patchStandardMaterial(material, mesh, effectiveStrength) {
+    attachGenericWindNode(material, mesh, effectiveStrength) {
         mesh.geometry?.computeBoundingBox();
         const bounds = mesh.geometry?.boundingBox;
         const baseY = bounds ? bounds.min.y : 0;
         const height = bounds ? Math.max(bounds.max.y - bounds.min.y, 0.05) : 1;
 
-        const objectUniforms = {
-            uObjectWindStrength: {value: effectiveStrength},
-            uObjectWindBaseY: {value: baseY},
-            uObjectWindHeight: {value: height}
-        };
-        material.userData.windObjectUniforms = objectUniforms;
+        const strengthUniform = uniform(effectiveStrength);
+        const baseYUniform = uniform(baseY);
+        const heightUniform = uniform(height);
 
-        const previousCompile = material.onBeforeCompile;
-        const sharedUniforms = this.uniforms;
-        material.onBeforeCompile = (shader, renderer) => {
-            previousCompile?.call(material, shader, renderer);
-            shader.uniforms.uWindTime = sharedUniforms.uWindTime;
-            shader.uniforms.uWindStrength = sharedUniforms.uWindStrength;
-            shader.uniforms.uWindSpeed = sharedUniforms.uWindSpeed;
-            shader.uniforms.uWindDir = sharedUniforms.uWindDir;
-            shader.uniforms.uWindTurbulence = sharedUniforms.uWindTurbulence;
-            shader.uniforms.uWindOrigin = sharedUniforms.uWindOrigin;
-            shader.uniforms.uWindRadius = sharedUniforms.uWindRadius;
-            shader.uniforms.uObjectWindStrength = objectUniforms.uObjectWindStrength;
-            shader.uniforms.uObjectWindBaseY = objectUniforms.uObjectWindBaseY;
-            shader.uniforms.uObjectWindHeight = objectUniforms.uObjectWindHeight;
+        const {
+            uWindTime,
+            uWindStrength,
+            uWindSpeed,
+            uWindDir,
+            uWindTurbulence,
+            uWindOrigin,
+            uWindRadius
+        } = this.uniforms;
 
-            shader.vertexShader = shader.vertexShader
-                .replace(
-                    '#include <common>',
-                    `#include <common>
-                    uniform float uWindTime;
-                    uniform float uWindStrength;
-                    uniform float uWindSpeed;
-                    uniform vec2 uWindDir;
-                    uniform float uWindTurbulence;
-                    uniform vec3 uWindOrigin;
-                    uniform float uWindRadius;
-                    uniform float uObjectWindStrength;
-                    uniform float uObjectWindBaseY;
-                    uniform float uObjectWindHeight;`
-                )
-                .replace(
-                    '#include <begin_vertex>',
-                    `#include <begin_vertex>
-                    float activeWind = uWindStrength * uObjectWindStrength;
-                    if (activeWind > 0.0001) {
-                        mat4 windModelMat = modelMatrix;
-                        #ifdef USE_INSTANCING
-                            windModelMat = modelMatrix * instanceMatrix;
-                        #endif
-                        vec3 windWorldPos = (windModelMat * vec4(transformed, 1.0)).xyz;
+        material.positionNode = Fn(() => {
+            const pos = positionLocal.toVar();
+            const activeWind = uWindStrength.mul(strengthUniform);
 
-                        float zoneMask = uWindRadius > 0.001
-                            ? smoothstep(uWindRadius, uWindRadius * 0.15, distance(windWorldPos, uWindOrigin))
-                            : 1.0;
+            If(activeWind.greaterThan(0.0001), () => {
+                const worldPos = modelWorldMatrix.mul(vec4(pos, 1.0)).xyz;
+                const distToOrigin = distance(worldPos, uWindOrigin);
+                const safeRadius = max(uWindRadius, 0.001);
+                const falloff = float(1.0).sub(smoothstep(safeRadius.mul(0.15), safeRadius, distToOrigin));
+                const zoneMask = select(uWindRadius.greaterThan(0.001), falloff, float(1.0));
 
-                        float windH = clamp((position.y - uObjectWindBaseY) / uObjectWindHeight, 0.0, 1.0);
-                        float phase = dot(windWorldPos.xz, uWindDir) * 0.34 - uWindTime * uWindSpeed;
-                        vec2 crossDir = vec2(-uWindDir.y, uWindDir.x);
-                        float gust = sin(phase) * 0.55
-                            + sin(phase * 0.47 + dot(windWorldPos.xz, crossDir) * 0.21) * 0.45;
-                        float flutter = sin(uWindTime * 3.8 + windWorldPos.x * 4.1 + windWorldPos.z * 3.5)
-                            * 0.18 * uWindTurbulence;
-                        float sway = (0.35 + gust * (0.45 + 0.35 * uWindTurbulence) + flutter)
-                            * activeWind * zoneMask;
+                const windH = clamp(positionGeometry.y.sub(baseYUniform).div(heightUniform), 0.0, 1.0);
+                const phase = dot(worldPos.xz, uWindDir).mul(0.34).sub(uWindTime.mul(uWindSpeed));
+                const crossDir = vec2(uWindDir.y.negate(), uWindDir.x);
+                const gust = sin(phase).mul(0.55)
+                    .add(sin(phase.mul(0.47).add(dot(worldPos.xz, crossDir).mul(0.21))).mul(0.45));
+                const flutter = sin(
+                    uWindTime.mul(3.8).add(worldPos.x.mul(4.1)).add(worldPos.z.mul(3.5))
+                ).mul(0.18).mul(uWindTurbulence);
+                const sway = float(0.35)
+                    .add(gust.mul(float(0.45).add(uWindTurbulence.mul(0.35))))
+                    .add(flutter)
+                    .mul(activeWind)
+                    .mul(zoneMask);
 
-                        float bend = windH * windH * uObjectWindHeight * sway * 0.45;
-                        vec3 worldDir = vec3(uWindDir.x, 0.0, uWindDir.y);
-                        vec3 localDir = vec3(
-                            dot(windModelMat[0].xyz, worldDir),
-                            dot(windModelMat[1].xyz, worldDir),
-                            dot(windModelMat[2].xyz, worldDir)
-                        );
-                        float localLen = length(localDir);
-                        if (localLen > 0.0001) {
-                            transformed += (localDir / localLen) * bend;
-                            transformed.y -= abs(bend) * 0.14;
-                        }
-                    }`
-                );
-        };
-        const previousKey = material.customProgramCacheKey?.bind(material);
-        material.customProgramCacheKey = () => `${previousKey ? previousKey() : ''}#threestage-wind-v1`;
+                const bend = windH.mul(windH).mul(heightUniform).mul(sway).mul(0.45);
+                const worldDir = vec3(uWindDir.x, 0.0, uWindDir.y);
+                const localDirRaw = modelWorldMatrixInverse.mul(vec4(worldDir, 0.0)).xyz;
+                const localDirLen = length(localDirRaw);
+
+                If(localDirLen.greaterThan(0.0001), () => {
+                    const localDir = localDirRaw.div(localDirLen);
+                    pos.addAssign(localDir.mul(bend));
+                    pos.y.subAssign(abs(bend).mul(0.14));
+                });
+            });
+
+            return pos;
+        })();
+
+        WindSystem.registerMaterialBinding(material, {
+            kind: 'generic',
+            windSystem: this,
+            strengthUniform,
+            owner: mesh
+        });
         material.needsUpdate = true;
     }
 

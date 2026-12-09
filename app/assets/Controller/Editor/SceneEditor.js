@@ -71,6 +71,9 @@ export class SceneEditor {
             const {signal} = this.scene.loading;
 
             this.initViewport(signal);
+            const backend = await this.scene.initRenderer();
+            signal.throwIfAborted();
+            this.host.dataset.renderBackend = backend;
 
             const savedProject = this.readTemporaryProject();
             const initialTemplateId = savedProject?.templateId
@@ -105,10 +108,17 @@ export class SceneEditor {
     }
 
     /**
-     * Connects WebGL context loss handling and container resize observation to the viewport.
+     * Connects GPU device/context loss handling and container resize observation to the viewport.
      */
     initViewport(signal) {
-        const canvas = this.scene.renderer.domElement;
+        const {renderer} = this.scene;
+        const canvas = renderer.domElement;
+        renderer.onDeviceLost = (info) => {
+            if (!signal.aborted && info?.reason !== 'destroyed') {
+                console.warn('GPU-Gerät wurde getrennt.', info);
+                this.dispose();
+            }
+        };
         canvas.addEventListener('webglcontextlost', (event) => {
             event.preventDefault();
             this.dispose();
@@ -422,10 +432,10 @@ export class SceneEditor {
     }
 
     /**
-     * Marks the shadow map dirty and schedules a render frame.
+     * Marks all light shadow maps dirty and schedules a render frame.
      */
     redraw = () => {
-        this.scene.renderer.shadowMap.needsUpdate = true;
+        this.scene.markShadowsDirty();
         this.schedule();
     };
 
@@ -761,6 +771,7 @@ export class SceneEditor {
      */
     dispose() {
         delete this.host.dataset.sceneReady;
+        delete this.host.dataset.renderBackend;
         this.resizeObserver?.disconnect();
         if (this.frame !== null) {
             cancelAnimationFrame(this.frame);

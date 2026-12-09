@@ -19,6 +19,8 @@ export class Lighting {
         sun.target.name = 'Sonnenziel';
         sun.target.userData.projectKey = 'sun-target';
         sun.shadow.mapSize.set(1024, 1024);
+        sun.shadow.autoUpdate = false;
+        sun.shadow.needsUpdate = true;
         Object.assign(sun.shadow.camera, {left: -20, right: 20, top: 20, bottom: -20, far: 65});
         sun.shadow.camera.updateProjectionMatrix();
 

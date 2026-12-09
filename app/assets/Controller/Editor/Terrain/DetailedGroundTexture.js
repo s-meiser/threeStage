@@ -1,4 +1,26 @@
-import {CanvasTexture, MathUtils, ShaderChunk, SRGBColorSpace} from 'three';
+import {CanvasTexture, MathUtils, SRGBColorSpace} from 'three';
+import {MeshStandardNodeMaterial} from 'three/webgpu';
+import {
+    bumpMap,
+    clamp,
+    dot,
+    float,
+    floor,
+    Fn,
+    fract,
+    materialColor,
+    materialReference,
+    materialRoughness,
+    mix,
+    smoothstep,
+    sRGBTransferEOTF,
+    texture,
+    uniform,
+    uv,
+    vec2,
+    vec3,
+    vec4
+} from 'three/tsl';
 import {GROUND_CENTER_Z, GROUND_TILE_SIZE} from '../Data/Constants.js';
 import {Heightfield} from '../Templates/Waldweg/Terrain/Heightfield.js';
 import {Random} from '../Templates/Waldweg/Terrain/Random.js';
@@ -97,52 +119,60 @@ export class DetailedGroundTexture {
     }
 
     /**
-     * Uses the full-resolution photo for color, relief and roughness at close range.
-     * @param {import('three').MeshStandardMaterial} material Terrain material with a tiled photo bump map.
+     * Uses the full-resolution photo for anti-tiled color, relief, and roughness at close range via TSL.
+     * Upgrades a classic MeshStandardMaterial to MeshStandardNodeMaterial automatically when needed.
+     * @param {import('three').MeshStandardMaterial | MeshStandardNodeMaterial} material Terrain material with a tiled photo bump map.
+     * @returns {MeshStandardNodeMaterial | import('three').MeshStandardMaterial}
      */
     bindGroundDetail(material) {
-        material.onBeforeCompile = (shader) => {
-            shader.fragmentShader = shader.fragmentShader
-                .replace('#include <common>', `#include <common>
-                    #ifdef USE_BUMPMAP
-                    float waldwegHash(vec2 cell) {
-                        vec3 p = fract(vec3(cell.xyx) * 0.1031);
-                        p += dot(p, p.yzx + 33.33);
-                        return fract((p.x + p.y) * p.z);
-                    }
+        if (!material?.bumpMap) {
+            return material;
+        }
+        const target = material.isNodeMaterial
+            ? material
+            : new MeshStandardNodeMaterial().copy(material);
 
-                    float waldwegNoise(vec2 uv) {
-                        vec2 cell = floor(uv);
-                        vec2 f = fract(uv);
-                        f = f * f * (3.0 - 2.0 * f);
-                        return mix(
-                            mix(waldwegHash(cell), waldwegHash(cell + vec2(1.0, 0.0)), f.x),
-                            mix(waldwegHash(cell + vec2(0.0, 1.0)), waldwegHash(cell + 1.0), f.x),
-                            f.y
-                        );
-                    }
-                    #endif`)
-                .replace('#include <map_fragment>', `#include <map_fragment>
-                    #ifdef USE_BUMPMAP
-                    vec2 detailUv = vBumpMapUv;
-                    vec2 turnedUv = mat2(0.80, 0.60, -0.60, 0.80) * detailUv * 0.84 + vec2(0.37, 0.16);
-                    float tileBlend = smoothstep(0.24, 0.76, waldwegNoise(detailUv * 0.62));
-                    vec3 waldwegGrain = mix(texture2D(bumpMap, detailUv).rgb,
-                        texture2D(bumpMap, turnedUv).rgb, tileBlend);
-                    vec3 linearGrain = sRGBTransferEOTF(vec4(waldwegGrain, 1.0)).rgb;
-                    vec3 tint = clamp(linearGrain / vec3(0.278, 0.243, 0.110), 0.41, 1.85);
-                    diffuseColor.rgb *= mix(vec3(1.0), tint, 0.74);
-                    float grainHeight = dot(waldwegGrain, vec3(0.27, 0.63, 0.10));
-                    #endif`)
-                .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-                    #ifdef USE_BUMPMAP
-                    roughnessFactor *= mix(0.83, 1.0, smoothstep(0.32, 0.72, grainHeight));
-                    #endif`)
-                .replace('#include <normal_fragment_maps>', ShaderChunk.normal_fragment_maps.replace(
-                    'dHdxy_fwd()', 'bumpScale * vec2(dFdx(grainHeight), dFdy(grainHeight))'
-                ));
-        };
-        material.customProgramCacheKey = () => 'threestage-waldweg-ground-detail';
+        const bumpTex = target.bumpMap;
+        const repeatUniform = uniform(bumpTex.repeat);
+        const offsetUniform = uniform(bumpTex.offset);
+
+        const waldwegHash = Fn(([cell]) => {
+            const p = fract(vec3(cell.x, cell.y, cell.x).mul(0.1031)).toVar();
+            p.addAssign(dot(p, vec3(p.y, p.z, p.x).add(33.33)));
+            return fract(p.x.add(p.y).mul(p.z));
+        });
+
+        const waldwegNoise = Fn(([coord]) => {
+            const cell = floor(coord);
+            const fRaw = fract(coord);
+            const f = fRaw.mul(fRaw).mul(float(3.0).sub(fRaw.mul(2.0)));
+            return mix(
+                mix(waldwegHash(cell), waldwegHash(cell.add(vec2(1.0, 0.0))), f.x),
+                mix(waldwegHash(cell.add(vec2(0.0, 1.0))), waldwegHash(cell.add(vec2(1.0, 1.0))), f.x),
+                f.y
+            );
+        });
+
+        const detailUv = uv().mul(repeatUniform).add(offsetUniform);
+        const turnedUv = vec2(
+            detailUv.x.mul(0.80).sub(detailUv.y.mul(0.60)),
+            detailUv.x.mul(0.60).add(detailUv.y.mul(0.80))
+        ).mul(0.84).add(vec2(0.37, 0.16));
+        const tileBlend = smoothstep(0.24, 0.76, waldwegNoise(detailUv.mul(0.62)));
+        const waldwegGrain = mix(
+            texture(bumpTex, detailUv).rgb,
+            texture(bumpTex, turnedUv).rgb,
+            tileBlend
+        );
+        const linearGrain = sRGBTransferEOTF(waldwegGrain);
+        const tint = clamp(linearGrain.div(vec3(0.278, 0.243, 0.110)), 0.41, 1.85);
+        const grainHeight = dot(waldwegGrain, vec3(0.27, 0.63, 0.10));
+
+        target.colorNode = vec4(materialColor.rgb.mul(mix(vec3(1.0), tint, 0.74)), materialColor.a);
+        target.roughnessNode = materialRoughness.mul(mix(0.83, 1.0, smoothstep(0.32, 0.72, grainHeight)));
+        target.normalNode = bumpMap(grainHeight, materialReference('bumpScale', 'float'));
+        target.needsUpdate = true;
+        return target;
     }
 
 }

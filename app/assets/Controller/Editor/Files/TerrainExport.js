@@ -1,4 +1,4 @@
-import {Mesh, TextureSource} from 'three';
+import {Mesh, MeshStandardMaterial, TextureSource} from 'three';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 
 export class TerrainExport {
@@ -8,7 +8,7 @@ export class TerrainExport {
      */
     async exportTerrain(terrain) {
         terrain.updateWorldMatrix(true, false);
-        const material = terrain.material.clone();
+        const material = this.createExportMaterial(terrain.material);
         const mesh = new Mesh(terrain.geometry.clone(), material);
         mesh.name = terrain.name || 'Gelände';
         mesh.matrixAutoUpdate = false;
@@ -34,6 +34,20 @@ export class TerrainExport {
                 texture.dispose();
             }
         }
+    }
+
+    /**
+     * Produces a standard PBR material clone suitable for glTF 2.0 serialization, including NodeMaterials.
+     * @param {import('three').Material} source Source terrain material.
+     * @returns {import('three').Material}
+     */
+    createExportMaterial(source) {
+        if (!source?.isNodeMaterial) {
+            return source.clone();
+        }
+        const exported = new MeshStandardMaterial();
+        exported.copy(source);
+        return exported;
     }
 
 }

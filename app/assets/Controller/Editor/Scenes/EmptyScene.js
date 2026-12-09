@@ -42,6 +42,9 @@ export class EmptyScene {
     assetCatalog = new AssetCatalog();
     /** @type {Map<string, Promise<Group>>} */
     pendingModels = new Map();
+    /** @type {'webgpu' | 'webgl2' | null} */
+    renderBackend = null;
+    rendererReady = false;
     templateGeneration = 0;
 
     constructor(host) {
@@ -68,6 +71,35 @@ export class EmptyScene {
             this.terrainManager.resizeTerrain(mesh, size);
             this.conformToTerrain();
         };
+    }
+
+    /**
+     * Initializes the WebGPU renderer backend (or WebGL 2 fallback) asynchronously before rendering.
+     * @returns {Promise<'webgpu' | 'webgl2'>}
+     */
+    async initRenderer() {
+        const backend = await this.rendererManager.initRenderer(this.renderer);
+        if (this.loading.signal.aborted) {
+            this.renderer.dispose();
+            return backend;
+        }
+        this.renderBackend = backend;
+        this.rendererReady = true;
+        this.markShadowsDirty();
+        return backend;
+    }
+
+    /**
+     * Marks all shadow-casting light shadow maps dirty so they re-bake on the next rendered frame.
+     */
+    markShadowsDirty() {
+        if (this.lights) {
+            this.lights.traverse((node) => {
+                if (node.isLight && node.shadow) {
+                    node.shadow.needsUpdate = true;
+                }
+            });
+        }
     }
 
     /**
@@ -399,7 +431,7 @@ export class EmptyScene {
                 this.camera.object.updateProjectionMatrix();
             }
             this.viewport = null;
-            this.renderer.shadowMap.needsUpdate = true;
+            this.markShadowsDirty();
             this.conformToTerrain();
             this.syncWind();
         };
@@ -540,6 +572,7 @@ export class EmptyScene {
         this.scene.background = this.background.color;
         this.renderer.toneMappingExposure = 1.06;
         this.renderer.shadowMap.enabled = true;
+        this.markShadowsDirty();
         this.projectCamera = null;
     }
 
@@ -559,25 +592,32 @@ export class EmptyScene {
     }
 
     /**
-     * Renders the scene using the current camera position.
+     * Renders the scene using the current camera position once the GPU backend is initialized.
      */
     render() {
+        if (!this.rendererReady) {
+            return;
+        }
         this.renderer.render(this.scene, this.camera.object);
     }
 
     /**
-     * Releases WebGL resources and removes the canvas.
+     * Releases GPU resources and removes the canvas.
      */
     dispose() {
         if (this.loading.signal.aborted) {
             return;
         }
+        const wasReady = this.rendererReady;
+        this.rendererReady = false;
         this.loading.abort();
         this.scatter?.dispose();
         this.resources.disposeObjects(this.scene, this.sources);
         this.sources = null;
         this.models = null;
-        this.renderer.dispose();
+        if (wasReady) {
+            this.renderer.dispose();
+        }
         this.renderer.domElement.remove();
     }
 
