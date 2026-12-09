@@ -64,9 +64,10 @@ export class EmptyScene {
         this.background = {color: new Color(DEFAULT_BACKGROUND_SCENE_COLORS)};
         this.scene.background = this.background.color;
 
+        this.host = host;
         this.lights = this.lighting.addLights(this.scene);
         this.camera = new DefaultCamera();
-        this.renderer = this.rendererManager.createRenderer(host);
+        this.renderer = null;
         this.resizeTerrain = (mesh, size) => {
             this.terrainManager.resizeTerrain(mesh, size);
             this.conformToTerrain();
@@ -74,13 +75,20 @@ export class EmptyScene {
     }
 
     /**
-     * Initializes the WebGPU renderer backend (or WebGL 2 fallback) asynchronously before rendering.
+     * Probes hardware WebGPU availability, creates the renderer (preferring hardware WebGL 2 over
+     * CPU software WebGPU adapters such as SwiftShader), and initializes the GPU backend.
      * @returns {Promise<'webgpu' | 'webgl2'>}
      */
     async initRenderer() {
+        const hardwareWebGPU = await this.rendererManager.hasHardwareWebGPU();
+        if (this.loading.signal.aborted) {
+            return 'webgl2';
+        }
+        this.renderer = this.rendererManager.createRenderer(this.host, {forceWebGL: !hardwareWebGPU});
         const backend = await this.rendererManager.initRenderer(this.renderer);
         if (this.loading.signal.aborted) {
             this.renderer.dispose();
+            this.renderer.domElement.remove();
             return backend;
         }
         this.renderBackend = backend;
@@ -616,9 +624,9 @@ export class EmptyScene {
         this.sources = null;
         this.models = null;
         if (wasReady) {
-            this.renderer.dispose();
+            this.renderer?.dispose();
         }
-        this.renderer.domElement.remove();
+        this.renderer?.domElement?.remove();
     }
 
 }

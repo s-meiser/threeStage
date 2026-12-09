@@ -1,16 +1,46 @@
 import {ACESFilmicToneMapping, PCFShadowMap, SRGBColorSpace} from 'three';
 import {WebGPURenderer} from 'three/webgpu';
 
+const SOFTWARE_ADAPTER_PATTERN = /swiftshader|llvmpipe|lavapipe|softpipe|microsoft basic render|\bcpu\b/i;
+
 export class Renderer {
 
     /**
-     * Creates the WebGPU renderer (with automatic WebGL 2 fallback), transparent background, and shadows.
-     * Call {@link initRenderer} before the first render pass.
+     * Checks whether the browser exposes a hardware-accelerated WebGPU adapter rather than a
+     * CPU software fallback (such as SwiftShader or Lavapipe on Linux).
+     * @returns {Promise<boolean>}
+     */
+    async hasHardwareWebGPU() {
+        if (typeof navigator === 'undefined' || typeof navigator.gpu?.requestAdapter !== 'function') {
+            return false;
+        }
+        try {
+            const adapter = await navigator.gpu.requestAdapter({powerPreference: 'low-power'});
+            if (!adapter || adapter.isFallbackAdapter) {
+                return false;
+            }
+            const info = adapter.info ?? {};
+            const signature = `${info.vendor ?? ''} ${info.architecture ?? ''} ${info.device ?? ''} ${info.description ?? ''}`;
+            return !SOFTWARE_ADAPTER_PATTERN.test(signature);
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * Creates the WebGPU renderer (or forces hardware WebGL 2 when only a software WebGPU adapter exists),
+     * transparent background, and shadows. Call {@link initRenderer} before the first render pass.
      * @param {HTMLElement} host Viewport container element receiving the canvas.
+     * @param {{forceWebGL?: boolean}} [options] Backend selection overrides.
      * @returns {WebGPURenderer}
      */
-    createRenderer(host) {
-        const renderer = new WebGPURenderer({alpha: true, antialias: true, powerPreference: 'low-power'});
+    createRenderer(host, {forceWebGL = false} = {}) {
+        const renderer = new WebGPURenderer({
+            alpha: true,
+            antialias: true,
+            powerPreference: 'low-power',
+            forceWebGL
+        });
         renderer.outputColorSpace = SRGBColorSpace;
         renderer.toneMapping = ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.06;

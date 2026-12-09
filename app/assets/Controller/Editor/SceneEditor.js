@@ -70,10 +70,10 @@ export class SceneEditor {
             this.scene = new EmptyScene(this.viewport);
             const {signal} = this.scene.loading;
 
-            this.initViewport(signal);
             const backend = await this.scene.initRenderer();
             signal.throwIfAborted();
             this.host.dataset.renderBackend = backend;
+            this.initViewport(signal);
 
             const savedProject = this.readTemporaryProject();
             const initialTemplateId = savedProject?.templateId

@@ -1,5 +1,7 @@
-import {Raycaster, Vector2, Vector3} from 'three';
+import {Box3, Raycaster, Vector2, Vector3} from 'three';
 import {Visibility} from '../Viewport/Visibility.js';
+
+const HOVER_EXACT_TRIANGLE_LIMIT = 6000;
 
 /** Places, selects, hovers, and drags Modeling objects across the terrain through the canvas. */
 export class PlacementControls {
@@ -10,12 +12,19 @@ export class PlacementControls {
     worldPos = new Vector3();
     localPos = new Vector3();
     probeOrigin = new Vector3();
+    hoverBox = new Box3();
+    meshBox = new Box3();
+    hoverPoint = new Vector3();
     visibility = new Visibility();
     dragStart = null;
     /** @type {object | null} */
     drag = null;
     /** @type {{key: string, placementId: string | null, object: import('three').Object3D | null} | null} */
     hovered = null;
+    /** @type {number | null} */
+    hoverFrame = null;
+    /** @type {[number, number] | null} */
+    pendingHover = null;
     suppressClick = false;
     templateId = null;
     spaceHeld = false;
@@ -204,9 +213,14 @@ export class PlacementControls {
     }
 
     /**
-     * Clears the current hover highlight and cursor state.
+     * Clears the current hover highlight, pending hover frame, and cursor state.
      */
     clearHover() {
+        if (this.hoverFrame !== null) {
+            cancelAnimationFrame(this.hoverFrame);
+            this.hoverFrame = null;
+        }
+        this.pendingHover = null;
         if (!this.hovered) {
             return;
         }
@@ -219,11 +233,14 @@ export class PlacementControls {
      * Updates the internal raycaster from client coordinates.
      * @param {number} clientX Pointer X in viewport pixels.
      * @param {number} clientY Pointer Y in viewport pixels.
+     * @param {boolean} [updateSceneMatrices=true] Whether to refresh the full scene graph world matrices.
      */
-    updateRayFromClient(clientX, clientY) {
+    updateRayFromClient(clientX, clientY, updateSceneMatrices = true) {
         const {left, top, width, height} = this.canvas.getBoundingClientRect();
         this.pointer.set((clientX - left) / width * 2 - 1, 1 - (clientY - top) / height * 2);
-        this.trail.scene.updateMatrixWorld(true);
+        if (updateSceneMatrices) {
+            this.trail.scene.updateMatrixWorld(true);
+        }
         this.trail.camera.object.updateMatrixWorld();
         this.ray.setFromCamera(this.pointer, this.trail.camera.object);
     }
@@ -287,7 +304,83 @@ export class PlacementControls {
     }
 
     /**
-     * Updates the hover bounding box when moving the pointer over unlocked Modeling objects.
+     * Fast bounding-box-accelerated hover picking over unlocked markers and placed models.
+     * Avoids brute-force CPU triangle raycasting against terrain (96k+ tris) and thousands of scatter grass blades.
+     * @returns {{kind: 'marker', markerId: string, object: import('three').Object3D}
+     * | {kind: 'model', model: import('three').Object3D}
+     * | null}
+     */
+    pickHoverTarget() {
+        let best = null;
+        let bestDistance = Infinity;
+
+        const marker = this.markers?.pick(this.ray);
+        if (marker) {
+            const {markerId} = marker.object.userData;
+            const object = this.markers.getMarkerObject(markerId);
+            if (object && !this.visibility.isLocked(object)) {
+                best = {kind: 'marker', markerId, object};
+                bestDistance = marker.distance;
+            }
+        }
+
+        const {props} = this.trail;
+        if (!props || !this.visibility.isVisible(props)) {
+            return best;
+        }
+
+        const rayOrigin = this.ray.ray.origin;
+        for (const model of props.children) {
+            if (!this.visibility.isVisible(model) || this.visibility.isLocked(model)) {
+                continue;
+            }
+            this.hoverBox.makeEmpty();
+            let triangleCount = 0;
+            model.traverse((child) => {
+                if (!child.isMesh || !child.visible || child.userData.isEditorHelper || child.userData.excludeFromBounds) {
+                    return;
+                }
+                const {geometry} = child;
+                if (!geometry.boundingBox) {
+                    geometry.computeBoundingBox();
+                }
+                this.meshBox.copy(geometry.boundingBox).applyMatrix4(child.matrixWorld);
+                this.hoverBox.union(this.meshBox);
+                const count = geometry.index ? geometry.index.count : (geometry.attributes.position?.count ?? 0);
+                triangleCount += count / 3;
+            });
+
+            if (this.hoverBox.isEmpty()) {
+                continue;
+            }
+            const boxHit = this.ray.ray.intersectBox(this.hoverBox, this.hoverPoint);
+            if (!boxHit) {
+                continue;
+            }
+            const boxDistance = rayOrigin.distanceTo(boxHit);
+            if (boxDistance >= bestDistance) {
+                continue;
+            }
+
+            if (triangleCount > HOVER_EXACT_TRIANGLE_LIMIT) {
+                best = {kind: 'model', model};
+                bestDistance = boxDistance;
+                continue;
+            }
+
+            const meshHit = this.ray.intersectObject(model, true)
+                .find(({object}) => this.visibility.isVisible(object));
+            if (meshHit && meshHit.distance < bestDistance) {
+                best = {kind: 'model', model};
+                bestDistance = meshHit.distance;
+            }
+        }
+
+        return best;
+    }
+
+    /**
+     * Queues a frame-coalesced hover check when moving the pointer over unlocked Modeling objects.
      * @param {PointerEvent} event Pointer move event on the canvas.
      */
     onCanvasHover = (event) => {
@@ -295,8 +388,24 @@ export class PlacementControls {
             this.clearHover();
             return;
         }
-        this.updateRayFromClient(event.clientX, event.clientY);
-        const target = this.pickInteractiveTarget();
+        this.pendingHover = [event.clientX, event.clientY];
+        this.hoverFrame ??= requestAnimationFrame(this.flushCanvasHover);
+    };
+
+    /**
+     * Executes at most one hover pick per animation frame for the latest pointer coordinates.
+     */
+    flushCanvasHover = () => {
+        this.hoverFrame = null;
+        const coords = this.pendingHover;
+        this.pendingHover = null;
+        if (!coords || !this.modeling.active || this.modeling.isHandActive || this.drag || this.templateId !== null) {
+            this.clearHover();
+            return;
+        }
+
+        this.updateRayFromClient(coords[0], coords[1], false);
+        const target = this.pickHoverTarget();
         if (!target) {
             this.clearHover();
             return;
@@ -307,8 +416,6 @@ export class PlacementControls {
             next = {key: `marker:${target.markerId}`, placementId: null, object: target.object};
         } else if (target.kind === 'model' && target.model !== this.modeling.selectedModel) {
             next = {key: `model:${target.model.id}`, placementId: null, object: target.model};
-        } else if (target.kind === 'instance' && target.placementId !== this.modeling.selectedPlacementId) {
-            next = {key: `instance:${target.placementId}`, placementId: target.placementId, object: null};
         }
 
         if (!next) {
