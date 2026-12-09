@@ -172,7 +172,9 @@ ThreeStage/
 ### Public Domain Assets ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/))
 
 - [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) by **Rico Cilliers** and **Rob Tuytel** (Poly Haven — repacked with crossed ground-cover cards and WebP alpha atlas in `meadow-grass.webp.glb`)
-- [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) by **Rob Tuytel** (Poly Haven)
+- [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) by **Rob Tuytel** (Poly Haven — converted to 2K WebP PBR Albedo, Normal & packed Roughness/Height/AO maps)
+- [Rocky Trail](https://polyhaven.com/a/rocky_trail) by **Rico Cilliers** (Poly Haven — converted to 2K WebP PBR Albedo, Normal & packed Roughness/Height/AO maps)
+- [Forest Leaves 02](https://polyhaven.com/a/forest_leaves_02) by **Rob Tuytel** (Poly Haven — converted to 2K WebP PBR Albedo, Normal & packed Roughness/Height/AO maps)
 
 ---
 

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "waldweg-pbr",
+      "label": "Waldboden & Pfad (PBR)",
+      "description": "3-Layer-PBR (Waldboden, steiniger Pfad & Herbstlaub) mit Height-Blending und Anti-Tiling.",
+      "presetUrl": "/build/materials/terrain/waldweg-pbr.json"
+    }
+  ]
+}

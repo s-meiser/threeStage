@@ -7,6 +7,7 @@ import {ProjectDocument} from '../Data/ProjectDocument.js';
 import {SceneState} from '../Data/SceneState.js';
 import {TemplateLoader} from '../Templates/TemplateLoader.js';
 import {Terrain} from '../Terrain/Terrain.js';
+import {TerrainMaterialCatalog} from '../Terrain/TerrainMaterialCatalog.js';
 import {Renderer} from '../Viewport/Renderer.js';
 import {Lighting} from '../World/Lighting.js';
 import {Props} from '../World/Props.js';
@@ -56,6 +57,7 @@ export class EmptyScene {
         this.sceneState = new SceneState();
         this.propsBuilder = new Props();
         this.terrainManager = new Terrain();
+        this.terrainMaterialCatalog = new TerrainMaterialCatalog();
         this.templateLoader = new TemplateLoader();
 
         this.loading = new AbortController();
@@ -122,6 +124,7 @@ export class EmptyScene {
      */
     async loadTemplate(templateId, isCurrent = () => !this.loading.signal.aborted) {
         const {signal} = this.loading;
+        void this.terrainMaterialCatalog.loadCatalog(signal).catch(() => {});
         const {manifest, terrainType, modelUrls, proceduralModels, projectDocument, editorData} = await this.templateLoader.load(
             templateId,
             signal
@@ -508,6 +511,19 @@ export class EmptyScene {
                 MeadowGrass.conformObjectToTerrain(target, this.terrain, this.shared);
             }
         });
+    }
+
+    /**
+     * Switches the active terrain mesh to a global PBR texture template (or back to the default material).
+     * @param {string} presetId Global terrain texture template ID or `'default'`.
+     * @returns {Promise<void>}
+     */
+    async applyTerrainMaterialPreset(presetId) {
+        if (!this.terrain) {
+            return;
+        }
+        await this.terrainMaterialCatalog.applyPreset(this.terrain, presetId, this.loading.signal);
+        this.markShadowsDirty();
     }
 
     /**

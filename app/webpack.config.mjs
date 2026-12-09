@@ -17,6 +17,11 @@ Encore
         pattern: /(\.webp\.glb|\.webp|\.bin\.gz|\.json)$/,
     })
     .copyFiles({
+        from: './assets/materials',
+        to: 'materials/[path][name].[ext]',
+        pattern: /(\.webp|\.json)$/,
+    })
+    .copyFiles({
         from: './assets/Controller/Editor/Templates',
         to: 'editor-templates/[path][name].[ext]',
         pattern: /\.(json|glb)$/,

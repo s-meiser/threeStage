@@ -1,0 +1,50 @@
+{
+  "id": "waldweg-pbr",
+  "label": "Waldboden & Pfad (PBR)",
+  "description": "3-Layer-PBR (Waldboden, steiniger Pfad & Herbstlaub) mit Height-Blending und Anti-Tiling.",
+  "tileSize": 2.8,
+  "shader": {
+    "heightInfluence": 0.42,
+    "blendContrast": 0.22,
+    "antiTilingScale": 0.37,
+    "normalStrength": 1.0,
+    "macroStrength": 1.0
+  },
+  "splat": {
+    "trailWidth": 1.05,
+    "trailSoftness": 0.50,
+    "trailEdgeNoise": 0.78,
+    "leavesTreeX": 0.65,
+    "leavesTreeZ": -2.9,
+    "leavesTreeRadius": 9.5,
+    "leavesTreeStrength": 0.92,
+    "leavesShoulderStrength": 0.72,
+    "leavesForestStrength": 0.55
+  },
+  "layers": {
+    "ground": {
+      "label": "Waldboden",
+      "diff": "/build/images/trail/pbr/forest_ground_01_diff.webp",
+      "nor": "/build/images/trail/pbr/forest_ground_01_nor.webp",
+      "rdh": "/build/images/trail/pbr/forest_ground_01_rdh.webp",
+      "tileScale": 1.0,
+      "tint": [0.92, 0.96, 0.88]
+    },
+    "trail": {
+      "label": "Waldweg",
+      "diff": "/build/images/trail/pbr/rocky_trail_diff.webp",
+      "nor": "/build/images/trail/pbr/rocky_trail_nor.webp",
+      "rdh": "/build/images/trail/pbr/rocky_trail_rdh.webp",
+      "tileScale": 1.15,
+      "tint": [1.05, 1.02, 0.96]
+    },
+    "leaves": {
+      "label": "Herbstlaub",
+      "diff": "/build/images/trail/pbr/forest_leaves_02_diff.webp",
+      "nor": "/build/images/trail/pbr/forest_leaves_02_nor.webp",
+      "rdh": "/build/images/trail/pbr/forest_leaves_02_rdh.webp",
+      "tileScale": 1.35,
+      "tint": [0.96, 0.92, 0.86]
+    }
+  }
+}

@@ -251,9 +251,31 @@ export class Sidebar {
         this.rows.get(this.selection?.id)?.select.setAttribute('aria-pressed', 'false');
         this.selection = row.object;
         row.select.setAttribute('aria-pressed', 'true');
+        const terrainPresetCallbacks = row.object === this.trail.terrain ? {
+            onSelectPreset: (presetId) => {
+                void this.trail.applyTerrainMaterialPreset?.(presetId).then(() => {
+                    const currentRow = this.rows.get(this.trail.terrain?.id);
+                    if (currentRow && this.selection === this.trail.terrain) {
+                        this.select(currentRow);
+                    }
+                    this.onEdit();
+                });
+            },
+            onReset: () => {
+                this.objectPanel.refresh();
+                this.onEdit();
+            }
+        } : null;
         const sections = this.isModel(row.object)
             ? []
-            : this.objectProperties.objectProperties(row.object, this.trail.terrain, this.shared, row.object.isGroup, this.trail.wind);
+            : this.objectProperties.objectProperties(
+                row.object,
+                this.trail.terrain,
+                this.shared,
+                row.object.isGroup,
+                this.trail.wind,
+                terrainPresetCallbacks
+            );
         this.objectPanel.show(sections);
         this.updateToolbarState();
     }

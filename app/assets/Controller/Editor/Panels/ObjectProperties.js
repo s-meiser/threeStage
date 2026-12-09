@@ -8,6 +8,7 @@ import {
     TEXTURE_LABELS
 } from '../Data/Constants.js';
 import {Terrain} from '../Terrain/Terrain.js';
+import {TerrainMaterialCatalog} from '../Terrain/TerrainMaterialCatalog.js';
 
 export class ObjectProperties {
 
@@ -173,14 +174,118 @@ export class ObjectProperties {
     }
 
     /**
+     * Exposes global PBR terrain texture template selection and live shader/splat tuning controls.
+     * @param {import('three').Mesh} terrain Active terrain mesh.
+     * @param {{onSelectPreset?: (presetId: string) => void, onReset?: () => void} | null} [callbacks=null] Optional hooks.
+     * @returns {{label: string, open: boolean, fields: Array<object>, actions?: HTMLElement}}
+     */
+    terrainMaterialPreset(terrain, callbacks = null) {
+        const controller = TerrainMaterialCatalog.getController(terrain);
+        const fields = [
+            {
+                label: 'Vorlage',
+                type: 'select',
+                contextOnly: true,
+                options: () => [
+                    {value: 'default', label: 'Standard (Drahtgitter / Einfach)'},
+                    ...TerrainMaterialCatalog.listTemplates().map(({id, label}) => ({value: id, label}))
+                ],
+                read: () => TerrainMaterialCatalog.getController(terrain)?.presetId ?? 'default',
+                write: (presetId) => {
+                    callbacks?.onSelectPreset?.(presetId);
+                }
+            }
+        ];
+
+        let actions;
+        if (controller) {
+            const {config, layerLabels} = controller;
+            const tileField = (key, label) => ({
+                label,
+                type: 'number',
+                min: 0.2,
+                max: 6,
+                step: 0.05,
+                read: () => config.tileScales[key],
+                write: (value) => {
+                    config.tileScales[key] = value;
+                    controller.syncShaderUniforms();
+                }
+            });
+            const shaderField = (key, label, min, max, step = 0.05) => ({
+                label,
+                type: 'number',
+                min,
+                max,
+                step,
+                read: () => config.shader[key],
+                write: (value) => {
+                    config.shader[key] = value;
+                    controller.syncShaderUniforms();
+                }
+            });
+            const splatField = (key, label, min, max, step = 0.05) => ({
+                label,
+                type: 'number',
+                min,
+                max,
+                step,
+                read: () => config.splat[key],
+                write: (value) => {
+                    config.splat[key] = value;
+                    controller.rebuildSplat();
+                }
+            });
+
+            fields.push(
+                tileField('ground', `Kachelgröße ${layerLabels.ground}`),
+                tileField('trail', `Kachelgröße ${layerLabels.trail}`),
+                tileField('leaves', `Kachelgröße ${layerLabels.leaves}`),
+                shaderField('normalStrength', 'Normalenstärke (Relief)', 0, 3, 0.05),
+                shaderField('heightInfluence', 'Height-Blend-Stärke', 0, 1.2, 0.05),
+                shaderField('blendContrast', 'Übergangs-Weichheit', 0.05, 0.8, 0.02),
+                shaderField('antiTilingScale', 'Anti-Tiling-Skala', 0.05, 2, 0.05),
+                shaderField('macroStrength', 'Makro-Farbvariation', 0, 1.5, 0.05),
+                splatField('trailWidth', 'Wegbreite (m)', 0, 6, 0.05),
+                splatField('trailSoftness', 'Weg-Weichheit', 0.05, 3, 0.05),
+                splatField('trailEdgeNoise', 'Weg-Ausfransung', 0, 2.5, 0.05),
+                splatField('leavesTreeRadius', 'Laub-Radius Baum (m)', 0, 30, 0.5),
+                splatField('leavesTreeStrength', 'Laubanteil Baum', 0, 1, 0.05),
+                splatField('leavesShoulderStrength', 'Laubanteil Wegrand', 0, 1, 0.05),
+                splatField('leavesForestStrength', 'Laubanteil Waldfläche', 0, 1, 0.05)
+            );
+
+            actions = document.createElement('div');
+            actions.className = 'editor-placement__controls';
+            const resetButton = document.createElement('button');
+            resetButton.type = 'button';
+            resetButton.textContent = 'Standardwerte zurücksetzen';
+            resetButton.addEventListener('click', () => {
+                controller.resetDefaults();
+                callbacks?.onReset?.();
+            });
+            actions.append(resetButton);
+        }
+
+        return {
+            label: 'Textur-Template (PBR)',
+            open: Boolean(controller),
+            fields,
+            ...(actions ? {actions} : {})
+        };
+    }
+
+    /**
      * Builds sections that match the selected object's capabilities.
      * @param {import('three').Object3D} object Selected scene node.
      * @param {import('three').Mesh | null} terrain Active terrain mesh.
      * @param {WeakSet<object>} shared Shared resources registry.
      * @param {boolean} [groupTransform=false] Whether transform section represents a group.
      * @param {import('../World/WindSystem.js').WindSystem | null} [windSystem=null] Active scene wind system.
+     * @param {{onSelectPreset?: (presetId: string) => void, onReset?: () => void} | null} [terrainPresetCallbacks=null]
+     * Callbacks for switching or resetting global PBR terrain texture templates.
      */
-    objectProperties(object, terrain, shared, groupTransform = false, windSystem = null) {
+    objectProperties(object, terrain, shared, groupTransform = false, windSystem = null, terrainPresetCallbacks = null) {
         const general = [
             this.property(object, 'name', 'Name', 'text'),
             this.property(object, 'visible', 'Sichtbar', 'checkbox'),
@@ -201,7 +306,10 @@ export class ObjectProperties {
             }
         ];
         if (object === terrain) {
-            sections.push(this.terrainGeometry(terrain));
+            sections.push(
+                this.terrainGeometry(terrain),
+                this.terrainMaterialPreset(terrain, terrainPresetCallbacks)
+            );
         }
         if (this.supportsInteraction(object, terrain)) {
             sections.push(this.interaction(object));

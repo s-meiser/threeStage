@@ -12,7 +12,24 @@ export class Manifest {
                 'grass-tuft': `${MODEL_DIRECTORY}nature/grass_free_download.webp.glb`
             },
             textures: {
-                ground: new URL('../../../images/trail/forest-ground.webp', import.meta.url).pathname
+                ground: new URL('../../../images/trail/forest-ground.webp', import.meta.url).pathname,
+                pbr: {
+                    ground: {
+                        diff: '/build/images/trail/pbr/forest_ground_01_diff.webp',
+                        nor: '/build/images/trail/pbr/forest_ground_01_nor.webp',
+                        rdh: '/build/images/trail/pbr/forest_ground_01_rdh.webp'
+                    },
+                    trail: {
+                        diff: '/build/images/trail/pbr/rocky_trail_diff.webp',
+                        nor: '/build/images/trail/pbr/rocky_trail_nor.webp',
+                        rdh: '/build/images/trail/pbr/rocky_trail_rdh.webp'
+                    },
+                    leaves: {
+                        diff: '/build/images/trail/pbr/forest_leaves_02_diff.webp',
+                        nor: '/build/images/trail/pbr/forest_leaves_02_nor.webp',
+                        rdh: '/build/images/trail/pbr/forest_leaves_02_rdh.webp'
+                    }
+                }
             },
             images: {
                 fallback: new URL('../../../images/trail/woodland.webp', import.meta.url).pathname

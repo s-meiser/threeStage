@@ -11,6 +11,7 @@ export const TEMP_PROJECT_STORAGE_KEY = 'scene-editor:temp-project';
 export const MODEL_DIRECTORY = '/build/models/';
 export const HQ_MODEL_DIRECTORY = '/editor/models/hq/';
 export const ASSET_CATALOG_URL = '/build/models/catalog.json';
+export const TERRAIN_MATERIAL_CATALOG_URL = '/build/materials/terrain/catalog.json';
 export const TEMPLATE_DIRECTORY = '/build/editor-templates/';
 
 /** Camera & input control constants. */

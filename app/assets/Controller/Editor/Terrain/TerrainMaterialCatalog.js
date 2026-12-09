@@ -1,0 +1,366 @@
+import {MeshStandardMaterial, TextureLoader} from 'three';
+import {
+    DEFAULT_TERRAIN_MESH_MATERIAL,
+    GROUND_TILE_SIZE,
+    TERRAIN_MATERIAL_CATALOG_URL
+} from '../Data/Constants.js';
+import {GroundTexture} from '../Templates/Waldweg/Terrain/GroundTexture.js';
+import {PbrTerrainMaterial} from './PbrTerrainMaterial.js';
+import {Terrain} from './Terrain.js';
+
+/**
+ * Global registry and runtime controller for reusable PBR terrain texture templates.
+ * Loads presets from `/build/materials/terrain/catalog.json` (with built-in fallback) and exposes
+ * live TSL uniform & splat-mask tuning controls for any terrain mesh in the editor.
+ */
+export class TerrainMaterialCatalog {
+    static BUILTIN_TEMPLATES = [
+        {
+            id: 'waldweg-pbr',
+            label: 'Waldboden & Pfad (PBR)',
+            description: '3-Layer-PBR (Waldboden, steiniger Pfad & Herbstlaub) mit Height-Blending und Anti-Tiling.',
+            presetUrl: '/build/materials/terrain/waldweg-pbr.json'
+        }
+    ];
+
+    static BUILTIN_PRESETS = {
+        'waldweg-pbr': {
+            id: 'waldweg-pbr',
+            label: 'Waldboden & Pfad (PBR)',
+            description: '3-Layer-PBR (Waldboden, steiniger Pfad & Herbstlaub) mit Height-Blending und Anti-Tiling.',
+            tileSize: GROUND_TILE_SIZE,
+            shader: {
+                heightInfluence: 0.42,
+                blendContrast: 0.22,
+                antiTilingScale: 0.37,
+                normalStrength: 1.0,
+                macroStrength: 1.0
+            },
+            splat: {
+                trailWidth: 1.05,
+                trailSoftness: 0.50,
+                trailEdgeNoise: 0.78,
+                leavesTreeX: 0.65,
+                leavesTreeZ: -2.9,
+                leavesTreeRadius: 9.5,
+                leavesTreeStrength: 0.92,
+                leavesShoulderStrength: 0.72,
+                leavesForestStrength: 0.55
+            },
+            layers: {
+                ground: {
+                    label: 'Waldboden',
+                    diff: '/build/images/trail/pbr/forest_ground_01_diff.webp',
+                    nor: '/build/images/trail/pbr/forest_ground_01_nor.webp',
+                    rdh: '/build/images/trail/pbr/forest_ground_01_rdh.webp',
+                    tileScale: 1.0,
+                    tint: [0.92, 0.96, 0.88]
+                },
+                trail: {
+                    label: 'Waldweg',
+                    diff: '/build/images/trail/pbr/rocky_trail_diff.webp',
+                    nor: '/build/images/trail/pbr/rocky_trail_nor.webp',
+                    rdh: '/build/images/trail/pbr/rocky_trail_rdh.webp',
+                    tileScale: 1.15,
+                    tint: [1.05, 1.02, 0.96]
+                },
+                leaves: {
+                    label: 'Herbstlaub',
+                    diff: '/build/images/trail/pbr/forest_leaves_02_diff.webp',
+                    nor: '/build/images/trail/pbr/forest_leaves_02_nor.webp',
+                    rdh: '/build/images/trail/pbr/forest_leaves_02_rdh.webp',
+                    tileScale: 1.35,
+                    tint: [0.96, 0.92, 0.86]
+                }
+            }
+        }
+    };
+
+    /** @type {Array<{id: string, label: string, description?: string, presetUrl: string}>} */
+    static catalogEntries = [...TerrainMaterialCatalog.BUILTIN_TEMPLATES];
+    static catalogLoaded = false;
+    /** @type {Map<string, object>} */
+    static presetCache = new Map();
+    /** @type {WeakMap<import('three').Mesh, object>} */
+    static controllers = new WeakMap();
+
+    constructor() {
+        this.pbrTerrain = new PbrTerrainMaterial();
+        this.groundTexture = new GroundTexture();
+    }
+
+    /**
+     * Returns all currently known global terrain texture templates.
+     * @returns {Array<{id: string, label: string, description?: string, presetUrl: string}>}
+     */
+    static listTemplates() {
+        return TerrainMaterialCatalog.catalogEntries;
+    }
+
+    /**
+     * Returns the live PBR terrain material controller attached to a terrain mesh, if any.
+     * @param {import('three').Mesh | null | undefined} terrain Terrain mesh.
+     * @returns {object | null}
+     */
+    static getController(terrain) {
+        return terrain ? (TerrainMaterialCatalog.controllers.get(terrain) ?? null) : null;
+    }
+
+    /**
+     * Registers a live PBR terrain material controller on a terrain mesh.
+     * @param {import('three').Mesh} terrain Terrain mesh.
+     * @param {object} controller Live controller handle.
+     */
+    static registerController(terrain, controller) {
+        if (terrain && controller) {
+            TerrainMaterialCatalog.controllers.set(terrain, controller);
+        }
+    }
+
+    /**
+     * Loads the global terrain texture catalog JSON (with safe built-in fallback).
+     * @param {AbortSignal} [signal] Optional cancellation signal.
+     * @returns {Promise<Array<{id: string, label: string, description?: string, presetUrl: string}>>}
+     */
+    async loadCatalog(signal) {
+        if (TerrainMaterialCatalog.catalogLoaded) {
+            return TerrainMaterialCatalog.catalogEntries;
+        }
+        try {
+            const response = await fetch(TERRAIN_MATERIAL_CATALOG_URL, {signal});
+            if (response.ok) {
+                const payload = await response.json();
+                if (Array.isArray(payload?.templates) && payload.templates.length > 0) {
+                    TerrainMaterialCatalog.catalogEntries = payload.templates;
+                }
+                TerrainMaterialCatalog.catalogLoaded = true;
+            }
+        } catch (error) {
+            if (signal?.aborted) {
+                throw error;
+            }
+        }
+        return TerrainMaterialCatalog.catalogEntries;
+    }
+
+    /**
+     * Loads and caches a terrain texture preset JSON by ID (with built-in fallback).
+     * @param {string} presetId Template identifier (e.g. 'waldweg-pbr').
+     * @param {AbortSignal} [signal] Optional cancellation signal.
+     * @returns {Promise<object>}
+     */
+    async loadPreset(presetId, signal) {
+        if (TerrainMaterialCatalog.presetCache.has(presetId)) {
+            return structuredClone(TerrainMaterialCatalog.presetCache.get(presetId));
+        }
+        await this.loadCatalog(signal);
+        const entry = TerrainMaterialCatalog.catalogEntries.find((item) => item.id === presetId);
+        if (entry?.presetUrl) {
+            try {
+                const response = await fetch(entry.presetUrl, {signal});
+                if (response.ok) {
+                    const preset = await response.json();
+                    TerrainMaterialCatalog.presetCache.set(presetId, preset);
+                    return structuredClone(preset);
+                }
+            } catch (error) {
+                if (signal?.aborted) {
+                    throw error;
+                }
+            }
+        }
+        const fallback = TerrainMaterialCatalog.BUILTIN_PRESETS[presetId];
+        if (!fallback) {
+            throw new Error(`Unbekanntes Terrain-Textur-Template: ${presetId}`);
+        }
+        return structuredClone(fallback);
+    }
+
+    /**
+     * Loads a single PBR layer triplet (diff, nor, rdh) in parallel.
+     * @param {TextureLoader} loader Shared Three.js texture loader.
+     * @param {{diff: string, nor: string, rdh: string}} urls Texture URLs.
+     * @returns {Promise<{diff: import('three').Texture, nor: import('three').Texture, rdh: import('three').Texture}>}
+     */
+    async loadLayerSet(loader, urls) {
+        const [diff, nor, rdh] = await Promise.all([
+            loader.loadAsync(urls.diff),
+            loader.loadAsync(urls.nor),
+            loader.loadAsync(urls.rdh)
+        ]);
+        return {diff, nor, rdh};
+    }
+
+    /**
+     * Builds a ready-to-render 3-layer PBR material and live tuning controller from a global preset ID.
+     * @param {string} presetId Template identifier.
+     * @param {{width: number, depth: number}} size Initial terrain dimensions in meters.
+     * @param {number} centerZ Terrain Z center offset.
+     * @param {AbortSignal} [signal] Optional abort signal.
+     * @returns {Promise<{material: import('three/webgpu').MeshStandardNodeMaterial, controller: object}>}
+     */
+    async createPresetMaterial(presetId, {width, depth}, centerZ, signal) {
+        const preset = await this.loadPreset(presetId, signal);
+        const loader = new TextureLoader();
+        const [groundSet, trailSet, leavesSet] = await Promise.all([
+            this.loadLayerSet(loader, preset.layers.ground),
+            this.loadLayerSet(loader, preset.layers.trail),
+            this.loadLayerSet(loader, preset.layers.leaves)
+        ]);
+
+        if (signal?.aborted) {
+            for (const set of [groundSet, trailSet, leavesSet]) {
+                set.diff.dispose();
+                set.nor.dispose();
+                set.rdh.dispose();
+            }
+            signal.throwIfAborted();
+        }
+
+        const tileSize = preset.tileSize ?? GROUND_TILE_SIZE;
+        groundSet.diff.repeat.set(width / tileSize, depth / tileSize);
+
+        const defaults = {
+            shader: {...PbrTerrainMaterial.DEFAULT_SHADER, ...(preset.shader ?? {})},
+            splat: {...(preset.splat ?? {})},
+            tileScales: {
+                ground: preset.layers.ground.tileScale ?? 1.0,
+                trail: preset.layers.trail.tileScale ?? 1.15,
+                leaves: preset.layers.leaves.tileScale ?? 1.35
+            }
+        };
+        const config = structuredClone(defaults);
+        const currentSize = {width, depth};
+
+        const splatMap = this.groundTexture.createSplatTexture(currentSize, {
+            ...config.splat,
+            centerZ,
+            resolution: 512
+        });
+        const overviewMap = this.groundTexture.createGroundTexture(groundSet.diff.image, currentSize, 512);
+
+        const material = this.pbrTerrain.createMaterial({
+            name: preset.label ?? 'PBR Waldboden',
+            splatMap,
+            overviewMap,
+            repeatReference: groundSet.diff,
+            shader: config.shader,
+            layers: {
+                ground: {
+                    ...groundSet,
+                    tileScale: config.tileScales.ground,
+                    tint: preset.layers.ground.tint
+                },
+                trail: {
+                    ...trailSet,
+                    tileScale: config.tileScales.trail,
+                    tint: preset.layers.trail.tint
+                },
+                leaves: {
+                    ...leavesSet,
+                    tileScale: config.tileScales.leaves,
+                    tint: preset.layers.leaves.tint
+                }
+            }
+        });
+
+        const uniforms = PbrTerrainMaterial.getUniforms(material);
+        const controller = {
+            presetId: preset.id ?? presetId,
+            presetLabel: preset.label ?? presetId,
+            layerLabels: {
+                ground: preset.layers.ground.label ?? 'Waldboden',
+                trail: preset.layers.trail.label ?? 'Waldweg',
+                leaves: preset.layers.leaves.label ?? 'Herbstlaub'
+            },
+            config,
+            defaults,
+            material,
+            splatMap,
+            syncShaderUniforms: () => {
+                if (!uniforms) {
+                    return;
+                }
+                uniforms.uGroundTileScale.value = Math.max(0.05, Number(config.tileScales.ground) || 1);
+                uniforms.uTrailTileScale.value = Math.max(0.05, Number(config.tileScales.trail) || 1);
+                uniforms.uLeavesTileScale.value = Math.max(0.05, Number(config.tileScales.leaves) || 1);
+                uniforms.uHeightInfluence.value = Math.max(0, Number(config.shader.heightInfluence) || 0);
+                uniforms.uBlendContrast.value = Math.max(0.02, Number(config.shader.blendContrast) || 0.22);
+                uniforms.uAntiTilingScale.value = Math.max(0.01, Number(config.shader.antiTilingScale) || 0.37);
+                uniforms.uNormalStrength.value = Math.max(0, Number(config.shader.normalStrength) || 0);
+                uniforms.uMacroStrength.value = Math.max(0, Number(config.shader.macroStrength) || 0);
+            },
+            rebuildSplat: (nextSize = null) => {
+                if (nextSize) {
+                    currentSize.width = nextSize.width;
+                    currentSize.depth = nextSize.depth;
+                }
+                const updated = this.groundTexture.createSplatTexture(currentSize, {
+                    ...config.splat,
+                    centerZ,
+                    resolution: 512
+                });
+                splatMap.image = updated.image;
+                splatMap.needsUpdate = true;
+                updated.dispose();
+            },
+            resetDefaults: () => {
+                Object.assign(config.shader, defaults.shader);
+                Object.assign(config.splat, defaults.splat);
+                Object.assign(config.tileScales, defaults.tileScales);
+                controller.syncShaderUniforms();
+                controller.rebuildSplat();
+            }
+        };
+
+        return {material, controller};
+    }
+
+    /**
+     * Switches a live terrain mesh to any registered global PBR texture template (or back to default flat wireframe).
+     * @param {import('three').Mesh} terrain Active terrain mesh.
+     * @param {string} presetId Target preset ID or `'default'`.
+     * @param {AbortSignal} [signal] Optional cancellation signal.
+     * @returns {Promise<void>}
+     */
+    async applyPreset(terrain, presetId, signal) {
+        if (!terrain) {
+            return;
+        }
+        const previousMaterial = terrain.material;
+        const disposePrevious = () => {
+            if (!previousMaterial) {
+                return;
+            }
+            for (const value of Object.values(previousMaterial)) {
+                if (value?.isTexture) {
+                    value.dispose();
+                }
+            }
+            previousMaterial.dispose();
+        };
+
+        if (!presetId || presetId === 'default') {
+            TerrainMaterialCatalog.controllers.delete(terrain);
+            terrain.material = new MeshStandardMaterial({...DEFAULT_TERRAIN_MESH_MATERIAL});
+            disposePrevious();
+            return;
+        }
+
+        const params = terrain.geometry?.parameters ?? {};
+        const width = params.width ?? 112;
+        const depth = params.height ?? 112;
+        const profile = Terrain.terrainProfiles.get(terrain);
+        const centerZ = profile?.centerZ ?? 0;
+
+        const {material, controller} = await this.createPresetMaterial(presetId, {width, depth}, centerZ, signal);
+        if (signal?.aborted) {
+            material.dispose();
+            return;
+        }
+        terrain.material = material;
+        TerrainMaterialCatalog.registerController(terrain, controller);
+        disposePrevious();
+    }
+
+}
