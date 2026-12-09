@@ -48,7 +48,13 @@
     {label: 'Fenster', align: 'end', items: editorPanels|map(panel => {
         label: panel.label, action: 'toggle-panel', panel: panel.key
     })},
-    {label: 'Hilfe', items: []}
+    {label: 'Hilfe', items: [
+        {
+            label: 'Tastaturbefehle',
+            description: 'Interaktives digitales Keyboard & Maussteuerung',
+            action: 'open-shortcuts'
+        }
+    ]}
 ] %}
 {% set workspaces = [
     {label: 'Layout', key: 'layout', active: true},

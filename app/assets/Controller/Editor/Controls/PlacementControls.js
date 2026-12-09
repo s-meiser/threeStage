@@ -18,6 +18,7 @@ export class PlacementControls {
     hovered = null;
     suppressClick = false;
     templateId = null;
+    spaceHeld = false;
 
     /**
      * @param {object} options Input elements and scene tools.
@@ -41,6 +42,15 @@ export class PlacementControls {
         this.onDragCommit = onDragCommit;
         this.canvas = trail.renderer.domElement;
         modeling.onRequestPlacement = (templateId) => this.start(templateId);
+        modeling.onNavigationModeChange = () => {
+            if (modeling.isHandActive) {
+                this.clearHover();
+                this.endDrag(false);
+                this.orbit.enabled = true;
+            } else if (this.templateId !== null) {
+                this.orbit.enabled = false;
+            }
+        };
         modeling.selectionTool.addEventListener('click', () => {
             modeling.closeAddMenu?.();
             this.finish();
@@ -69,22 +79,97 @@ export class PlacementControls {
         window.addEventListener('pointerup', this.onPointerUp, {signal});
         window.addEventListener('pointercancel', this.onPointerUp, {signal});
         this.canvas.addEventListener('click', this.click, {signal});
+        window.addEventListener('keydown', this.onKeyDown, {signal});
+        window.addEventListener('keyup', this.onKeyUp, {signal});
+        window.addEventListener('blur', this.releaseSpaceHand, {signal});
+        document.addEventListener('visibilitychange', this.releaseSpaceHand, {signal});
         signal.addEventListener('abort', () => {
+            this.releaseSpaceHand();
             this.clearHover();
             this.endDrag(false);
             this.finish();
         }, {once: true});
-        window.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && this.drag) {
-                event.preventDefault();
-                this.endDrag(true);
-            } else if (event.key === 'Escape' && this.templateId !== null) {
-                const isTerrain = this.templateId.startsWith('terrain:');
-                this.finish();
-                (isTerrain ? (modeling.terrainTool ?? modeling.addTool) : modeling.addTool).focus();
-            }
-        }, {signal});
     }
+
+    /**
+     * Checks whether a keyboard event originates from an editable text/form control or open modal dialog.
+     * @param {EventTarget | null} target Event target element.
+     * @returns {boolean}
+     */
+    isTypingTarget(target) {
+        return target instanceof HTMLElement
+            && Boolean(target.isContentEditable || target.closest('input, textarea, select, [contenteditable]'));
+    }
+
+    /**
+     * Handles Escape cancellation, temporary Space-bar Hand navigation, and H/V Modeling tool shortcuts.
+     * @param {KeyboardEvent} event Window keydown event.
+     */
+    onKeyDown = (event) => {
+        if (event.key === 'Escape' && this.drag) {
+            event.preventDefault();
+            this.endDrag(true);
+            return;
+        }
+        if (event.key === 'Escape' && this.templateId !== null) {
+            const isTerrain = this.templateId.startsWith('terrain:');
+            this.finish();
+            (isTerrain ? (this.modeling.terrainTool ?? this.modeling.addTool) : this.modeling.addTool).focus();
+            return;
+        }
+        if (this.isTypingTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) {
+            return;
+        }
+        if (!this.modeling.active) {
+            return;
+        }
+        if (event.code === 'Space' && !this.drag) {
+            if (event.target instanceof HTMLElement && event.target.closest('dialog[open], .editor-menu-bar')) {
+                return;
+            }
+            event.preventDefault();
+            if (!this.spaceHeld) {
+                this.spaceHeld = true;
+                this.modeling.setSpaceHandActive(true);
+            }
+            return;
+        }
+        if (event.repeat) {
+            return;
+        }
+        if (event.code === 'KeyH') {
+            event.preventDefault();
+            this.modeling.closeAddMenu?.();
+            this.finish();
+            this.modeling.setHandMode(true);
+        } else if (event.code === 'KeyV') {
+            event.preventDefault();
+            this.modeling.closeAddMenu?.();
+            this.modeling.setHandMode(false);
+            this.finish();
+        }
+    };
+
+    /**
+     * Ends temporary Space-bar Hand navigation on key release.
+     * @param {KeyboardEvent} event Window keyup event.
+     */
+    onKeyUp = (event) => {
+        if (event.code === 'Space') {
+            this.releaseSpaceHand();
+        }
+    };
+
+    /**
+     * Clears temporary Space-bar Hand mode (also invoked on window blur or tab switch).
+     */
+    releaseSpaceHand = () => {
+        if (!this.spaceHeld) {
+            return;
+        }
+        this.spaceHeld = false;
+        this.modeling.setSpaceHandActive(false);
+    };
 
     /**
      * Arms the next viewport click and frees the canvas on small displays.
@@ -206,7 +291,7 @@ export class PlacementControls {
      * @param {PointerEvent} event Pointer move event on the canvas.
      */
     onCanvasHover = (event) => {
-        if (!this.modeling.active || this.drag || this.templateId !== null || event.buttons !== 0) {
+        if (!this.modeling.active || this.modeling.isHandActive || this.drag || this.templateId !== null || event.buttons !== 0) {
             this.clearHover();
             return;
         }
@@ -245,7 +330,7 @@ export class PlacementControls {
     onPointerDown = (event) => {
         this.dragStart = [event.clientX, event.clientY];
         this.suppressClick = false;
-        if (event.button !== 0 || !this.modeling.active || this.templateId !== null) {
+        if (event.button !== 0 || !this.modeling.active || this.modeling.isHandActive || this.templateId !== null) {
             return;
         }
 
@@ -413,7 +498,7 @@ export class PlacementControls {
             this.suppressClick = false;
             return;
         }
-        if (event.button !== 0 || !this.modeling.active
+        if (event.button !== 0 || !this.modeling.active || this.modeling.isHandActive
             || (start && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 5)) {
             return;
         }

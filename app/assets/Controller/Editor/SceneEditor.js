@@ -22,6 +22,7 @@ import {EmptyScene} from './Scenes/EmptyScene.js';
 import {TemplateRegistry} from './Templates/TemplateRegistry.js';
 import {Terrain} from './Terrain/Terrain.js';
 import {TerrainOperations} from './Terrain/TerrainOperations.js';
+import {KeyboardOverlay} from './UI/KeyboardOverlay.js';
 import {MenuBar} from './UI/MenuBar.js';
 import {Sidebar} from './UI/Sidebar.js';
 import {WorkspaceManager} from './UI/WorkspaceManager.js';
@@ -207,6 +208,10 @@ export class SceneEditor {
         this.updateHistoryButtons();
         this.populateTemplateMenu(menu);
 
+        this.keyboardOverlay = new KeyboardOverlay({
+            dialog: this.host.querySelector('[data-keyboard-overlay]'),
+            signal
+        });
         this.menuBar = new MenuBar(menu, {
             'new-project': async () => {
                 localStorage.removeItem(TEMP_PROJECT_STORAGE_KEY);
@@ -237,7 +242,8 @@ export class SceneEditor {
             'undo': () => this.undo(),
             'redo': () => this.redo(),
             'switch-workspace': (button) => this.workspace.switchWorkspace(button.dataset.workspace),
-            'toggle-panel': (button) => this.workspace.togglePanel(button.dataset.editorPanel)
+            'toggle-panel': (button) => this.workspace.togglePanel(button.dataset.editorPanel),
+            'open-shortcuts': () => { this.keyboardOverlay?.toggle(); }
         }, signal);
     }
 

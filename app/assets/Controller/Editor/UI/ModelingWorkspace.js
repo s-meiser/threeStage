@@ -14,9 +14,13 @@ import {PlacementOptionsBar} from './PlacementOptionsBar.js';
 export class ModelingWorkspace {
     active = false;
     placing = false;
+    handMode = false;
+    spaceHandActive = false;
     inspectorOpen = false;
     /** @type {((templateId: string) => void) | null} */
     onRequestPlacement = null;
+    /** @type {(() => void) | null} */
+    onNavigationModeChange = null;
     resources = new Resources();
     propsBuilder = new Props();
     objectProperties = new ObjectProperties();
@@ -49,11 +53,13 @@ export class ModelingWorkspace {
         this.onInstanceEdit = onInstanceEdit;
         this.onCancelPlacement = onCancelPlacement;
 
+        this.viewport = host.querySelector('[data-scene-editor-target="viewport"]');
         this.tools = host.querySelector('#editor-modeling-tools');
         this.placementHint = host.querySelector('[data-editor-placement-hint]');
         this.inspector = host.querySelector('#editor-modeling-properties');
         this.inspectorView = this.inspector.querySelector('[data-modeling-properties-view]');
         this.inspectorToggle = host.querySelector('[data-modeling-properties-toggle]');
+        this.handTool = this.tools.querySelector('[data-modeling-hand]');
         this.selectionTool = this.tools.querySelector('[data-modeling-select]');
         this.addMenu = this.tools.querySelector('details:not([data-modeling-terrain-menu])');
         this.addTool = this.addMenu.querySelector('summary');
@@ -226,6 +232,14 @@ export class ModelingWorkspace {
                 this.terrainTool?.focus();
             }
         }, {signal});
+        this.handTool?.addEventListener('click', () => {
+            this.closeAddMenu();
+            this.setHandMode(true);
+            this.onCancelPlacement?.();
+        }, {signal});
+        this.selectionTool.addEventListener('click', () => {
+            this.setHandMode(false);
+        }, {signal});
         mobile.addEventListener('change', () => this.updatePanels(), {signal});
     }
 
@@ -299,6 +313,54 @@ export class ModelingWorkspace {
     }
 
     /**
+     * Returns whether camera navigation (Hand mode or temporary Space-hold) is currently active.
+     * @returns {boolean}
+     */
+    get isHandActive() {
+        return this.handMode || this.spaceHandActive;
+    }
+
+    /**
+     * Activates or deactivates the persistent Hand navigation mode in Modeling.
+     * @param {boolean} enabled Whether Hand mode should be active.
+     */
+    setHandMode(enabled) {
+        this.handMode = Boolean(enabled);
+        this.syncToolButtons();
+        this.onNavigationModeChange?.();
+    }
+
+    /**
+     * Activates or deactivates temporary Space-bar Hand navigation without losing the current tool.
+     * @param {boolean} active Whether Space is currently held.
+     */
+    setSpaceHandActive(active) {
+        const next = Boolean(active);
+        if (this.spaceHandActive === next) {
+            return;
+        }
+        this.spaceHandActive = next;
+        this.syncToolButtons();
+        this.onNavigationModeChange?.();
+    }
+
+    /**
+     * Synchronizes pressed states of the Hand and Select buttons and viewport cursor attribute.
+     */
+    syncToolButtons() {
+        const handActive = this.active && this.isHandActive;
+        this.handTool?.setAttribute('aria-pressed', String(handActive));
+        this.selectionTool.setAttribute('aria-pressed', String(!handActive && !this.placing));
+        if (this.viewport) {
+            if (handActive) {
+                this.viewport.dataset.navigationMode = 'hand';
+            } else {
+                delete this.viewport.dataset.navigationMode;
+            }
+        }
+    }
+
+    /**
      * Returns whether the continuous multi-stamp option is enabled in the tool options bar.
      * @returns {boolean}
      */
@@ -318,7 +380,9 @@ export class ModelingWorkspace {
             this.closeAddMenu();
             this.assetBrowser.close();
             this.optionsBar.hide();
+            this.spaceHandActive = false;
         }
+        this.syncToolButtons();
         this.updatePanels();
     }
 
@@ -329,7 +393,10 @@ export class ModelingWorkspace {
      */
     setPlacing(placing, templateId = null) {
         this.placing = placing;
-        this.selectionTool.setAttribute('aria-pressed', !placing);
+        if (placing) {
+            this.handMode = false;
+        }
+        this.syncToolButtons();
         let assetId = null;
         if (placing && templateId) {
             assetId = templateId.startsWith('asset:')
