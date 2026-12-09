@@ -1,4 +1,4 @@
-import {MeshStandardMaterial, TextureLoader} from 'three';
+import {CanvasTexture, ClampToEdgeWrapping, MeshStandardMaterial, NoColorSpace, TextureLoader} from 'three';
 import {
     DEFAULT_TERRAIN_MESH_MATERIAL,
     GROUND_TILE_SIZE,
@@ -16,6 +16,12 @@ import {Terrain} from './Terrain.js';
 export class TerrainMaterialCatalog {
     static BUILTIN_TEMPLATES = [
         {
+            id: 'neutral-pbr',
+            label: 'Neutral / Mal-Leinwand (PBR)',
+            description: 'Leere, neutrale Grundfläche mit 3 bereiten PBR-Layern zum freien Bemalen per Boden-Pinsel.',
+            presetUrl: '/build/materials/terrain/neutral-pbr.json'
+        },
+        {
             id: 'waldweg-pbr',
             label: 'Waldboden & Pfad (PBR)',
             description: '3-Layer-PBR (Waldboden, steiniger Pfad & Herbstlaub) mit Height-Blending und Anti-Tiling.',
@@ -24,6 +30,48 @@ export class TerrainMaterialCatalog {
     ];
 
     static BUILTIN_PRESETS = {
+        'neutral-pbr': {
+            id: 'neutral-pbr',
+            label: 'Neutral / Mal-Leinwand (PBR)',
+            description: 'Leere, neutrale Grundfläche mit 3 bereiten PBR-Layern zum freien Bemalen per Boden-Pinsel.',
+            splatMode: 'blank',
+            baseColor: '#6a6d72',
+            tileSize: GROUND_TILE_SIZE,
+            shader: {
+                heightInfluence: 0.42,
+                blendContrast: 0.22,
+                antiTilingScale: 0.37,
+                normalStrength: 1.0,
+                macroStrength: 0.0
+            },
+            splat: {},
+            layers: {
+                ground: {
+                    label: 'Waldboden',
+                    diff: '/build/images/trail/pbr/forest_ground_01_diff.webp',
+                    nor: '/build/images/trail/pbr/forest_ground_01_nor.webp',
+                    rdh: '/build/images/trail/pbr/forest_ground_01_rdh.webp',
+                    tileScale: 1.0,
+                    tint: [0.92, 0.96, 0.88]
+                },
+                trail: {
+                    label: 'Waldweg',
+                    diff: '/build/images/trail/pbr/rocky_trail_diff.webp',
+                    nor: '/build/images/trail/pbr/rocky_trail_nor.webp',
+                    rdh: '/build/images/trail/pbr/rocky_trail_rdh.webp',
+                    tileScale: 1.15,
+                    tint: [1.05, 1.02, 0.96]
+                },
+                leaves: {
+                    label: 'Herbstlaub',
+                    diff: '/build/images/trail/pbr/forest_leaves_02_diff.webp',
+                    nor: '/build/images/trail/pbr/forest_leaves_02_nor.webp',
+                    rdh: '/build/images/trail/pbr/forest_leaves_02_rdh.webp',
+                    tileScale: 1.35,
+                    tint: [0.96, 0.92, 0.86]
+                }
+            }
+        },
         'waldweg-pbr': {
             id: 'waldweg-pbr',
             label: 'Waldboden & Pfad (PBR)',
@@ -192,6 +240,33 @@ export class TerrainMaterialCatalog {
     }
 
     /**
+     * Creates an empty RGBA splat texture (R=0, G=0, B=0, A=128) for a neutral paintable PBR canvas.
+     * @param {number} [resolution=512] Square canvas resolution.
+     * @returns {CanvasTexture}
+     */
+    createBlankSplatTexture(resolution = 512) {
+        const canvas = document.createElement('canvas');
+        canvas.width = resolution;
+        canvas.height = resolution;
+        const ctx = canvas.getContext('2d', {willReadFrequently: true});
+        const imageData = ctx.createImageData(resolution, resolution);
+        const {data} = imageData;
+        for (let i = 0; i < data.length; i += 4) {
+            data[i] = 0;
+            data[i + 1] = 0;
+            data[i + 2] = 0;
+            data[i + 3] = 128;
+        }
+        ctx.putImageData(imageData, 0, 0);
+        const texture = new CanvasTexture(canvas);
+        texture.colorSpace = NoColorSpace;
+        texture.wrapS = ClampToEdgeWrapping;
+        texture.wrapT = ClampToEdgeWrapping;
+        texture.needsUpdate = true;
+        return texture;
+    }
+
+    /**
      * Builds a ready-to-render 3-layer PBR material and live tuning controller from a global preset ID.
      * @param {string} presetId Template identifier.
      * @param {{width: number, depth: number}} size Initial terrain dimensions in meters.
@@ -232,11 +307,14 @@ export class TerrainMaterialCatalog {
         const config = structuredClone(defaults);
         const currentSize = {width, depth};
 
-        const splatMap = this.groundTexture.createSplatTexture(currentSize, {
-            ...config.splat,
-            centerZ,
-            resolution: 512
-        });
+        const splatMode = preset.splatMode === 'blank' ? 'blank' : 'procedural';
+        const splatMap = splatMode === 'blank'
+            ? this.createBlankSplatTexture(512)
+            : this.groundTexture.createSplatTexture(currentSize, {
+                ...config.splat,
+                centerZ,
+                resolution: 512
+            });
         const overviewMap = this.groundTexture.createGroundTexture(groundSet.diff.image, currentSize, 512);
 
         const material = this.pbrTerrain.createMaterial({
@@ -245,6 +323,7 @@ export class TerrainMaterialCatalog {
             overviewMap,
             repeatReference: groundSet.diff,
             shader: config.shader,
+            baseColor: preset.baseColor ?? DEFAULT_TERRAIN_MESH_MATERIAL.color,
             layers: {
                 ground: {
                     ...groundSet,
@@ -268,6 +347,7 @@ export class TerrainMaterialCatalog {
         const controller = {
             presetId: preset.id ?? presetId,
             presetLabel: preset.label ?? presetId,
+            splatMode,
             layerLabels: {
                 ground: preset.layers.ground.label ?? 'Waldboden',
                 trail: preset.layers.trail.label ?? 'Waldweg',
@@ -295,11 +375,13 @@ export class TerrainMaterialCatalog {
                     currentSize.width = nextSize.width;
                     currentSize.depth = nextSize.depth;
                 }
-                const updated = this.groundTexture.createSplatTexture(currentSize, {
-                    ...config.splat,
-                    centerZ,
-                    resolution: 512
-                });
+                const updated = splatMode === 'blank'
+                    ? this.createBlankSplatTexture(512)
+                    : this.groundTexture.createSplatTexture(currentSize, {
+                        ...config.splat,
+                        centerZ,
+                        resolution: 512
+                    });
                 splatMap.image = updated.image;
                 splatMap.needsUpdate = true;
                 updated.dispose();

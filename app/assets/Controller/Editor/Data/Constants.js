@@ -65,6 +65,13 @@ export const TERRAIN_GENERATORS = new Map([
     }]
 ]);
 
+export const TERRAIN_BRUSH_LAYERS = new Map([
+    ['trail', {id: 'trail', label: 'Waldweg (Steinig)', color: '#d8b68c'}],
+    ['ground', {id: 'ground', label: 'Waldboden (Moos)', color: '#9ec98a'}],
+    ['leaves', {id: 'leaves', label: 'Herbstlaub', color: '#e2a36b'}],
+    ['erase', {id: 'erase', label: 'Neutral / Radieren', color: '#c4ccd6'}]
+]);
+
 export const GROUND_CENTER_Z = -29;
 export const GROUND_TILE_SIZE = 2.8;
 

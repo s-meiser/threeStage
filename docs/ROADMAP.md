@@ -41,13 +41,14 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 ### 2.4 Script-Editor Workspace
 - Ausbau des bislang deaktivierten **Scripting**-Workspaces für eigene prozedurale Objekte, Animationen oder Interaktions-Skripte.
 
-### 2.5 Terrain-Pinsel-Werkzeug (Splat-Painting auf der Ground-Fläche)
-- Direktes Aufmalen der PBR-Terrain-Layer (z. B. *Waldweg*, *Waldboden/Moos*, *Herbstlaub*) auf die Splat-Maske per 3D-Pinsel direkt im Viewport.
-- Einstellbare Pinselparameter in der Werkzeug-Optionsleiste (Pinselradius, Weichheit/Falloff, Stärke/Deckkraft, aktiver Layer, Radierer) inklusive Undo/Redo und Export der gemalten Splat-Maske im Projekt.
+### 2.5 Terrain-Pinsel-Werkzeug (Splat-Painting auf der Ground-Fläche) ✅
+- [x] Direktes Aufmalen der PBR-Terrain-Layer (*Waldweg (Steinig)*, *Waldboden (Moos)*, *Herbstlaub*) sowie weiches Ausradieren (*Neutral / Radieren*) direkt auf die 512×512-Splat-Maske per 3D-Pinsel im Viewport (`B` oder Pinsel-Button).
+- [x] Einstellbare Pinselparameter in der Werkzeug-Optionsleiste (**Layer**, **Radius**, **Härte/Weichheit**, **Stärke**) inklusive `Strg+Z`/`Strg+Y`-Undo/Redo, stufenloser Photoshop-Geste (`Alt + Rechtsklick ziehen`) und globalem **`Neutral / Mal-Leinwand (PBR)`**-Template samt Hinweis-Redirect + CSS-Spotlight-Fokus bei fehlendem PBR-Material.
+- [ ] *Offen (Follow-up):* Speichern & ZIP-Export individuell handbemalter `splatMap`-Masken im Projektarchiv.
 
-### 2.6 3D-Pinsel-Ring & Live-Platzierungs-Bounding-Box (Photoshop-Stil im 3D-Viewport)
-- **3D-Pinselkreis (Terrain-/Sculpt-Werkzeuge):** Ein direkt an die Hangneigung des Terrains angeschmiegter 3D-Ring unter dem Mauszeiger im exakt eingestellten Radius (z. B. für Gauß-Hügel und Terrain-Pinsel – wie der Photoshop-Pinselkreis, nur im 3D-Raum).
-- **Live-Objekt-Vorschau beim Platzieren:** Beim Bewegen der Maus über das Terrain im Platzierungsmodus wird bereits vor dem Klick eine Live-Bounding-Box (oder halbtransparente Ghost-Vorschau) an der exakten Zielposition samt eingestellter Größe (`Skalierung %`) und Drehung aus der Optionsleiste angezeigt.
+### 2.6 3D-Pinsel-Ring & Live-Platzierungs-Bounding-Box (Photoshop-Stil im 3D-Viewport) ✅
+- [x] **3D-Pinselkreis (Terrain-Pinsel & Gauß-Hügel):** Konzentrischer, per Heightfield-Sampling direkt an Hangneigung und Kontur angeschmiegter 3D-Ring (Außenradius + innerer Härte-Kern + Mittelpunkt) mit Live-Anpassung per `Alt + Rechtsklick ziehen`.
+- [x] **Live-Objekt-Vorschau beim Platzieren:** Beim Bewegen der Maus über das Terrain im Platzierungsmodus erscheint bereits vor dem Klick eine 1:1 normalisierte 3D-Wireframe-Bounding-Box samt Gelände-Footprint-Ring (live gekoppelt an `Größe %`, `Drehung` und `Alt + Rechtsklick ziehen`).
 
 ### 2.7 Hochwertigere Streusteine & PBR-Felsen mit Mikro-Texturtiefe
 - Überarbeitung der prozeduralen/instanziierten **Streusteine** (`scatter-stone`), die im Vergleich zum neuen 2K-PBR-Waldboden zu simpel/plump wirken – Ersatz durch realistischere, detailreiche Stein-Varianten (z. B. mehrteilige Poly-Haven-Rocks oder prozedurale Felsen mit echten PBR-Normal-/Roughness-Maps).

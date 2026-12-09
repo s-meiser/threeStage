@@ -1,6 +1,6 @@
 import {Box3, MathUtils, Vector3} from 'three';
 import {Resources} from '../Assets/Resources.js';
-import {OBJECT_TEMPLATES, TERRAIN_GENERATORS} from '../Data/Constants.js';
+import {OBJECT_TEMPLATES, TERRAIN_BRUSH_LAYERS, TERRAIN_GENERATORS} from '../Data/Constants.js';
 import {InstancePanel} from '../Panels/InstancePanel.js';
 import {MarkerPanel} from '../Panels/MarkerPanel.js';
 import {ObjectProperties} from '../Panels/ObjectProperties.js';
@@ -21,6 +21,8 @@ export class ModelingWorkspace {
     onRequestPlacement = null;
     /** @type {(() => void) | null} */
     onNavigationModeChange = null;
+    /** @type {(() => void) | null} */
+    onOptionsChange = null;
     resources = new Resources();
     propsBuilder = new Props();
     objectProperties = new ObjectProperties();
@@ -61,12 +63,15 @@ export class ModelingWorkspace {
         this.inspectorToggle = host.querySelector('[data-modeling-properties-toggle]');
         this.handTool = this.tools.querySelector('[data-modeling-hand]');
         this.selectionTool = this.tools.querySelector('[data-modeling-select]');
-        this.addMenu = this.tools.querySelector('details:not([data-modeling-terrain-menu])');
+        this.addMenu = this.tools.querySelector('details:not([data-modeling-terrain-menu]):not([data-modeling-paint-menu])');
         this.addTool = this.addMenu.querySelector('summary');
         this.templates = this.addMenu.querySelector('[data-modeling-templates]');
         this.terrainMenu = this.tools.querySelector('[data-modeling-terrain-menu]');
         this.terrainTool = this.terrainMenu?.querySelector('summary') ?? null;
         this.terrainTemplates = this.terrainMenu?.querySelector('[data-modeling-terrain-templates]') ?? null;
+        this.paintMenu = this.tools.querySelector('[data-modeling-paint-menu]');
+        this.paintTool = this.paintMenu?.querySelector('summary') ?? null;
+        this.paintTemplates = this.paintMenu?.querySelector('[data-modeling-paint-templates]') ?? null;
         const {scatter} = trail;
 
         this.assetBrowser = new AssetBrowser({
@@ -78,6 +83,7 @@ export class ModelingWorkspace {
         });
         this.optionsBar = new PlacementOptionsBar(host.querySelector('[data-tool-options-bar]'), {
             onCancel: () => this.onCancelPlacement?.(),
+            onChange: () => this.onOptionsChange?.(),
             signal
         });
 
@@ -176,6 +182,7 @@ export class ModelingWorkspace {
         this.submenuTemplate = this.tools.querySelector('[data-modeling-submenu-template]');
         this.browserOptionTemplate = this.tools.querySelector('[data-modeling-browser-option]');
         this.populateTerrainMenu();
+        this.populatePaintMenu();
         this.rebuildSceneCapabilities();
 
         this.addMenu.addEventListener('toggle', () => {
@@ -183,12 +190,26 @@ export class ModelingWorkspace {
                 if (this.terrainMenu) {
                     this.terrainMenu.open = false;
                 }
+                if (this.paintMenu) {
+                    this.paintMenu.open = false;
+                }
                 void this.loadCatalogForAddMenu();
             }
         }, {signal});
         this.terrainMenu?.addEventListener('toggle', () => {
             if (this.terrainMenu.open) {
                 this.addMenu.open = false;
+                if (this.paintMenu) {
+                    this.paintMenu.open = false;
+                }
+            }
+        }, {signal});
+        this.paintMenu?.addEventListener('toggle', () => {
+            if (this.paintMenu.open) {
+                this.addMenu.open = false;
+                if (this.terrainMenu) {
+                    this.terrainMenu.open = false;
+                }
             }
         }, {signal});
         this.templates.addEventListener('click', (event) => {
@@ -214,7 +235,9 @@ export class ModelingWorkspace {
             this.updatePanels();
         }, {signal});
         host.ownerDocument.addEventListener('pointerdown', (event) => {
-            if (!this.addMenu.contains(event.target) && !this.terrainMenu?.contains(event.target)) {
+            if (!this.addMenu.contains(event.target)
+                && !this.terrainMenu?.contains(event.target)
+                && !this.paintMenu?.contains(event.target)) {
                 this.closeAddMenu();
             }
         }, {signal});
@@ -230,6 +253,13 @@ export class ModelingWorkspace {
                 event.stopPropagation();
                 this.closeAddMenu();
                 this.terrainTool?.focus();
+            }
+        }, {signal});
+        this.paintMenu?.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && this.paintMenu.open) {
+                event.stopPropagation();
+                this.closeAddMenu();
+                this.paintTool?.focus();
             }
         }, {signal});
         this.handTool?.addEventListener('click', () => {
@@ -282,12 +312,32 @@ export class ModelingWorkspace {
     }
 
     /**
-     * Closes both the Cube+ add menu and the terrain submenu, collapsing any nested category submenus.
+     * Populates the terrain brush submenu from registered PBR terrain paint layers.
+     */
+    populatePaintMenu() {
+        if (!this.paintTemplates) {
+            return;
+        }
+        this.paintTemplates.replaceChildren(...[...TERRAIN_BRUSH_LAYERS].map(([key, {label}]) => {
+            const item = this.optionTemplate.content.firstElementChild.cloneNode(true);
+            const button = item.firstElementChild;
+            delete button.dataset.modelingTemplate;
+            button.dataset.modelingPaintLayer = key;
+            button.textContent = label;
+            return item;
+        }));
+    }
+
+    /**
+     * Closes the Cube+ add menu, terrain submenu, and paint submenu.
      */
     closeAddMenu() {
         this.addMenu.open = false;
         if (this.terrainMenu) {
             this.terrainMenu.open = false;
+        }
+        if (this.paintMenu) {
+            this.paintMenu.open = false;
         }
         for (const submenu of this.addMenu.querySelectorAll('.editor-modeling-tools__submenu[open]')) {
             submenu.open = false;
@@ -439,6 +489,17 @@ export class ModelingWorkspace {
                 icon: 'fa-solid fa-mountain',
                 defaultTerrainRadius: generator?.defaults?.radius,
                 defaultTerrainStrength: generator?.defaults?.strength
+            });
+            return;
+        }
+        if (templateId.startsWith('paint:')) {
+            const layer = templateId.slice('paint:'.length);
+            const layerDef = TERRAIN_BRUSH_LAYERS.get(layer);
+            this.optionsBar.show({
+                mode: 'paint',
+                label: 'Boden-Pinsel',
+                icon: 'fa-solid fa-paintbrush',
+                paintLayer: layerDef?.id ?? 'trail'
             });
             return;
         }

@@ -124,6 +124,15 @@ export class WorkspaceManager {
     }
 
     /**
+     * Switches to Layout, reveals the Terrain node, opens its PBR Texture Template section,
+     * and temporarily highlights the template selector.
+     */
+    focusTerrainMaterial() {
+        this.switchWorkspace('layout');
+        this.sidebarTools.revealTerrainMaterial();
+    }
+
+    /**
      * Opens or collapses a Layout sidebar panel, switching back from Modeling if needed.
      */
     togglePanel(panelKey) {

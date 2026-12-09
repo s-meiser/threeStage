@@ -325,6 +325,37 @@ export class Sidebar {
     }
 
     /**
+     * Reveals the active terrain node, expands its PBR Texture Template section, focuses the template selector,
+     * and applies a temporary animated CSS focus highlight that fades out automatically.
+     */
+    revealTerrainMaterial() {
+        if (!this.trail.terrain) {
+            return;
+        }
+        this.reveal(this.trail.terrain);
+        const section = this.objectPanel.root.querySelector('[data-property-section="terrain-material-preset"]');
+        if (!section) {
+            return;
+        }
+        section.open = true;
+        section.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+        const select = section.querySelector('select');
+        select?.focus({preventScroll: true});
+
+        if (this.spotlightTimer) {
+            clearTimeout(this.spotlightTimer);
+        }
+        section.classList.remove('is-spotlight-focus');
+        // Force reflow so repeated redirects replay the CSS highlight animation cleanly.
+        void section.offsetWidth;
+        section.classList.add('is-spotlight-focus');
+        this.spotlightTimer = window.setTimeout(() => {
+            section.classList.remove('is-spotlight-focus');
+            this.spotlightTimer = null;
+        }, 2600);
+    }
+
+    /**
      * Checks whether a candidate node belongs to a placed GLB inside props.
      */
     isModel(object) {

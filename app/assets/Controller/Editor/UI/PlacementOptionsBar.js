@@ -16,6 +16,10 @@ export class PlacementOptionsBar {
         markerBillboard: false,
         terrainRadius: 6,
         terrainStrength: 2.2,
+        paintLayer: 'trail',
+        brushRadius: 2.5,
+        brushHardness: 35,
+        brushStrength: 65,
         continuous: false
     };
 
@@ -23,11 +27,13 @@ export class PlacementOptionsBar {
      * @param {HTMLElement | null} root Tool options bar container.
      * @param {object} options Callbacks and lifecycle signal.
      * @param {() => void} [options.onCancel] Ends active placement mode when clicking Done.
+     * @param {() => void} [options.onChange] Notifies viewport previews whenever an option value changes.
      * @param {AbortSignal} options.signal Cleans up DOM listeners on editor disposal.
      */
-    constructor(root, {onCancel = null, signal}) {
+    constructor(root, {onCancel = null, onChange = null, signal}) {
         this.root = root;
         this.mode = null;
+        this.onChange = onChange;
         this.defaultReceiveWind = false;
         this.state = {...PlacementOptionsBar.DEFAULTS};
         this.inputs = new Map();
@@ -38,10 +44,12 @@ export class PlacementOptionsBar {
 
         this.iconEl = root.querySelector('[data-tool-options-icon]');
         this.labelEl = root.querySelector('[data-tool-options-label]');
+        this.continuousWrap = root.querySelector('[data-tool-opt-continuous-wrap]');
         this.groups = {
             model: root.querySelector('[data-tool-options-group="model"]'),
             marker: root.querySelector('[data-tool-options-group="marker"]'),
-            terrain: root.querySelector('[data-tool-options-group="terrain"]')
+            terrain: root.querySelector('[data-tool-options-group="terrain"]'),
+            paint: root.querySelector('[data-tool-options-group="paint"]')
         };
         this.inputs = new Map(
             [...root.querySelectorAll('[data-tool-opt]')].map((input) => [input.dataset.toolOpt, input])
@@ -66,6 +74,8 @@ export class PlacementOptionsBar {
         const key = input.dataset.toolOpt;
         if (input.type === 'checkbox') {
             this.state[key] = input.checked;
+        } else if (input.tagName === 'SELECT') {
+            this.state[key] = input.value;
         } else {
             const parsed = Number(input.value);
             if (Number.isFinite(parsed)) {
@@ -75,6 +85,7 @@ export class PlacementOptionsBar {
             }
         }
         this.syncDisabledStates();
+        this.onChange?.();
     };
 
     /**
@@ -93,12 +104,16 @@ export class PlacementOptionsBar {
         icon = 'fa-solid fa-cube',
         defaultReceiveWind = false,
         defaultTerrainRadius,
-        defaultTerrainStrength
+        defaultTerrainStrength,
+        paintLayer
     }) {
         this.mode = mode;
         this.defaultReceiveWind = Boolean(defaultReceiveWind);
         if (mode === 'model') {
             this.state.receiveWind = this.defaultReceiveWind;
+        }
+        if (mode === 'paint' && paintLayer) {
+            this.state.paintLayer = paintLayer;
         }
         if (mode === 'terrain') {
             if (Number.isFinite(defaultTerrainRadius) && this.state.terrainRadius === PlacementOptionsBar.DEFAULTS.terrainRadius) {
@@ -121,6 +136,9 @@ export class PlacementOptionsBar {
             if (element) {
                 element.hidden = key !== mode;
             }
+        }
+        if (this.continuousWrap) {
+            this.continuousWrap.hidden = mode === 'paint';
         }
         this.syncInputs();
         this.root.hidden = false;
@@ -154,9 +172,14 @@ export class PlacementOptionsBar {
         } else if (this.mode === 'terrain') {
             this.state.terrainRadius = d.terrainRadius;
             this.state.terrainStrength = d.terrainStrength;
+        } else if (this.mode === 'paint') {
+            this.state.brushRadius = d.brushRadius;
+            this.state.brushHardness = d.brushHardness;
+            this.state.brushStrength = d.brushStrength;
         }
         this.state.continuous = d.continuous;
         this.syncInputs();
+        this.onChange?.();
     }
 
     /**
@@ -231,6 +254,66 @@ export class PlacementOptionsBar {
             radius: this.state.terrainRadius,
             strength: this.state.terrainStrength
         };
+    }
+
+    /**
+     * Returns configured layer, radius, hardness, and strength for the 3D terrain splat brush.
+     * @returns {{layer: string, radius: number, hardness: number, strength: number}}
+     */
+    readBrushOptions() {
+        return {
+            layer: this.state.paintLayer,
+            radius: this.state.brushRadius,
+            hardness: this.state.brushHardness,
+            strength: this.state.brushStrength
+        };
+    }
+
+    /**
+     * Updates brush radius and hardness programmatically (e.g. during Photoshop-style Alt + Right-Click drag).
+     * @param {{radius?: number, hardness?: number}} values New clamped values.
+     */
+    updateBrushOptions({radius, hardness}) {
+        if (Number.isFinite(radius)) {
+            this.state.brushRadius = Number(MathUtils.clamp(radius, 0.4, 25).toFixed(2));
+        }
+        if (Number.isFinite(hardness)) {
+            this.state.brushHardness = Math.round(MathUtils.clamp(hardness, 0, 100));
+        }
+        this.syncInputs();
+        this.onChange?.();
+    }
+
+    /**
+     * Updates terrain sculpt radius and strength programmatically (during Alt + Right-Click drag).
+     * @param {{radius?: number, strength?: number}} values New clamped values.
+     */
+    updateTerrainOptions({radius, strength}) {
+        if (Number.isFinite(radius)) {
+            this.state.terrainRadius = Number(MathUtils.clamp(radius, 0.5, 40).toFixed(2));
+        }
+        if (Number.isFinite(strength)) {
+            this.state.terrainStrength = Number(MathUtils.clamp(strength, -20, 20).toFixed(2));
+        }
+        this.syncInputs();
+        this.onChange?.();
+    }
+
+    /**
+     * Updates model or marker scale percentage programmatically (during Alt + Right-Click drag).
+     * @param {number} scalePercent New scale percentage.
+     */
+    updatePlacementScale(scalePercent) {
+        if (!Number.isFinite(scalePercent)) {
+            return;
+        }
+        if (this.mode === 'marker') {
+            this.state.markerScale = Math.round(MathUtils.clamp(scalePercent, 20, 300));
+        } else {
+            this.state.scale = Math.round(MathUtils.clamp(scalePercent, 10, 400));
+        }
+        this.syncInputs();
+        this.onChange?.();
     }
 
 }

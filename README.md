@@ -28,8 +28,9 @@
 ## Highlights
 
 - **Familiar Studio Workflow** — Dedicated **Layout** and **Modeling** workspaces with a hierarchical layer outliner, custom groups & subgroups, drag-and-drop reordering, visibility & viewport lock toggles (with inheritance), undo/redo (`Ctrl+Z` / `Ctrl+Y`), and real-time property inspectors.
-- **Procedural & Sculpted Terrain** — Combine custom heightfields, procedural path and ground textures (including an archived anti-tiling detail shader module), instanced scatter systems (grass & stones with per-layer visibility), and click-to-place non-destructive terrain modifiers (Gaussian hills and valleys with pre-placement radius & strength controls).
-- **Global Asset Browser, Procedural Models & Terrain-Conforming Grass** — Browse categorized, searchable `.glb` and procedural 3D assets (3D waypoint pins, lightweight WebGL `TreeA` curve-and-leaf reconstruction, and botanical procedural grass blades, patches, and HQ meadow/lawn/wild presets that automatically conform to sloped terrain) from the Asset Browser or Cube+ add menu with lazy loading and shared resource caching.
+- **WebGPU / WebGL2 TSL PBR Terrain & 3D Splat-Painting Brush** — Powered by Three.js `WebGPURenderer` (with automatic WebGL2 fallback) and custom TSL shaders: switch any terrain between global 3-layer PBR material templates (`Waldboden & Pfad (PBR)` and `Neutral / Mal-Leinwand (PBR)`) with height-blending, rotated anti-tiling, and live inspector tuning. Paint PBR layers (`Waldweg`, `Waldboden`, `Herbstlaub`) or softly erase back to neutral ground (`Neutral / Radieren`) directly in 3D via the **Terrain Brush (`B`)** with `Ctrl+Z`/`Ctrl+Y` undo/redo, plus sculpted non-destructive Gaussian hills/valleys and instanced scatter systems.
+- **Photoshop-Style 3D Brush Ring, Live Placement Bounding Box & `Alt + Right-Click` Gesture** — Preview brush radius & feathered hardness cores conformed directly to sloped terrain and inspect 1:1 normalized 3D bounding-box + footprint previews before placing models, procedural grass, or waypoints. Hold **`Alt + Right-Click`** and drag horizontally for **Radius / Scale** and vertically for **Hardness / Strength** directly on the canvas.
+- **Global Asset Browser, Procedural Models & Terrain-Conforming Grass** — Browse categorized, searchable `.glb` and procedural 3D assets (3D waypoint pins, lightweight `TreeA` curve-and-leaf reconstruction, and botanical procedural grass blades, patches, and HQ meadow/lawn/wild presets that automatically conform to sloped terrain) from the Asset Browser or Cube+ add menu with lazy loading and shared resource caching.
 - **GPU Wind Force-Field & Per-Object Wind Physics** — Configure scene-wide or localized spherical wind (`Layout → Szene → Wind`: strength, speed, direction, turbulence, origin XYZ, and radius) and opt any model, mesh, or scatter grass group into wind animation via `Wind / Physik → Empfängt Wind` with per-object influence multipliers (0 % idle CPU when wind is disabled).
 - **Safe Hand Navigation & Interactive Digital Keyboard** — Hold **`Space`** (or toggle the **Hand** tool via icon/`H` and return to Select via `V`) to orbit and pan freely without accidentally grabbing unlocked Modeling objects, and open **`Hilfe → Tastaturbefehle`** for a live dark QWERTZ keyboard overlay with highlighted shortcuts and mouse controls.
 - **Modular Scene Templates** — Boot into a clean wireframe `Empty` stage or load complete multi-asset worlds like `Waldweg` (`project.json`, `camera.json`, `environment.json`, `terrain.json`, `objects.json`, `markers.json`, `placements.json`, procedural `TreeA`, and shared `.glb` models).
@@ -46,8 +47,8 @@
 
 | Workspace | Purpose & Tools |
 | :--- | :--- |
-| **Layout** | Organize the full scene graph (`Lights`, `Landscape`, `Scatter`, `Models`, and custom user groups), toggle object/instance visibility and 3D viewport locks (inherited by child layers), reorder nodes via drag-and-drop, jump directly to waypoints (`#1 - Waypoint`), configure per-object wind reception (`Wind / Physik`), and tune camera projection, fog, sky, exposure, shadow, and global/local **Wind** parameters. |
-| **Modeling** | Split sidebar with a compact categorized scene overview (`Models`, `Waypoints`, `Terrain`, `Scatter`) on top and a pure context inspector below, plus a Photoshop-style **Tool Options Bar** under the menu bar (`Scale %`, `Variation ±%`, `Rotation` / `Random`, `Wind`, `Radius/Strength`, and `Multi-Stamp` mode). Switch safely between **Hand** (`Space`/`H`) and **Select** (`V`), place 3D waypoint pins, `.glb` models, or procedural reconstructions (including terrain-conforming grass patches & HQ presets) via the categorized **Cube+ menu** or **Asset Browser**, sculpt the ground with the dedicated **Terrain tool button**, hover & select with distinct 3D bounding boxes, drag objects smoothly across the terrain, scale uniformly or per-axis, and configure declarative click interactions (`section`, `url`, `event`). |
+| **Layout** | Organize the full scene graph (`Lights`, `Landscape`, `Scatter`, `Models`, and custom user groups), toggle object/instance visibility and 3D viewport locks (inherited by child layers), reorder nodes via drag-and-drop, jump directly to waypoints (`#1 - Waypoint`), assign and tune global 3-layer PBR **Terrain Texture Templates** (`Neutral / Mal-Leinwand (PBR)` or `Waldboden & Pfad (PBR)`), configure per-object wind reception (`Wind / Physik`), and tune camera projection, fog, sky, exposure, shadow, and global/local **Wind** parameters. |
+| **Modeling** | Split sidebar with a compact categorized scene overview (`Models`, `Waypoints`, `Terrain`, `Scatter`) on top and a pure context inspector below, plus a Photoshop-style **Tool Options Bar** under the menu bar (`Scale %`, `Variation ±%`, `Rotation` / `Random`, `Wind`, `Radius/Strength`, `Layer/Radius/Hardness/Strength`, and `Multi-Stamp` mode). Switch safely between **Hand** (`Space`/`H`), **Select** (`V`), and **Terrain Brush** (`B`), paint PBR terrain layers or erase on the neutral canvas with terrain-conforming 3D brush rings, preview 1:1 3D placement bounding boxes for models/grass/markers, adjust size & hardness live with **`Alt + Right-Click` drag**, sculpt the ground with the dedicated **Terrain tool button**, hover & select with distinct 3D bounding boxes, drag objects smoothly across the terrain, and configure declarative click interactions (`section`, `url`, `event`). |
 
 ---
 
@@ -136,6 +137,7 @@ ThreeStage/
     │   ├── editor.html.twig              # Editor shell
     │   └── editor/                       # Menu bar, sidebar, tools & property panels
     └── assets/
+        ├── materials/terrain/            # Global PBR terrain texture templates (catalog.json, neutral-pbr.json, waldweg-pbr.json)
         ├── models/                       # Global asset library (catalog.json, .webp.glb, procedural/ & hq/ sources)
         ├── Controller/
         │   ├── scene_editor_controller.js
@@ -146,9 +148,9 @@ ThreeStage/
         │       ├── Scenes/               # Base scene setup
         │       ├── Procedural/           # Procedural 3D models (WaypointPin, TreeA & MeadowGrass / HighQualityGrass)
         │       ├── World/                # Lighting, WindSystem, props, scatter, billboard & MarkerWorld
-        │       ├── Terrain/              # Terrain mesh, DetailedGroundTexture & procedural modifiers
-        │       ├── Viewport/             # WebGL renderer, visibility/lock & selection/hover outlines
-        │       ├── Controls/             # Orbit, WASD/QE keyboard, placement & terrain drag-to-move
+        │       ├── Terrain/              # Terrain mesh, PbrTerrainMaterial (TSL), TerrainMaterialCatalog, TerrainBrush & modifiers
+        │       ├── Viewport/             # WebGPURenderer/WebGL2, PlacementPreview (3D rings & boxes), visibility & outlines
+        │       ├── Controls/             # Orbit, WASD/QE keyboard, placement, splat painting & Alt+RMB brush gesture
         │       ├── Panels/               # Camera, object, material, marker & terrain UI
         │       ├── UI/                   # Menu bar, PlacementOptionsBar, KeyboardOverlay, sidebar, workspaces & Asset Browser
         │       ├── Files/                # Local snapshots & zero-dependency ZIP exporter

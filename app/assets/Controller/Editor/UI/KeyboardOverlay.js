@@ -65,7 +65,7 @@ export class KeyboardOverlay {
             {code: 'KeyX', label: 'X', span: 4},
             {code: 'KeyC', label: 'C', span: 4},
             {code: 'KeyV', label: 'V', span: 4, badge: 'Pfeil', combo: 'V', description: 'Auswahl-Werkzeug (Pfeil) im Modeling-Workspace aktivieren'},
-            {code: 'KeyB', label: 'B', span: 4},
+            {code: 'KeyB', label: 'B', span: 4, badge: 'Pinsel', combo: 'B', description: 'Boden-Pinsel (Terrain-Texturen malen) im Modeling-Workspace aktivieren'},
             {code: 'KeyN', label: 'N', span: 4},
             {code: 'KeyM', label: 'M', span: 4},
             {code: 'Comma', label: ',', span: 4},
@@ -76,7 +76,7 @@ export class KeyboardOverlay {
         [
             {code: 'ControlLeft', label: 'Strg', span: 6, badge: 'Mod', combo: 'Strg + Z / Y', description: 'Kombiniert mit Z (Rückgängig) oder Y (Wiederholen)'},
             {code: 'MetaLeft', label: '❖', span: 5},
-            {code: 'AltLeft', label: 'Alt', span: 5},
+            {code: 'AltLeft', label: 'Alt', span: 5, badge: 'Pinsel', combo: 'Alt + Rechtsklick ziehen', description: 'Pinselgröße (links/rechts) und Härte/Weichheit (oben/unten) stufenlos auf dem Canvas anpassen'},
             {code: 'Space', label: 'Leertaste', span: 28, badge: 'Halten: Hand-Werkzeug', combo: 'Leertaste (halten)', description: 'Temporäres Hand-Werkzeug: Linksklick dreht & Rechtsklick verschiebt die Kamera ohne Objekte zu greifen'},
             {code: 'AltRight', label: 'AltGr', span: 5},
             {code: 'ContextMenu', label: '▤', span: 5},

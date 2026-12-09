@@ -2,6 +2,12 @@
   "version": 1,
   "templates": [
     {
+      "id": "neutral-pbr",
+      "label": "Neutral / Mal-Leinwand (PBR)",
+      "description": "Leere, neutrale Grundfläche mit 3 bereiten PBR-Layern zum freien Bemalen per Boden-Pinsel.",
+      "presetUrl": "/build/materials/terrain/neutral-pbr.json"
+    },
+    {
       "id": "waldweg-pbr",
       "label": "Waldboden & Pfad (PBR)",
       "description": "3-Layer-PBR (Waldboden, steiniger Pfad & Herbstlaub) mit Height-Blending und Anti-Tiling.",

@@ -27,6 +27,7 @@ import {MenuBar} from './UI/MenuBar.js';
 import {Sidebar} from './UI/Sidebar.js';
 import {WorkspaceManager} from './UI/WorkspaceManager.js';
 import {InstanceOutline} from './Viewport/InstanceOutline.js';
+import {PlacementPreview} from './Viewport/PlacementPreview.js';
 import {MarkerWorld} from './World/MarkerWorld.js';
 
 /**
@@ -152,6 +153,7 @@ export class SceneEditor {
         const accent = getComputedStyle(this.host).getPropertyValue('--editor-accent').trim() || '#8ed8f5';
         this.instanceOutline = new InstanceOutline(this.scene.scene, this.scene.scatter, accent);
         this.hoverOutline = new InstanceOutline(this.scene.scene, this.scene.scatter, HOVER_OUTLINE_COLOR, 999998);
+        this.placementPreview = new PlacementPreview(this.scene.scene, accent);
         this.markers = new MarkerWorld(this.scene.scene, this.groups);
 
         this.cameraPanel = new CameraPanel(cameraPanel, this.scene.camera.object, this.controls, this.schedule, signal);
@@ -199,8 +201,10 @@ export class SceneEditor {
             orbit: this.controls,
             modeling: this.workspace.modeling,
             markers: this.markers,
+            preview: this.placementPreview,
             onHoverChange: this.schedule,
             onDragCommit: () => this.recordHistory(),
+            onRequestTerrainMaterial: () => this.workspace.focusTerrainMaterial(),
             signal
         });
         window.addEventListener('keydown', this.handleHistoryShortcut, {signal});
@@ -477,6 +481,7 @@ export class SceneEditor {
         return {
             world: this.sceneState.snapshotScene(this.scene),
             placements: this.scene.scatter ? this.scene.scatter.toDocument() : null,
+            splatRevision: this.placement?.terrainBrush.getRevision(this.scene.terrain) ?? null,
             editor: {
                 ...this.objects.toDocument(),
                 groups: this.groups?.toDocument() ?? [],
@@ -593,6 +598,7 @@ export class SceneEditor {
             }, () => !this.scene.loading.signal.aborted);
 
             this.applyEditorSection(snapshot.editor);
+            this.placement?.terrainBrush.restoreRevision(this.scene.terrain, snapshot.splatRevision);
             this.workspace.refresh();
 
             if (wasModeling) {
@@ -791,6 +797,8 @@ export class SceneEditor {
         this.instanceOutline = null;
         this.hoverOutline?.dispose();
         this.hoverOutline = null;
+        this.placementPreview?.dispose();
+        this.placementPreview = null;
         this.markers?.dispose();
         this.markers = null;
         this.groups?.dispose();

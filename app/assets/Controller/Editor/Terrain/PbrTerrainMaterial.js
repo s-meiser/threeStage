@@ -1,4 +1,4 @@
-import {NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector3} from 'three';
+import {Color, NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector3} from 'three';
 import {MeshStandardNodeMaterial} from 'three/webgpu';
 import {
     clamp,
@@ -82,10 +82,19 @@ export class PbrTerrainMaterial {
      * }} options.layers Three tiled PBR material layers.
      * @param {import('three').Texture} options.repeatReference Texture whose repeat/offset controls global PBR tile density.
      * @param {Partial<typeof PbrTerrainMaterial.DEFAULT_SHADER>} [options.shader] Initial TSL shader tuning values.
+     * @param {string | number | [number, number, number]} [options.baseColor='#6a6d72'] Neutral unpainted surface color shown where splat RGB sum is below 1.
      * @param {string} [options.name='PBR Waldboden'] Material display name.
      * @returns {MeshStandardNodeMaterial}
      */
-    createMaterial({splatMap, overviewMap, layers, repeatReference, shader = {}, name = 'PBR Waldboden'}) {
+    createMaterial({
+        splatMap,
+        overviewMap,
+        layers,
+        repeatReference,
+        shader = {},
+        baseColor = '#6a6d72',
+        name = 'PBR Waldboden'
+    }) {
         splatMap.colorSpace = NoColorSpace;
         splatMap.needsUpdate = true;
 
@@ -104,7 +113,14 @@ export class PbrTerrainMaterial {
 
         const baseRepeat = uniform(repeatReference.repeat);
         const baseOffset = uniform(repeatReference.offset);
+        const neutralColor = Array.isArray(baseColor)
+            ? new Vector3(...baseColor)
+            : (() => {
+                const c = new Color(baseColor);
+                return new Vector3(c.r, c.g, c.b);
+            })();
         const uniforms = {
+            uBaseColor: uniform(neutralColor),
             uGroundTileScale: uniform(layers.ground.tileScale ?? 1.0),
             uTrailTileScale: uniform(layers.trail.tileScale ?? 1.15),
             uLeavesTileScale: uniform(layers.leaves.tileScale ?? 1.35),
@@ -203,32 +219,38 @@ export class PbrTerrainMaterial {
 
         const rawMacro = mix(vec3(0.84, 0.89, 0.80), vec3(1.08, 1.05, 0.96), splat.w);
         const macroTint = mix(vec3(1.0, 1.0, 1.0), rawMacro, clamp(uniforms.uMacroStrength, 0.0, 1.5));
-        const blendedAlbedo = trailSample.albedo.mul(wTrail)
+        const paintCoverage = clamp(splat.x.add(splat.y).add(splat.z), 0.0, 1.0);
+
+        const paintedAlbedo = trailSample.albedo.mul(wTrail)
             .add(groundSample.albedo.mul(wGround))
             .add(leavesSample.albedo.mul(wLeaves))
-            .mul(macroTint)
+            .mul(macroTint);
+        const blendedAlbedo = mix(uniforms.uBaseColor, paintedAlbedo, paintCoverage)
             .mul(materialReference('color', 'color'));
 
+        const paintedNormal = trailSample.normal.mul(wTrail)
+            .add(groundSample.normal.mul(wGround))
+            .add(leavesSample.normal.mul(wLeaves));
         const blendedNormal = normalize(
-            trailSample.normal.mul(wTrail)
-                .add(groundSample.normal.mul(wGround))
-                .add(leavesSample.normal.mul(wLeaves))
+            mix(vec3(0.0, 0.0, 1.0), paintedNormal, paintCoverage).add(vec3(0.0, 0.0, 0.0001))
         );
         const packedNormal = blendedNormal.mul(0.5).add(0.5);
 
+        const paintedRoughness = trailSample.roughness.mul(wTrail)
+            .add(groundSample.roughness.mul(wGround))
+            .add(leavesSample.roughness.mul(wLeaves));
         const blendedRoughness = clamp(
-            trailSample.roughness.mul(wTrail)
-                .add(groundSample.roughness.mul(wGround))
-                .add(leavesSample.roughness.mul(wLeaves))
+            mix(float(0.88), paintedRoughness, paintCoverage)
                 .mul(materialReference('roughness', 'float')),
             0.08,
             1.0
         );
 
+        const paintedAo = trailSample.ao.mul(wTrail)
+            .add(groundSample.ao.mul(wGround))
+            .add(leavesSample.ao.mul(wLeaves));
         const blendedAo = clamp(
-            trailSample.ao.mul(wTrail)
-                .add(groundSample.ao.mul(wGround))
-                .add(leavesSample.ao.mul(wLeaves)),
+            mix(float(1.0), paintedAo, paintCoverage),
             0.35,
             1.0
         );

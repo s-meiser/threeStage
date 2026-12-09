@@ -21,8 +21,11 @@ export class PropertyPanel {
      */
     show(sections) {
         this.inputs.clear();
-        this.root.replaceChildren(...sections.map(({label, fields, open, actions}) => {
+        this.root.replaceChildren(...sections.map(({id, label, fields, open, actions}) => {
             const section = this.sectionTemplate.content.firstElementChild.cloneNode(true);
+            if (id) {
+                section.dataset.propertySection = id;
+            }
             section.open = Boolean(open);
             section.querySelector('summary').textContent = label;
             section.lastElementChild.append(...fields.map((field) => this.createField(field)));
