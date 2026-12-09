@@ -13,7 +13,8 @@
   <a href="docs/GUIDE.md">User Guide (DE)</a> ·
   <a href="#quick-start">Quick Start</a> ·
   <a href="#architecture">Architecture</a> ·
-  <a href="#attributions">Attributions</a>
+  <a href="#attributions">Attributions</a> ·
+  <a href="#license">License</a>
 </p>
 
 <p align="center">
@@ -172,3 +173,11 @@ ThreeStage/
 
 - [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) by **Rico Cilliers** and **Rob Tuytel** (Poly Haven — repacked with crossed ground-cover cards and WebP alpha atlas in `meadow-grass.webp.glb`)
 - [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) by **Rob Tuytel** (Poly Haven)
+
+---
+
+## License
+
+The ThreeStage source code is licensed under the **[MIT License](LICENSE)**.
+
+Third-party 3D models and textures under `app/assets/models/` remain subject to their respective Creative Commons licenses ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)) listed under [Attributions](#attributions).
