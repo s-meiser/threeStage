@@ -2,17 +2,24 @@ import {Color, NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector3} from 'thre
 import {MeshStandardNodeMaterial} from 'three/webgpu';
 import {
     clamp,
+    cos,
+    dFdx,
+    dFdy,
     dot,
     float,
     floor,
     Fn,
     fract,
+    If,
     materialReference,
     max,
     mix,
     normalMap,
     normalize,
+    select,
+    sin,
     smoothstep,
+    struct,
     texture,
     uniform,
     uv,
@@ -23,8 +30,10 @@ import {
 
 /**
  * Builds a WebGPU/WebGL2-compatible Three Shading Language (TSL) multi-layer PBR terrain material
- * featuring 2-tap rotated anti-tiling (with tangent-space normal counter-rotation), height-based
- * splat blending, live TSL tuning uniforms, and full Albedo, Normal, Roughness, and Cavity AO channels.
+ * featuring 3-tap stochastic hex-tiling (random per-cell UV offset and rotation with explicit
+ * screen-space gradients and tangent-space normal counter-rotation), height-based splat blending,
+ * procedural shader macro variation, live TSL tuning uniforms, and full Albedo, Normal, Roughness,
+ * and Cavity AO channels.
  */
 export class PbrTerrainMaterial {
     static DEFAULT_SHADER = {
@@ -60,10 +69,14 @@ export class PbrTerrainMaterial {
         layer.nor.colorSpace = NoColorSpace;
         layer.rdh.colorSpace = NoColorSpace;
 
+        const detailAnisotropy = Math.min(anisotropy, 4);
+        layer.diff.anisotropy = anisotropy;
+        layer.nor.anisotropy = detailAnisotropy;
+        layer.rdh.anisotropy = detailAnisotropy;
+
         for (const tex of [layer.diff, layer.nor, layer.rdh]) {
             tex.wrapS = RepeatWrapping;
             tex.wrapT = RepeatWrapping;
-            tex.anisotropy = anisotropy;
             tex.needsUpdate = true;
         }
     }
@@ -140,6 +153,16 @@ export class PbrTerrainMaterial {
             return fract(p.x.add(p.y).mul(p.z));
         });
 
+        const hash3 = Fn(([cell]) => {
+            const p3 = fract(vec3(cell.x, cell.y, cell.x).mul(vec3(0.1031, 0.1030, 0.0973))).toVar();
+            p3.addAssign(dot(p3, vec3(p3.y, p3.z, p3.x).add(33.33)));
+            return fract(vec3(
+                p3.x.add(p3.y).mul(p3.z),
+                p3.x.add(p3.z).mul(p3.y),
+                p3.y.add(p3.z).mul(p3.x)
+            ));
+        });
+
         const valueNoise = Fn(([coord]) => {
             const cell = floor(coord);
             const fRaw = fract(coord);
@@ -152,57 +175,148 @@ export class PbrTerrainMaterial {
         });
 
         const baseUv = uv().mul(baseRepeat).add(baseOffset);
+        // Compute continuous derivatives in uniform control flow before dynamic per-layer branching.
+        const ddxUv = dFdx(baseUv);
+        const ddyUv = dFdy(baseUv);
+        const splat = texture(splatMap, uv());
 
-        const sampleLayer = (layer, scaleUniform, tintUniform, noiseOffset) => {
-            const layerUv = baseUv.mul(max(scaleUniform, 0.05));
-            // 36.87 deg rotation (cos = 0.8, sin = 0.6) breaks up repeating grid patterns at distance.
-            const turnedUv = vec2(
-                layerUv.x.mul(0.80).sub(layerUv.y.mul(0.60)),
-                layerUv.x.mul(0.60).add(layerUv.y.mul(0.80))
-            ).mul(0.83).add(vec2(0.37, 0.19));
+        const LayerSample = struct({
+            albedo: 'vec3',
+            normal: 'vec3',
+            rdh: 'vec3'
+        });
 
-            const tileBlend = smoothstep(
-                0.22,
-                0.78,
-                valueNoise(layerUv.mul(max(uniforms.uAntiTilingScale, 0.01)).add(vec2(...noiseOffset)))
-            );
+        const pow6 = (x) => {
+            const x2 = x.mul(x);
+            return x2.mul(x2).mul(x2);
+        };
 
-            const albedo = mix(
-                texture(layer.diff, layerUv).rgb,
-                texture(layer.diff, turnedUv).rgb,
-                tileBlend
-            ).mul(tintUniform);
+        const sampleLayer = (layer, scaleUniform, tintUniform, seedOffset, splatWeight) => {
+            const evalLayer = Fn(() => {
+                const result = LayerSample({
+                    albedo: vec3(0.0, 0.0, 0.0),
+                    normal: vec3(0.0, 0.0, 1.0),
+                    rdh: vec3(0.88, 0.0, 1.0)
+                }).toVar();
 
-            const rdh = mix(
-                texture(layer.rdh, layerUv).rgb,
-                texture(layer.rdh, turnedUv).rgb,
-                tileBlend
-            );
+                // Skip all 9 texture fetches for layers with zero splat coverage at this fragment.
+                If(splatWeight.greaterThan(0.002), () => {
+                    const layerScale = max(scaleUniform, 0.05);
+                    const layerUv = baseUv.mul(layerScale);
+                    const ddxBase = ddxUv.mul(layerScale);
+                    const ddyBase = ddyUv.mul(layerScale);
 
-            const nA = texture(layer.nor, layerUv).rgb.mul(2.0).sub(1.0);
-            const nBRaw = texture(layer.nor, turnedUv).rgb.mul(2.0).sub(1.0);
-            // Counter-rotate tangent-space XY normal back into the unrotated UV frame via Jacobian transpose.
-            const nB = vec3(
-                nBRaw.x.mul(0.80).add(nBRaw.y.mul(0.60)),
-                nBRaw.x.mul(-0.60).add(nBRaw.y.mul(0.80)),
-                nBRaw.z
-            );
-            const normal = normalize(mix(nA, nB, tileBlend));
+                    // Equilateral triangle grid (stochastic hex-tiling) breaks up periodic bands and checkerboards.
+                    const gridFreq = max(uniforms.uAntiTilingScale, 0.05).mul(3.2);
+                    const skewUv = vec2(
+                        layerUv.x.sub(layerUv.y.mul(0.57735027)),
+                        layerUv.y.mul(1.15470054)
+                    ).mul(gridFreq);
+                    const gridCell = floor(skewUv);
+                    const gridFract = fract(skewUv);
+                    const isUpper = gridFract.x.add(gridFract.y).greaterThan(1.0);
 
+                    const v1 = select(isUpper, gridCell.add(vec2(1.0, 1.0)), gridCell);
+                    const v2 = gridCell.add(vec2(1.0, 0.0));
+                    const v3 = gridCell.add(vec2(0.0, 1.0));
+
+                    const w1 = select(isUpper, gridFract.x.add(gridFract.y).sub(1.0), float(1.0).sub(gridFract.x).sub(gridFract.y));
+                    const w2 = select(isUpper, float(1.0).sub(gridFract.y), gridFract.x);
+                    const w3 = select(isUpper, float(1.0).sub(gridFract.x), gridFract.y);
+
+                    const layerSeed = vec2(...seedOffset);
+                    const sampleCell = (vertex, baryWeight) => {
+                        const diff = vec3(0.0, 0.0, 0.0).toVar();
+                        const rdh = vec3(0.88, 0.0, 1.0).toVar();
+                        const normal = vec3(0.0, 0.0, 1.0).toVar();
+
+                        // Skip negligible hex taps (w <= 0.06 contributes < 0.1% after pow6 sharpening).
+                        If(baryWeight.greaterThan(0.06), () => {
+                            const rnd = hash3(vertex.add(layerSeed));
+                            const angle = rnd.z.mul(6.2831853);
+                            const ca = cos(angle);
+                            const sa = sin(angle);
+
+                            const cellUv = vec2(
+                                layerUv.x.mul(ca).sub(layerUv.y.mul(sa)),
+                                layerUv.x.mul(sa).add(layerUv.y.mul(ca))
+                            ).add(vec2(rnd.x, rnd.y));
+                            const gradX = vec2(
+                                ddxBase.x.mul(ca).sub(ddxBase.y.mul(sa)),
+                                ddxBase.x.mul(sa).add(ddxBase.y.mul(ca))
+                            );
+                            const gradY = vec2(
+                                ddyBase.x.mul(ca).sub(ddyBase.y.mul(sa)),
+                                ddyBase.x.mul(sa).add(ddyBase.y.mul(ca))
+                            );
+
+                            diff.assign(texture(layer.diff, cellUv).grad(gradX, gradY).rgb);
+                            rdh.assign(texture(layer.rdh, cellUv).grad(gradX, gradY).rgb);
+                            const nRaw = texture(layer.nor, cellUv).grad(gradX, gradY).rgb.mul(2.0).sub(1.0);
+                            // Counter-rotate tangent-space XY normal back into the unrotated UV frame via R(angle)^T.
+                            normal.assign(vec3(
+                                nRaw.x.mul(ca).add(nRaw.y.mul(sa)),
+                                nRaw.x.mul(sa.negate()).add(nRaw.y.mul(ca)),
+                                nRaw.z
+                            ));
+                        });
+
+                        return {diff, rdh, normal};
+                    };
+
+                    const s1 = sampleCell(v1, w1);
+                    const s2 = sampleCell(v2, w2);
+                    const s3 = sampleCell(v3, w3);
+
+                    // Height-aware sharpened weights eliminate cell ghosting while preserving seam-free transitions.
+                    const a1 = select(w1.greaterThan(0.06), w1.mul(s1.rdh.y.mul(0.6).add(0.4)), float(0.0));
+                    const a2 = select(w2.greaterThan(0.06), w2.mul(s2.rdh.y.mul(0.6).add(0.4)), float(0.0));
+                    const a3 = select(w3.greaterThan(0.06), w3.mul(s3.rdh.y.mul(0.6).add(0.4)), float(0.0));
+                    const aMax = max(max(a1, a2), max(a3, 0.0001));
+                    const bw1 = pow6(a1.div(aMax));
+                    const bw2 = pow6(a2.div(aMax));
+                    const bw3 = pow6(a3.div(aMax));
+                    const bwSum = bw1.add(bw2).add(bw3);
+                    const fw1 = bw1.div(bwSum);
+                    const fw2 = bw2.div(bwSum);
+                    const fw3 = bw3.div(bwSum);
+
+                    result.get('albedo').assign(
+                        s1.diff.mul(fw1)
+                            .add(s2.diff.mul(fw2))
+                            .add(s3.diff.mul(fw3))
+                            .mul(tintUniform)
+                    );
+                    result.get('rdh').assign(
+                        s1.rdh.mul(fw1)
+                            .add(s2.rdh.mul(fw2))
+                            .add(s3.rdh.mul(fw3))
+                    );
+                    result.get('normal').assign(normalize(
+                        s1.normal.mul(fw1)
+                            .add(s2.normal.mul(fw2))
+                            .add(s3.normal.mul(fw3))
+                    ));
+                });
+
+                return result;
+            });
+
+            const sample = evalLayer().toVar();
+            const rdh = sample.get('rdh');
             return {
-                albedo,
-                normal,
+                albedo: sample.get('albedo'),
+                normal: sample.get('normal'),
                 roughness: rdh.x,
                 height: rdh.y,
                 ao: rdh.z
             };
         };
 
-        const trailSample = sampleLayer(layers.trail, uniforms.uTrailTileScale, uniforms.uTrailTint, [3.1, 7.4]);
-        const groundSample = sampleLayer(layers.ground, uniforms.uGroundTileScale, uniforms.uGroundTint, [11.7, 2.3]);
-        const leavesSample = sampleLayer(layers.leaves, uniforms.uLeavesTileScale, uniforms.uLeavesTint, [5.9, 14.2]);
+        const trailSample = sampleLayer(layers.trail, uniforms.uTrailTileScale, uniforms.uTrailTint, [3.1, 7.4], splat.x);
+        const groundSample = sampleLayer(layers.ground, uniforms.uGroundTileScale, uniforms.uGroundTint, [11.7, 2.3], splat.y);
+        const leavesSample = sampleLayer(layers.leaves, uniforms.uLeavesTileScale, uniforms.uLeavesTint, [5.9, 14.2], splat.z);
 
-        const splat = texture(splatMap, uv());
         const bTrail = splat.x.add(trailSample.height.mul(uniforms.uHeightInfluence).mul(smoothstep(0.0, 0.25, splat.x)));
         const bGround = splat.y.add(groundSample.height.mul(uniforms.uHeightInfluence).mul(smoothstep(0.0, 0.25, splat.y)));
         const bLeaves = splat.z.add(leavesSample.height.mul(uniforms.uHeightInfluence).mul(smoothstep(0.0, 0.25, splat.z)));
@@ -217,7 +331,12 @@ export class PbrTerrainMaterial {
         const wGround = rawGround.div(weightSum);
         const wLeaves = rawLeaves.div(weightSum);
 
-        const rawMacro = mix(vec3(0.84, 0.89, 0.80), vec3(1.08, 1.05, 0.96), splat.w);
+        // Two-octave shader macro noise keeps large painted areas natural even on blank splat canvases.
+        const macroN1 = valueNoise(baseUv.mul(0.085).add(vec2(13.7, 4.2)));
+        const macroN2 = valueNoise(baseUv.mul(0.23).add(vec2(29.1, 17.8)));
+        const proceduralMacro = macroN1.mul(0.65).add(macroN2.mul(0.35));
+        const macroField = clamp(splat.w.sub(0.5).mul(0.65).add(proceduralMacro), 0.0, 1.0);
+        const rawMacro = mix(vec3(0.84, 0.89, 0.80), vec3(1.08, 1.05, 0.96), macroField);
         const macroTint = mix(vec3(1.0, 1.0, 1.0), rawMacro, clamp(uniforms.uMacroStrength, 0.0, 1.5));
         const paintCoverage = clamp(splat.x.add(splat.y).add(splat.z), 0.0, 1.0);
 

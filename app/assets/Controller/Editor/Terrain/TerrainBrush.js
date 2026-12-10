@@ -20,6 +20,7 @@ export class TerrainBrush {
 
     invTerrain = new Matrix4();
     localPoint = new Vector3();
+    samplePoint = new Vector3();
 
     /**
      * Ensures the history store exists for a terrain mesh and captures its initial baseline splat pixels.
@@ -112,16 +113,18 @@ export class TerrainBrush {
     }
 
     /**
-     * Paints a single circular dab with Photoshop-style hardness falloff onto the terrain splat map.
+     * Blends a single circular dab with Photoshop-style hardness falloff into the cached RGBA buffer
+     * without flushing to the 2D canvas yet, accumulating the dirty pixel rectangle in `dirty`.
      * @param {import('three').Mesh} terrain Active PBR terrain mesh.
      * @param {Vector3} worldHit World-space brush center on the terrain.
-     * @param {{layer: 'trail' | 'ground' | 'leaves', radius: number, hardness: number, strength: number}} options Brush settings.
+     * @param {{layer: 'trail' | 'ground' | 'leaves' | 'erase', radius: number, hardness: number, strength: number}} options Brush settings.
+     * @param {{x0: number, y0: number, x1: number, y1: number}} dirty Mutable dirty rectangle accumulator.
+     * @param {boolean} [updateMatrix=true] Whether to refresh the cached inverse terrain world matrix.
      * @returns {boolean} True when at least one splat pixel was modified.
      */
-    stamp(terrain, worldHit, {layer = 'trail', radius = 2.5, hardness = 35, strength = 65}) {
+    stampIntoBuffer(terrain, worldHit, {layer = 'trail', radius = 2.5, hardness = 35, strength = 65}, dirty, updateMatrix = true) {
         const controller = TerrainMaterialCatalog.getController(terrain);
-        const splatMap = controller?.splatMap;
-        const canvas = splatMap?.image;
+        const canvas = controller?.splatMap?.image;
         if (!canvas || !terrain?.geometry?.boundingBox) {
             return false;
         }
@@ -134,8 +137,10 @@ export class TerrainBrush {
             store.imageData = ctx.getImageData(0, 0, res, res);
         }
 
-        terrain.updateWorldMatrix(true, false);
-        this.invTerrain.copy(terrain.matrixWorld).invert();
+        if (updateMatrix) {
+            terrain.updateWorldMatrix(true, false);
+            this.invTerrain.copy(terrain.matrixWorld).invert();
+        }
         this.localPoint.copy(worldHit).applyMatrix4(this.invTerrain);
 
         const {min, max} = terrain.geometry.boundingBox;
@@ -162,15 +167,22 @@ export class TerrainBrush {
         }
 
         const hardFrac = MathUtils.clamp(hardness / 100, 0, 0.98);
+        const invSoftSpan = 1 / Math.max(1 - hardFrac, 0.001);
         const alphaBase = MathUtils.clamp(strength / 100, 0.02, 1) * 0.42;
+        const invRadX = 1 / radX;
+        const invRadY = 1 / radY;
+        const targetR = target[0];
+        const targetG = target[1];
+        const targetB = target[2];
         const data = store.imageData.data;
         let touched = false;
 
         for (let py = y0; py <= y1; py++) {
-            const dy = (py - cy) / radY;
+            const dy = (py - cy) * invRadY;
             const dy2 = dy * dy;
+            const rowOffset = py * res;
             for (let px = x0; px <= x1; px++) {
-                const dx = (px - cx) / radX;
+                const dx = (px - cx) * invRadX;
                 const d2 = dx * dx + dy2;
                 if (d2 >= 1) {
                     continue;
@@ -178,7 +190,7 @@ export class TerrainBrush {
                 const d = Math.sqrt(d2);
                 let falloff = 1;
                 if (d > hardFrac) {
-                    const t = (d - hardFrac) / Math.max(1 - hardFrac, 0.001);
+                    const t = (d - hardFrac) * invSoftSpan;
                     falloff = 0.5 + 0.5 * Math.cos(t * Math.PI);
                 }
                 const blend = falloff * alphaBase;
@@ -186,10 +198,10 @@ export class TerrainBrush {
                     continue;
                 }
 
-                const offset = (py * res + px) * 4;
-                const nr = data[offset] + (target[0] - data[offset]) * blend;
-                const ng = data[offset + 1] + (target[1] - data[offset + 1]) * blend;
-                const nb = data[offset + 2] + (target[2] - data[offset + 2]) * blend;
+                const offset = (rowOffset + px) * 4;
+                const nr = data[offset] + (targetR - data[offset]) * blend;
+                const ng = data[offset + 1] + (targetG - data[offset + 1]) * blend;
+                const nb = data[offset + 2] + (targetB - data[offset + 2]) * blend;
                 const sum = nr + ng + nb;
                 const scale = sum > 255 ? 255 / sum : 1;
                 data[offset] = Math.round(nr * scale);
@@ -200,31 +212,112 @@ export class TerrainBrush {
         }
 
         if (touched) {
-            ctx.putImageData(store.imageData, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-            splatMap.needsUpdate = true;
+            if (x0 < dirty.x0) {
+                dirty.x0 = x0;
+            }
+            if (y0 < dirty.y0) {
+                dirty.y0 = y0;
+            }
+            if (x1 > dirty.x1) {
+                dirty.x1 = x1;
+            }
+            if (y1 > dirty.y1) {
+                dirty.y1 = y1;
+            }
         }
         return touched;
     }
 
     /**
-     * Paints a smoothly interpolated continuous stroke between two world points.
+     * Flushes an accumulated dirty pixel rectangle from the cached ImageData to the splat canvas once.
+     * @param {import('three').Mesh} terrain Active PBR terrain mesh.
+     * @param {{x0: number, y0: number, x1: number, y1: number}} dirty Accumulated dirty pixel bounds.
+     */
+    flushDirtyRect(terrain, dirty) {
+        if (dirty.x0 > dirty.x1 || dirty.y0 > dirty.y1) {
+            return;
+        }
+        const controller = TerrainMaterialCatalog.getController(terrain);
+        const splatMap = controller?.splatMap;
+        const canvas = splatMap?.image;
+        const store = TerrainBrush.historyStore.get(terrain);
+        if (!canvas || !store?.imageData) {
+            return;
+        }
+        const ctx = canvas.getContext('2d', {willReadFrequently: true});
+        ctx.putImageData(
+            store.imageData,
+            0,
+            0,
+            dirty.x0,
+            dirty.y0,
+            dirty.x1 - dirty.x0 + 1,
+            dirty.y1 - dirty.y0 + 1
+        );
+        splatMap.needsUpdate = true;
+    }
+
+    /**
+     * Paints a single circular dab with Photoshop-style hardness falloff onto the terrain splat map.
+     * @param {import('three').Mesh} terrain Active PBR terrain mesh.
+     * @param {Vector3} worldHit World-space brush center on the terrain.
+     * @param {{layer: 'trail' | 'ground' | 'leaves' | 'erase', radius: number, hardness: number, strength: number}} options Brush settings.
+     * @returns {boolean} True when at least one splat pixel was modified.
+     */
+    stamp(terrain, worldHit, options) {
+        const dirty = {x0: Infinity, y0: Infinity, x1: -1, y1: -1};
+        const touched = this.stampIntoBuffer(terrain, worldHit, options, dirty, true);
+        if (touched) {
+            this.flushDirtyRect(terrain, dirty);
+        }
+        return touched;
+    }
+
+    /**
+     * Paints a smoothly interpolated continuous stroke between two world points with a single canvas flush.
      * @param {import('three').Mesh} terrain Active PBR terrain mesh.
      * @param {Vector3} fromWorld Previous stroke world position.
      * @param {Vector3} toWorld New stroke world position.
-     * @param {{layer: 'trail' | 'ground' | 'leaves', radius: number, hardness: number, strength: number}} options Brush settings.
+     * @param {{layer: 'trail' | 'ground' | 'leaves' | 'erase', radius: number, hardness: number, strength: number}} options Brush settings.
      * @returns {boolean} True when any splat pixel changed.
      */
     paintSegment(terrain, fromWorld, toWorld, options) {
-        const dist = fromWorld.distanceTo(toWorld);
+        return this.paintPolyline(terrain, [fromWorld, toWorld], options);
+    }
+
+    /**
+     * Paints a multi-point stroke path in memory and flushes the combined dirty region to the GPU texture once.
+     * @param {import('three').Mesh} terrain Active PBR terrain mesh.
+     * @param {Vector3[]} worldPoints Ordered polyline points (length >= 2).
+     * @param {{layer: 'trail' | 'ground' | 'leaves' | 'erase', radius: number, hardness: number, strength: number}} options Brush settings.
+     * @returns {boolean} True when any splat pixel changed.
+     */
+    paintPolyline(terrain, worldPoints, options) {
+        if (!terrain || worldPoints.length < 2) {
+            return false;
+        }
+        terrain.updateWorldMatrix(true, false);
+        this.invTerrain.copy(terrain.matrixWorld).invert();
+
         const spacing = Math.max(0.12, (options.radius || 2.5) * 0.22);
-        const steps = Math.max(1, Math.min(32, Math.ceil(dist / spacing)));
-        const sample = new Vector3();
+        const dirty = {x0: Infinity, y0: Infinity, x1: -1, y1: -1};
         let changed = false;
-        for (let i = 1; i <= steps; i++) {
-            sample.lerpVectors(fromWorld, toWorld, i / steps);
-            if (this.stamp(terrain, sample, options)) {
-                changed = true;
+
+        for (let seg = 1; seg < worldPoints.length; seg++) {
+            const fromWorld = worldPoints[seg - 1];
+            const toWorld = worldPoints[seg];
+            const dist = fromWorld.distanceTo(toWorld);
+            const steps = Math.max(1, Math.min(32, Math.ceil(dist / spacing)));
+            for (let i = 1; i <= steps; i++) {
+                this.samplePoint.lerpVectors(fromWorld, toWorld, i / steps);
+                if (this.stampIntoBuffer(terrain, this.samplePoint, options, dirty, false)) {
+                    changed = true;
+                }
             }
+        }
+
+        if (changed) {
+            this.flushDirtyRect(terrain, dirty);
         }
         return changed;
     }

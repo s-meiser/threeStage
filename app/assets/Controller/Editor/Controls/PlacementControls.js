@@ -1,4 +1,4 @@
-import {Box3, MathUtils, Raycaster, Vector2, Vector3} from 'three';
+import {Box3, MathUtils, Matrix4, Ray, Raycaster, Vector2, Vector3} from 'three';
 import {TERRAIN_BRUSH_LAYERS} from '../Data/Constants.js';
 import {TerrainBrush} from '../Terrain/TerrainBrush.js';
 import {TerrainMaterialCatalog} from '../Terrain/TerrainMaterialCatalog.js';
@@ -22,6 +22,13 @@ export class PlacementControls {
     hoverBox = new Box3();
     meshBox = new Box3();
     hoverPoint = new Vector3();
+    invTerrain = new Matrix4();
+    localRay = new Ray();
+    triA = new Vector3();
+    triB = new Vector3();
+    triC = new Vector3();
+    triHit = new Vector3();
+    bestHit = new Vector3();
     visibility = new Visibility();
     terrainBrush = new TerrainBrush();
     dragStart = null;
@@ -490,19 +497,185 @@ export class PlacementControls {
     }
 
     /**
-     * Intersects the current ray directly with the visible terrain mesh.
-     * @returns {import('three').Intersection | null}
+     * Intersects the current ray directly with the visible terrain mesh using fast heightfield
+     * analytical/DDA traversal instead of brute-force 96k-triangle CPU raycasting.
+     * @returns {{point: Vector3, distance: number, object: import('three').Mesh} | null}
      */
     intersectTerrain() {
         const {terrain} = this.trail;
         if (!terrain || !this.visibility.isVisible(terrain)) {
             return null;
         }
-        return this.ray.intersectObject(terrain, false)[0] ?? null;
+        const geometry = terrain.geometry;
+        const pos = geometry?.attributes?.position;
+        if (!pos) {
+            return null;
+        }
+        if (!geometry.boundingBox) {
+            geometry.computeBoundingBox();
+        }
+        const box = geometry.boundingBox;
+        const params = geometry.parameters ?? {};
+        const cols = (params.widthSegments ?? Math.round(Math.sqrt(pos.count)) - 1) + 1;
+        const rows = (params.heightSegments ?? Math.round(pos.count / cols) - 1) + 1;
+        if (cols < 2 || rows < 2 || cols * rows !== pos.count) {
+            return this.ray.intersectObject(terrain, false)[0] ?? null;
+        }
+
+        terrain.updateWorldMatrix(true, false);
+        this.invTerrain.copy(terrain.matrixWorld).invert();
+        this.localRay.copy(this.ray.ray).applyMatrix4(this.invTerrain);
+
+        const {origin, direction} = this.localRay;
+        const ox = origin.x;
+        const oy = origin.y;
+        const oz = origin.z;
+        const dx = direction.x;
+        const dy = direction.y;
+        const dz = direction.z;
+
+        // Slab test against terrain bounding box.
+        let tMin = 0;
+        let tMax = Infinity;
+        for (const axis of ['x', 'y', 'z']) {
+            const o = origin[axis];
+            const d = direction[axis];
+            const bMin = box.min[axis];
+            const bMax = box.max[axis];
+            if (Math.abs(d) < 1e-8) {
+                if (o < bMin - 1e-4 || o > bMax + 1e-4) {
+                    return null;
+                }
+            } else {
+                let t1 = (bMin - o) / d;
+                let t2 = (bMax - o) / d;
+                if (t1 > t2) {
+                    const tmp = t1;
+                    t1 = t2;
+                    t2 = tmp;
+                }
+                if (t1 > tMin) {
+                    tMin = t1;
+                }
+                if (t2 < tMax) {
+                    tMax = t2;
+                }
+                if (tMin > tMax) {
+                    return null;
+                }
+            }
+        }
+
+        // O(1) analytical plane fast-path for flat terrains.
+        if (box.max.y - box.min.y < 1e-4) {
+            if (Math.abs(dy) < 1e-8) {
+                return null;
+            }
+            const t = (box.min.y - oy) / dy;
+            if (t < 0) {
+                return null;
+            }
+            const hx = ox + dx * t;
+            const hz = oz + dz * t;
+            if (hx < box.min.x - 1e-4 || hx > box.max.x + 1e-4 || hz < box.min.z - 1e-4 || hz > box.max.z + 1e-4) {
+                return null;
+            }
+            const point = new Vector3(hx, box.min.y, hz).applyMatrix4(terrain.matrixWorld);
+            return {point, distance: this.ray.ray.origin.distanceTo(point), object: terrain};
+        }
+
+        // Exact 2D grid DDA traversal across sculpted heightfield cells in front-to-back order.
+        const spanX = Math.max(box.max.x - box.min.x, 1e-4);
+        const spanZ = Math.max(box.max.z - box.min.z, 1e-4);
+        const cellW = spanX / (cols - 1);
+        const cellD = spanZ / (rows - 1);
+
+        const sx = ox + dx * tMin;
+        const sz = oz + dz * tMin;
+        let c = MathUtils.clamp(Math.floor((sx - box.min.x) / cellW), 0, cols - 2);
+        let r = MathUtils.clamp(Math.floor((sz - box.min.z) / cellD), 0, rows - 2);
+
+        const stepX = dx > 1e-8 ? 1 : (dx < -1e-8 ? -1 : 0);
+        const stepZ = dz > 1e-8 ? 1 : (dz < -1e-8 ? -1 : 0);
+        const tDeltaX = stepX !== 0 ? Math.abs(cellW / dx) : Infinity;
+        const tDeltaZ = stepZ !== 0 ? Math.abs(cellD / dz) : Infinity;
+        let tMaxX = stepX > 0
+            ? (box.min.x + (c + 1) * cellW - ox) / dx
+            : (stepX < 0 ? (box.min.x + c * cellW - ox) / dx : Infinity);
+        let tMaxZ = stepZ > 0
+            ? (box.min.z + (r + 1) * cellD - oz) / dz
+            : (stepZ < 0 ? (box.min.z + r * cellD - oz) / dz : Infinity);
+
+        let tCur = tMin;
+        const maxSteps = cols + rows + 4;
+        for (let step = 0; step < maxSteps; step++) {
+            const tNext = Math.min(tMaxX, tMaxZ, tMax);
+            const yA = oy + dy * tCur;
+            const yB = oy + dy * tNext;
+            const rayMinY = yA < yB ? yA : yB;
+            const rayMaxY = yA > yB ? yA : yB;
+
+            const i00 = r * cols + c;
+            const i10 = i00 + 1;
+            const i01 = i00 + cols;
+            const i11 = i01 + 1;
+
+            const y00 = pos.getY(i00);
+            const y10 = pos.getY(i10);
+            const y01 = pos.getY(i01);
+            const y11 = pos.getY(i11);
+            const cellMinY = Math.min(y00, y10, y01, y11);
+            const cellMaxY = Math.max(y00, y10, y01, y11);
+
+            if (rayMaxY >= cellMinY - 1e-4 && rayMinY <= cellMaxY + 1e-4) {
+                let bestDistSq = Infinity;
+
+                this.triA.fromBufferAttribute(pos, i00);
+                this.triB.fromBufferAttribute(pos, i01);
+                this.triC.fromBufferAttribute(pos, i10);
+                if (this.localRay.intersectTriangle(this.triA, this.triB, this.triC, false, this.triHit)) {
+                    const distSq = origin.distanceToSquared(this.triHit);
+                    if (distSq < bestDistSq) {
+                        bestDistSq = distSq;
+                        this.bestHit.copy(this.triHit);
+                    }
+                }
+
+                this.triA.fromBufferAttribute(pos, i01);
+                this.triB.fromBufferAttribute(pos, i11);
+                this.triC.fromBufferAttribute(pos, i10);
+                if (this.localRay.intersectTriangle(this.triA, this.triB, this.triC, false, this.triHit)) {
+                    const distSq = origin.distanceToSquared(this.triHit);
+                    if (distSq < bestDistSq) {
+                        bestDistSq = distSq;
+                        this.bestHit.copy(this.triHit);
+                    }
+                }
+
+                if (bestDistSq < Infinity) {
+                    const point = this.bestHit.clone().applyMatrix4(terrain.matrixWorld);
+                    return {point, distance: this.ray.ray.origin.distanceTo(point), object: terrain};
+                }
+            }
+
+            if (tMaxX < tMaxZ) {
+                tCur = tMaxX;
+                tMaxX += tDeltaX;
+                c += stepX;
+            } else {
+                tCur = tMaxZ;
+                tMaxZ += tDeltaZ;
+                r += stepZ;
+            }
+            if (c < 0 || c >= cols - 1 || r < 0 || r >= rows - 1 || tCur > tMax + 1e-5) {
+                break;
+            }
+        }
+        return null;
     }
 
     /**
-     * Samples the vertical terrain surface height directly at a world XZ coordinate.
+     * Samples the vertical terrain surface height directly at a world XZ coordinate via O(1) bilinear lookup.
      * @param {number} x World X coordinate.
      * @param {number} z World Z coordinate.
      * @returns {number | null}
@@ -511,6 +684,40 @@ export class PlacementControls {
         const {terrain} = this.trail;
         if (!terrain || !this.visibility.isVisible(terrain)) {
             return null;
+        }
+        const pos = terrain.geometry?.attributes?.position;
+        if (pos) {
+            if (!terrain.geometry.boundingBox) {
+                terrain.geometry.computeBoundingBox();
+            }
+            const {min, max} = terrain.geometry.boundingBox;
+            const params = terrain.geometry.parameters ?? {};
+            const cols = (params.widthSegments ?? Math.round(Math.sqrt(pos.count)) - 1) + 1;
+            const rows = (params.heightSegments ?? Math.round(pos.count / cols) - 1) + 1;
+            if (cols >= 2 && rows >= 2 && cols * rows === pos.count) {
+                terrain.updateWorldMatrix(true, false);
+                this.invTerrain.copy(terrain.matrixWorld).invert();
+                this.probeOrigin.set(x, 0, z).applyMatrix4(this.invTerrain);
+                const spanX = Math.max(max.x - min.x, 1e-4);
+                const spanZ = Math.max(max.z - min.z, 1e-4);
+                const u = MathUtils.clamp((this.probeOrigin.x - min.x) / spanX, 0, 1) * (cols - 1);
+                const v = MathUtils.clamp((this.probeOrigin.z - min.z) / spanZ, 0, 1) * (rows - 1);
+                const c0 = Math.floor(u);
+                const r0 = Math.floor(v);
+                const c1 = Math.min(c0 + 1, cols - 1);
+                const r1 = Math.min(r0 + 1, rows - 1);
+                const fx = u - c0;
+                const fz = v - r0;
+                const y00 = pos.getY(r0 * cols + c0);
+                const y10 = pos.getY(r0 * cols + c1);
+                const y01 = pos.getY(r1 * cols + c0);
+                const y11 = pos.getY(r1 * cols + c1);
+                const y0 = y00 + (y10 - y00) * fx;
+                const y1 = y01 + (y11 - y01) * fx;
+                this.probeOrigin.y = y0 + (y1 - y0) * fz;
+                this.probeOrigin.applyMatrix4(terrain.matrixWorld);
+                return this.probeOrigin.y;
+            }
         }
         this.probeOrigin.set(x, 5000, z);
         this.verticalRay.set(this.probeOrigin, this.downDirection);
@@ -791,7 +998,9 @@ export class PlacementControls {
             this.paintStroke = {
                 pointerId: event.pointerId,
                 lastWorld: hit.point.clone(),
-                changed
+                changed,
+                pendingCoords: [],
+                frame: null
             };
             this.capturePointer(event.pointerId);
             this.updatePlacementPreview(hit.point);
@@ -809,10 +1018,7 @@ export class PlacementControls {
             return;
         }
 
-        const {terrain} = this.trail;
-        const terrainHit = terrain && this.visibility.isVisible(terrain)
-            ? this.ray.intersectObject(terrain, false)[0]
-            : null;
+        const terrainHit = this.intersectTerrain();
 
         let object;
         let record = null;
@@ -895,21 +1101,8 @@ export class PlacementControls {
         }
 
         if (this.paintStroke && event.pointerId === this.paintStroke.pointerId) {
-            const {terrain} = this.trail;
-            if (!terrain) {
-                return;
-            }
-            this.updateRayFromClient(event.clientX, event.clientY, false);
-            const hit = this.intersectTerrain();
-            if (!hit) {
-                return;
-            }
-            const brushOptions = this.modeling.optionsBar.readBrushOptions();
-            if (this.terrainBrush.paintSegment(terrain, this.paintStroke.lastWorld, hit.point, brushOptions)) {
-                this.paintStroke.changed = true;
-            }
-            this.paintStroke.lastWorld.copy(hit.point);
-            this.updatePlacementPreview(hit.point);
+            this.paintStroke.pendingCoords.push([event.clientX, event.clientY]);
+            this.paintStroke.frame ??= requestAnimationFrame(this.flushPaintStroke);
             return;
         }
 
@@ -929,8 +1122,8 @@ export class PlacementControls {
             return;
         }
 
-        this.updateRayFromClient(event.clientX, event.clientY);
-        const hit = this.ray.intersectObject(terrain, false)[0];
+        this.updateRayFromClient(event.clientX, event.clientY, false);
+        const hit = this.intersectTerrain();
         if (!hit) {
             return;
         }
@@ -997,11 +1190,66 @@ export class PlacementControls {
     }
 
     /**
+     * Flushes all queued paint pointer samples for the current animation frame with a single
+     * batched splat canvas upload and preview ring update.
+     */
+    flushPaintStroke = () => {
+        const stroke = this.paintStroke;
+        if (!stroke) {
+            return;
+        }
+        stroke.frame = null;
+        const coords = stroke.pendingCoords;
+        if (coords.length === 0) {
+            return;
+        }
+        stroke.pendingCoords = [];
+
+        const {terrain} = this.trail;
+        if (!terrain) {
+            return;
+        }
+        const points = [stroke.lastWorld];
+        let lastX = NaN;
+        let lastY = NaN;
+        for (let i = 0; i < coords.length; i++) {
+            const [cx, cy] = coords[i];
+            if (cx === lastX && cy === lastY) {
+                continue;
+            }
+            lastX = cx;
+            lastY = cy;
+            this.updateRayFromClient(cx, cy, false);
+            const hit = this.intersectTerrain();
+            if (hit) {
+                points.push(hit.point);
+            }
+        }
+        if (points.length < 2) {
+            return;
+        }
+        const brushOptions = this.modeling.optionsBar.readBrushOptions();
+        if (this.terrainBrush.paintPolyline(terrain, points, brushOptions)) {
+            stroke.changed = true;
+        }
+        const lastHit = points[points.length - 1];
+        stroke.lastWorld.copy(lastHit);
+        this.updatePlacementPreview(lastHit);
+    };
+
+    /**
      * Ends an active terrain paint stroke and records an undo snapshot if splat pixels changed.
      */
     endPaintStroke() {
         if (!this.paintStroke) {
             return;
+        }
+        if (this.paintStroke.frame !== null) {
+            cancelAnimationFrame(this.paintStroke.frame);
+            this.paintStroke.frame = null;
+        }
+        if (this.paintStroke.pendingCoords.length > 0) {
+            this.flushPaintStroke();
         }
         const {pointerId, changed} = this.paintStroke;
         this.paintStroke = null;
@@ -1087,7 +1335,7 @@ export class PlacementControls {
             this.hint.textContent = 'Diese Instanzgruppe ist im Layout ausgeblendet.';
             return;
         }
-        const hit = terrain && this.visibility.isVisible(terrain) && this.ray.intersectObject(terrain, false)[0];
+        const hit = this.intersectTerrain();
         if (!hit) {
             this.hint.textContent = 'Hier ist kein sichtbares Gelände für dieses Objekt.';
             return;

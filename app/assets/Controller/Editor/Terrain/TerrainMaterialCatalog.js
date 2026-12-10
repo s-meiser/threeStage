@@ -42,7 +42,7 @@ export class TerrainMaterialCatalog {
                 blendContrast: 0.22,
                 antiTilingScale: 0.37,
                 normalStrength: 1.0,
-                macroStrength: 0.0
+                macroStrength: 0.65
             },
             splat: {},
             layers: {
