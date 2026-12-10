@@ -49,6 +49,7 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 ### 2.6 3D-Pinsel-Ring & Live-Platzierungs-Bounding-Box (Photoshop-Stil im 3D-Viewport) ✅
 - [x] **3D-Pinselkreis (Terrain-Pinsel & Gauß-Hügel):** Konzentrischer, per Heightfield-Sampling direkt an Hangneigung und Kontur angeschmiegter 3D-Ring (Außenradius + innerer Härte-Kern + Mittelpunkt) mit Live-Anpassung per `Alt + Rechtsklick ziehen`.
 - [x] **Live-Objekt-Vorschau beim Platzieren:** Beim Bewegen der Maus über das Terrain im Platzierungsmodus erscheint bereits vor dem Klick eine 1:1 normalisierte 3D-Wireframe-Bounding-Box samt Gelände-Footprint-Ring (live gekoppelt an `Größe %`, `Drehung` und `Alt + Rechtsklick ziehen`).
+- [ ] *Offen (OS-/Shortcut-Fix):* **`Alt + Rechtsklick ziehen` unter Linux/Ubuntu** — der Linux-Window-Manager fängt `Alt + Rechtsklick` häufig auf OS-Ebene ab (derzeit funktioniert es dort als Workaround über `Strg + Alt + Rechtsklick`). Plattformübergreifende Lösung + einheitliche Hinweistexte (`PlacementControls.js`, `KeyboardOverlay.js`, `tool_options_bar.html.twig`, `keyboard_shortcuts.html.twig`) festlegen.
 
 ### 2.7 Hochwertigere Streusteine & PBR-Felsen mit Mikro-Texturtiefe
 - Überarbeitung der prozeduralen/instanziierten **Streusteine** (`scatter-stone`), die im Vergleich zum neuen 2K-PBR-Waldboden zu simpel/plump wirken – Ersatz durch realistischere, detailreiche Stein-Varianten (z. B. mehrteilige Poly-Haven-Rocks oder prozedurale Felsen mit echten PBR-Normal-/Roughness-Maps).
@@ -69,6 +70,14 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 
 ### 3.2 Zusätzliche GLB-Kompression für Web-Assets
 - Optionale Meshopt-/Draco-Optimierung (z. B. via `gltf-transform`) für größere Web-Modelle wie `treea.webp.glb`, um die Ladezeiten auf Mobilfunk (4G/5G) weiter zu drücken.
+
+### 3.3 Modularisierung großer Editor-Klassen (> 500 Zeilen)
+Thematische Aufteilung der stark angewachsenen Kernmodule in fokussierte Einzelklassen (unter Beibehaltung der 1-Klasse-pro-Datei-Konvention):
+- [ ] **`Controls/PlacementControls.js` (~1.380 Zeilen):** Auslagerung von `Terrain/TerrainPicker.js` (Heightfield-DDA-Raycasting & Picking), `Controls/BrushInteraction.js` (Pinselstrich-Batching & Größen-/Härte-Geste) und `Controls/ObjectDragController.js` (Objekt-/Marker-Drag).
+- [ ] **`UI/ModelingWorkspace.js` (~1.040 Zeilen):** Auslagerung von `UI/SelectionBreadcrumb.js` (Header & Pfad-Navigation) sowie `UI/ModelingOverview.js` (Modell-Liste, Selektion & Scene-Capabilities).
+- [ ] **`UI/Sidebar.js` (~830 Zeilen):** Auslagerung von `UI/LayerTreeDragDrop.js` (Ebenen-Drag-&-Drop) und `Panels/ScenePropertiesPanel.js` (`sceneProperties()`).
+- [ ] **`SceneEditor.js` (~810 Zeilen):** Auslagerung von `Data/ProjectSession.js` (Autosave, History-Orchestrierung & Projekt-Speichern).
+- [ ] **`Scenes/EmptyScene.js` (~650 Zeilen) & `Procedural/MeadowGrass/MeadowGrass.js` (~630 Zeilen) *(optional)*:** Modell-/Ressourcenverwaltung aus `EmptyScene.js` trennen sowie `createWindMaterial()` in ein gemeinsames `Procedural/MeadowGrass/GrassWindMaterial.js` auslagern (entkoppelt gleichzeitig `HighQualityGrass.js` von `MeadowGrass.js`).
 
 ---
 
