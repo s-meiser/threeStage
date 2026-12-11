@@ -3,6 +3,7 @@
   "label": "Neutral / Mal-Leinwand (PBR)",
   "description": "Leere, neutrale Grundfläche mit 3 bereiten PBR-Layern (Waldweg, Waldboden & Herbstlaub) zum freien Bemalen per Boden-Pinsel.",
   "splatMode": "blank",
+  "wireframeUnderlay": true,
   "baseColor": "#6a6d72",
   "tileSize": 2.8,
   "shader": {

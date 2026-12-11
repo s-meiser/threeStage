@@ -55,6 +55,7 @@ export class TerrainMaterialCatalog {
             label: 'Neutral / Mal-Leinwand (PBR)',
             description: 'Leere, neutrale Grundfläche mit 3 bereiten PBR-Layern zum freien Bemalen per Boden-Pinsel.',
             splatMode: 'blank',
+            wireframeUnderlay: true,
             baseColor: '#6a6d72',
             tileSize: GROUND_TILE_SIZE,
             shader: {
@@ -140,6 +141,7 @@ export class TerrainMaterialCatalog {
             label: 'Waldboden (PBR-Basis)',
             description: 'Vollflächiger 100-%-Waldboden als Startbasis (wie in Unity/Unreal) zum freien Bemalen mit Pfad & Herbstlaub.',
             splatMode: 'ground',
+            wireframeUnderlay: true,
             baseColor: '#6a6d72',
             tileSize: GROUND_TILE_SIZE,
             shader: {
@@ -181,6 +183,7 @@ export class TerrainMaterialCatalog {
             id: 'waldweg-pbr',
             label: 'Waldboden & Pfad (PBR)',
             description: '3-Layer-PBR (Waldboden, steiniger Pfad & Herbstlaub) mit Height-Blending und Anti-Tiling.',
+            wireframeUnderlay: true,
             tileSize: GROUND_TILE_SIZE,
             shader: {
                 heightInfluence: 0.42,
@@ -236,6 +239,8 @@ export class TerrainMaterialCatalog {
     static presetCache = new Map();
     /** @type {WeakMap<import('three').Mesh, object>} */
     static controllers = new WeakMap();
+    /** Global default state for the PBR terrain wireframe helper grid across presets. */
+    static globalWireframeUnderlay = true;
 
     constructor() {
         this.pbrTerrain = new PbrTerrainMaterial();
@@ -260,7 +265,7 @@ export class TerrainMaterialCatalog {
     }
 
     /**
-     * Registers a live PBR terrain material controller on a terrain mesh and syncs its wireframe underlay.
+     * Registers a live PBR terrain material controller on a terrain mesh and syncs its wireframe grid.
      * @param {import('three').Mesh} terrain Terrain mesh.
      * @param {object} controller Live controller handle.
      */
@@ -268,17 +273,23 @@ export class TerrainMaterialCatalog {
         if (terrain && controller) {
             controller.terrain = terrain;
             TerrainMaterialCatalog.controllers.set(terrain, controller);
-            TerrainMaterialCatalog.syncWireframeUnderlay(terrain, Boolean(controller.config?.wireframeUnderlay));
+            TerrainMaterialCatalog.syncWireframeUnderlay(
+                terrain,
+                Boolean(controller.config?.wireframeUnderlay),
+                {overlay: !controller.transparentBase}
+            );
         }
     }
 
     /**
-     * Creates, updates, or hides a subtle wireframe underlay mesh sharing the terrain's geometry
-     * so unpainted regions of transparent PBR canvases remain readable while sculpting or painting.
+     * Creates, updates, or hides a subtle wireframe helper mesh sharing the terrain's geometry.
+     * On transparent PBR canvases it renders underneath (`overlay: false`) so painted PBR layers cover it cleanly;
+     * on opaque PBR terrains it renders as a subtle overlay (`overlay: true`) above the surface.
      * @param {import('three').Mesh | null | undefined} terrain Active terrain mesh.
-     * @param {boolean} visible Whether the wireframe underlay should be visible.
+     * @param {boolean} visible Whether the wireframe helper grid should be visible.
+     * @param {{overlay?: boolean}} [options] Placement mode relative to the terrain surface.
      */
-    static syncWireframeUnderlay(terrain, visible) {
+    static syncWireframeUnderlay(terrain, visible, {overlay = false} = {}) {
         if (!terrain) {
             return;
         }
@@ -302,8 +313,6 @@ export class TerrainMaterialCatalog {
             });
             underlay = new Mesh(terrain.geometry, material);
             underlay.name = 'TerrainWireframeUnderlay';
-            underlay.position.y = -0.015;
-            underlay.renderOrder = -1;
             underlay.castShadow = false;
             underlay.receiveShadow = false;
             underlay.raycast = () => {};
@@ -315,6 +324,24 @@ export class TerrainMaterialCatalog {
         } else if (underlay.geometry !== terrain.geometry) {
             underlay.geometry = terrain.geometry;
         }
+
+        const mat = underlay.material;
+        if (overlay) {
+            underlay.position.y = 0.018;
+            underlay.renderOrder = 2;
+            mat.color.setHex(0x232830);
+            mat.opacity = 0.24;
+            mat.polygonOffsetFactor = -1;
+            mat.polygonOffsetUnits = -1;
+        } else {
+            underlay.position.y = -0.015;
+            underlay.renderOrder = -1;
+            mat.color.setHex(0x3b4048);
+            mat.opacity = 0.42;
+            mat.polygonOffsetFactor = 1;
+            mat.polygonOffsetUnits = 1;
+        }
+        mat.needsUpdate = true;
         underlay.visible = true;
     }
 
@@ -497,6 +524,7 @@ export class TerrainMaterialCatalog {
         const tileSize = preset.tileSize ?? GROUND_TILE_SIZE;
         groundSet.diff.repeat.set(width / tileSize, depth / tileSize);
 
+        const transparentBase = Boolean(preset.transparentBase);
         const defaults = {
             shader: {...PbrTerrainMaterial.DEFAULT_SHADER, ...(preset.shader ?? {})},
             splat: {...(preset.splat ?? {})},
@@ -505,9 +533,12 @@ export class TerrainMaterialCatalog {
                 trail: preset.layers.trail.tileScale ?? 1.15,
                 leaves: preset.layers.leaves.tileScale ?? 1.35
             },
-            wireframeUnderlay: Boolean(preset.wireframeUnderlay ?? preset.transparentBase)
+            wireframeUnderlay: preset.wireframeUnderlay !== undefined
+                ? Boolean(preset.wireframeUnderlay)
+                : true
         };
         const config = structuredClone(defaults);
+        config.wireframeUnderlay = TerrainMaterialCatalog.globalWireframeUnderlay;
         const currentSize = {width, depth};
 
         const splatMode = preset.splatMode === 'blank' || preset.splatMode === 'ground'
@@ -523,7 +554,7 @@ export class TerrainMaterialCatalog {
             repeatReference: groundSet.diff,
             shader: config.shader,
             baseColor: preset.baseColor ?? DEFAULT_TERRAIN_MESH_MATERIAL.color,
-            transparentBase: Boolean(preset.transparentBase),
+            transparentBase,
             layers: {
                 ground: {
                     ...groundSet,
@@ -548,6 +579,7 @@ export class TerrainMaterialCatalog {
             presetId: preset.id ?? presetId,
             presetLabel: preset.label ?? presetId,
             splatMode,
+            transparentBase,
             layerLabels: {
                 ground: preset.layers.ground.label ?? 'Waldboden',
                 trail: preset.layers.trail.label ?? 'Waldweg',
@@ -581,17 +613,24 @@ export class TerrainMaterialCatalog {
                 updated.dispose();
             },
             setWireframeUnderlay: (enabled) => {
-                config.wireframeUnderlay = Boolean(enabled);
-                TerrainMaterialCatalog.syncWireframeUnderlay(controller.terrain, config.wireframeUnderlay);
+                const active = Boolean(enabled);
+                config.wireframeUnderlay = active;
+                TerrainMaterialCatalog.globalWireframeUnderlay = active;
+                TerrainMaterialCatalog.syncWireframeUnderlay(controller.terrain, active, {overlay: !transparentBase});
             },
             resetDefaults: () => {
                 Object.assign(config.shader, defaults.shader);
                 Object.assign(config.splat, defaults.splat);
                 Object.assign(config.tileScales, defaults.tileScales);
                 config.wireframeUnderlay = defaults.wireframeUnderlay;
+                TerrainMaterialCatalog.globalWireframeUnderlay = defaults.wireframeUnderlay;
                 controller.syncShaderUniforms();
                 controller.rebuildSplat();
-                TerrainMaterialCatalog.syncWireframeUnderlay(controller.terrain, config.wireframeUnderlay);
+                TerrainMaterialCatalog.syncWireframeUnderlay(
+                    controller.terrain,
+                    config.wireframeUnderlay,
+                    {overlay: !transparentBase}
+                );
             }
         };
 

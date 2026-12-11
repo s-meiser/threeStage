@@ -3,6 +3,7 @@
   "label": "Waldboden (PBR-Basis)",
   "description": "Vollflächiger 100-%-Waldboden als Startbasis (wie in Unity/Unreal) zum freien Bemalen mit Waldweg & Herbstlaub.",
   "splatMode": "ground",
+  "wireframeUnderlay": true,
   "baseColor": "#6a6d72",
   "tileSize": 2.8,
   "shader": {

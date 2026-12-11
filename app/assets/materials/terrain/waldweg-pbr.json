@@ -2,6 +2,7 @@
   "id": "waldweg-pbr",
   "label": "Waldboden & Pfad (PBR)",
   "description": "3-Layer-PBR (Waldboden, steiniger Pfad & Herbstlaub) mit Height-Blending und Anti-Tiling.",
+  "wireframeUnderlay": true,
   "tileSize": 2.8,
   "shader": {
     "heightInfluence": 0.42,
