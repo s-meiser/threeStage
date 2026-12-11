@@ -109,6 +109,11 @@ export class Terrain {
             }
         }
         terrain.geometry = geometry;
+        for (const child of terrain.children) {
+            if (child.userData?.syncTerrainGeometry) {
+                child.geometry = geometry;
+            }
+        }
         previous.dispose();
     }
 

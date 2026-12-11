@@ -245,9 +245,17 @@ export class ObjectProperties {
                 shaderField('heightInfluence', 'Height-Blend-Stärke', 0, 1.2, 0.05),
                 shaderField('blendContrast', 'Übergangs-Weichheit', 0.05, 0.8, 0.02),
                 shaderField('antiTilingScale', 'Anti-Tiling-Skala', 0.05, 2, 0.05),
-                shaderField('macroStrength', 'Makro-Farbvariation', 0, 1.5, 0.05)
+                shaderField('macroStrength', 'Makro-Farbvariation', 0, 1.5, 0.05),
+                {
+                    label: 'Drahtgitter-Hilfsraster',
+                    type: 'checkbox',
+                    read: () => Boolean(config.wireframeUnderlay),
+                    write: (value) => {
+                        controller.setWireframeUnderlay?.(Boolean(value));
+                    }
+                }
             );
-            if (controller.splatMode !== 'blank') {
+            if (controller.splatMode === 'procedural') {
                 fields.push(
                     splatField('trailWidth', 'Wegbreite (m)', 0, 6, 0.05),
                     splatField('trailSoftness', 'Weg-Weichheit', 0.05, 3, 0.05),
@@ -265,7 +273,7 @@ export class ObjectProperties {
             resetButton.type = 'button';
             resetButton.textContent = controller.splatMode === 'blank'
                 ? 'Leinwand leeren'
-                : 'Standardwerte zurücksetzen';
+                : (controller.splatMode === 'ground' ? 'Auf Waldboden zurücksetzen' : 'Standardwerte zurücksetzen');
             resetButton.addEventListener('click', () => {
                 controller.resetDefaults();
                 callbacks?.onReset?.();

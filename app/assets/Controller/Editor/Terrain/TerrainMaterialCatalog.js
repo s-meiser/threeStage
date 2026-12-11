@@ -1,4 +1,12 @@
-import {CanvasTexture, ClampToEdgeWrapping, MeshStandardMaterial, NoColorSpace, TextureLoader} from 'three';
+import {
+    CanvasTexture,
+    ClampToEdgeWrapping,
+    Mesh,
+    MeshBasicMaterial,
+    MeshStandardMaterial,
+    NoColorSpace,
+    TextureLoader
+} from 'three';
 import {
     DEFAULT_TERRAIN_MESH_MATERIAL,
     GROUND_TILE_SIZE,
@@ -22,6 +30,18 @@ export class TerrainMaterialCatalog {
             presetUrl: '/build/materials/terrain/neutral-pbr.json'
         },
         {
+            id: 'transparent-pbr',
+            label: 'Transparent / Mal-Leinwand (PBR)',
+            description: 'Vollständig transparente Grundfläche, auf der gemalte PBR-Layer mit weichen Rändern erscheinen.',
+            presetUrl: '/build/materials/terrain/transparent-pbr.json'
+        },
+        {
+            id: 'forest-floor-pbr',
+            label: 'Waldboden (PBR-Basis)',
+            description: 'Vollflächiger 100-%-Waldboden als Startbasis (wie in Unity/Unreal) zum freien Bemalen mit Pfad & Herbstlaub.',
+            presetUrl: '/build/materials/terrain/forest-floor-pbr.json'
+        },
+        {
             id: 'waldweg-pbr',
             label: 'Waldboden & Pfad (PBR)',
             description: '3-Layer-PBR (Waldboden, steiniger Pfad & Herbstlaub) mit Height-Blending und Anti-Tiling.',
@@ -43,6 +63,91 @@ export class TerrainMaterialCatalog {
                 antiTilingScale: 0.37,
                 normalStrength: 1.0,
                 macroStrength: 0.65
+            },
+            splat: {},
+            layers: {
+                ground: {
+                    label: 'Waldboden',
+                    diff: '/build/images/trail/pbr/forest_ground_01_diff.webp',
+                    nor: '/build/images/trail/pbr/forest_ground_01_nor.webp',
+                    rdh: '/build/images/trail/pbr/forest_ground_01_rdh.webp',
+                    tileScale: 1.0,
+                    tint: [0.92, 0.96, 0.88]
+                },
+                trail: {
+                    label: 'Waldweg',
+                    diff: '/build/images/trail/pbr/rocky_trail_diff.webp',
+                    nor: '/build/images/trail/pbr/rocky_trail_nor.webp',
+                    rdh: '/build/images/trail/pbr/rocky_trail_rdh.webp',
+                    tileScale: 1.15,
+                    tint: [1.05, 1.02, 0.96]
+                },
+                leaves: {
+                    label: 'Herbstlaub',
+                    diff: '/build/images/trail/pbr/forest_leaves_02_diff.webp',
+                    nor: '/build/images/trail/pbr/forest_leaves_02_nor.webp',
+                    rdh: '/build/images/trail/pbr/forest_leaves_02_rdh.webp',
+                    tileScale: 1.35,
+                    tint: [0.96, 0.92, 0.86]
+                }
+            }
+        },
+        'transparent-pbr': {
+            id: 'transparent-pbr',
+            label: 'Transparent / Mal-Leinwand (PBR)',
+            description: 'Vollständig transparente Grundfläche, auf der gemalte PBR-Layer mit weichen Rändern erscheinen.',
+            splatMode: 'blank',
+            transparentBase: true,
+            wireframeUnderlay: true,
+            tileSize: GROUND_TILE_SIZE,
+            shader: {
+                heightInfluence: 0.42,
+                blendContrast: 0.22,
+                antiTilingScale: 0.37,
+                normalStrength: 1.0,
+                macroStrength: 0.65
+            },
+            splat: {},
+            layers: {
+                ground: {
+                    label: 'Waldboden',
+                    diff: '/build/images/trail/pbr/forest_ground_01_diff.webp',
+                    nor: '/build/images/trail/pbr/forest_ground_01_nor.webp',
+                    rdh: '/build/images/trail/pbr/forest_ground_01_rdh.webp',
+                    tileScale: 1.0,
+                    tint: [0.92, 0.96, 0.88]
+                },
+                trail: {
+                    label: 'Waldweg',
+                    diff: '/build/images/trail/pbr/rocky_trail_diff.webp',
+                    nor: '/build/images/trail/pbr/rocky_trail_nor.webp',
+                    rdh: '/build/images/trail/pbr/rocky_trail_rdh.webp',
+                    tileScale: 1.15,
+                    tint: [1.05, 1.02, 0.96]
+                },
+                leaves: {
+                    label: 'Herbstlaub',
+                    diff: '/build/images/trail/pbr/forest_leaves_02_diff.webp',
+                    nor: '/build/images/trail/pbr/forest_leaves_02_nor.webp',
+                    rdh: '/build/images/trail/pbr/forest_leaves_02_rdh.webp',
+                    tileScale: 1.35,
+                    tint: [0.96, 0.92, 0.86]
+                }
+            }
+        },
+        'forest-floor-pbr': {
+            id: 'forest-floor-pbr',
+            label: 'Waldboden (PBR-Basis)',
+            description: 'Vollflächiger 100-%-Waldboden als Startbasis (wie in Unity/Unreal) zum freien Bemalen mit Pfad & Herbstlaub.',
+            splatMode: 'ground',
+            baseColor: '#6a6d72',
+            tileSize: GROUND_TILE_SIZE,
+            shader: {
+                heightInfluence: 0.42,
+                blendContrast: 0.22,
+                antiTilingScale: 0.37,
+                normalStrength: 1.0,
+                macroStrength: 0.75
             },
             splat: {},
             layers: {
@@ -155,14 +260,78 @@ export class TerrainMaterialCatalog {
     }
 
     /**
-     * Registers a live PBR terrain material controller on a terrain mesh.
+     * Registers a live PBR terrain material controller on a terrain mesh and syncs its wireframe underlay.
      * @param {import('three').Mesh} terrain Terrain mesh.
      * @param {object} controller Live controller handle.
      */
     static registerController(terrain, controller) {
         if (terrain && controller) {
+            controller.terrain = terrain;
             TerrainMaterialCatalog.controllers.set(terrain, controller);
+            TerrainMaterialCatalog.syncWireframeUnderlay(terrain, Boolean(controller.config?.wireframeUnderlay));
         }
+    }
+
+    /**
+     * Creates, updates, or hides a subtle wireframe underlay mesh sharing the terrain's geometry
+     * so unpainted regions of transparent PBR canvases remain readable while sculpting or painting.
+     * @param {import('three').Mesh | null | undefined} terrain Active terrain mesh.
+     * @param {boolean} visible Whether the wireframe underlay should be visible.
+     */
+    static syncWireframeUnderlay(terrain, visible) {
+        if (!terrain) {
+            return;
+        }
+        let underlay = terrain.children.find((child) => child.userData?.isTerrainWireframeUnderlay) ?? null;
+        if (!visible) {
+            if (underlay) {
+                underlay.visible = false;
+            }
+            return;
+        }
+        if (!underlay) {
+            const material = new MeshBasicMaterial({
+                color: 0x3b4048,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.42,
+                depthWrite: false,
+                polygonOffset: true,
+                polygonOffsetFactor: 1,
+                polygonOffsetUnits: 1
+            });
+            underlay = new Mesh(terrain.geometry, material);
+            underlay.name = 'TerrainWireframeUnderlay';
+            underlay.position.y = -0.015;
+            underlay.renderOrder = -1;
+            underlay.castShadow = false;
+            underlay.receiveShadow = false;
+            underlay.raycast = () => {};
+            underlay.userData.isEditorHelper = true;
+            underlay.userData.excludeFromBounds = true;
+            underlay.userData.isTerrainWireframeUnderlay = true;
+            underlay.userData.syncTerrainGeometry = true;
+            terrain.add(underlay);
+        } else if (underlay.geometry !== terrain.geometry) {
+            underlay.geometry = terrain.geometry;
+        }
+        underlay.visible = true;
+    }
+
+    /**
+     * Removes and disposes any wireframe underlay helper attached to a terrain mesh.
+     * @param {import('three').Mesh | null | undefined} terrain Active terrain mesh.
+     */
+    static removeWireframeUnderlay(terrain) {
+        if (!terrain) {
+            return;
+        }
+        const underlay = terrain.children.find((child) => child.userData?.isTerrainWireframeUnderlay);
+        if (!underlay) {
+            return;
+        }
+        underlay.removeFromParent();
+        underlay.material?.dispose();
     }
 
     /**
@@ -240,21 +409,23 @@ export class TerrainMaterialCatalog {
     }
 
     /**
-     * Creates an empty RGBA splat texture (R=0, G=0, B=0, A=128) for a neutral paintable PBR canvas.
+     * Creates a uniform RGBA splat texture (`[r, g, b, 128]`) for blank or single-layer base PBR terrains.
+     * @param {[number, number, number]} [fill=[0, 0, 0]] Initial RGB layer weights in `0..255`.
      * @param {number} [resolution=512] Square canvas resolution.
      * @returns {CanvasTexture}
      */
-    createBlankSplatTexture(resolution = 512) {
+    createSolidSplatTexture(fill = [0, 0, 0], resolution = 512) {
         const canvas = document.createElement('canvas');
         canvas.width = resolution;
         canvas.height = resolution;
         const ctx = canvas.getContext('2d', {willReadFrequently: true});
         const imageData = ctx.createImageData(resolution, resolution);
         const {data} = imageData;
+        const [r, g, b] = fill;
         for (let i = 0; i < data.length; i += 4) {
-            data[i] = 0;
-            data[i + 1] = 0;
-            data[i + 2] = 0;
+            data[i] = r;
+            data[i + 1] = g;
+            data[i + 2] = b;
             data[i + 3] = 128;
         }
         ctx.putImageData(imageData, 0, 0);
@@ -264,6 +435,37 @@ export class TerrainMaterialCatalog {
         texture.wrapT = ClampToEdgeWrapping;
         texture.needsUpdate = true;
         return texture;
+    }
+
+    /**
+     * Creates an empty RGBA splat texture (R=0, G=0, B=0, A=128) for a neutral or transparent PBR canvas.
+     * @param {number} [resolution=512] Square canvas resolution.
+     * @returns {CanvasTexture}
+     */
+    createBlankSplatTexture(resolution = 512) {
+        return this.createSolidSplatTexture([0, 0, 0], resolution);
+    }
+
+    /**
+     * Builds the initial splat texture for the given preset mode (`blank`, `ground`, or `procedural`).
+     * @param {'blank' | 'ground' | 'procedural'} splatMode Splat initialization mode.
+     * @param {{width: number, depth: number}} size Terrain dimensions in meters.
+     * @param {object} splatConfig Procedural splat parameters.
+     * @param {number} centerZ Terrain Z center offset.
+     * @returns {CanvasTexture}
+     */
+    buildSplatForMode(splatMode, size, splatConfig, centerZ) {
+        if (splatMode === 'blank') {
+            return this.createBlankSplatTexture(512);
+        }
+        if (splatMode === 'ground') {
+            return this.createSolidSplatTexture([0, 255, 0], 512);
+        }
+        return this.groundTexture.createSplatTexture(size, {
+            ...splatConfig,
+            centerZ,
+            resolution: 512
+        });
     }
 
     /**
@@ -302,19 +504,16 @@ export class TerrainMaterialCatalog {
                 ground: preset.layers.ground.tileScale ?? 1.0,
                 trail: preset.layers.trail.tileScale ?? 1.15,
                 leaves: preset.layers.leaves.tileScale ?? 1.35
-            }
+            },
+            wireframeUnderlay: Boolean(preset.wireframeUnderlay ?? preset.transparentBase)
         };
         const config = structuredClone(defaults);
         const currentSize = {width, depth};
 
-        const splatMode = preset.splatMode === 'blank' ? 'blank' : 'procedural';
-        const splatMap = splatMode === 'blank'
-            ? this.createBlankSplatTexture(512)
-            : this.groundTexture.createSplatTexture(currentSize, {
-                ...config.splat,
-                centerZ,
-                resolution: 512
-            });
+        const splatMode = preset.splatMode === 'blank' || preset.splatMode === 'ground'
+            ? preset.splatMode
+            : 'procedural';
+        const splatMap = this.buildSplatForMode(splatMode, currentSize, config.splat, centerZ);
         const overviewMap = this.groundTexture.createGroundTexture(groundSet.diff.image, currentSize, 512);
 
         const material = this.pbrTerrain.createMaterial({
@@ -324,6 +523,7 @@ export class TerrainMaterialCatalog {
             repeatReference: groundSet.diff,
             shader: config.shader,
             baseColor: preset.baseColor ?? DEFAULT_TERRAIN_MESH_MATERIAL.color,
+            transparentBase: Boolean(preset.transparentBase),
             layers: {
                 ground: {
                     ...groundSet,
@@ -375,23 +575,23 @@ export class TerrainMaterialCatalog {
                     currentSize.width = nextSize.width;
                     currentSize.depth = nextSize.depth;
                 }
-                const updated = splatMode === 'blank'
-                    ? this.createBlankSplatTexture(512)
-                    : this.groundTexture.createSplatTexture(currentSize, {
-                        ...config.splat,
-                        centerZ,
-                        resolution: 512
-                    });
+                const updated = this.buildSplatForMode(splatMode, currentSize, config.splat, centerZ);
                 splatMap.image = updated.image;
                 splatMap.needsUpdate = true;
                 updated.dispose();
+            },
+            setWireframeUnderlay: (enabled) => {
+                config.wireframeUnderlay = Boolean(enabled);
+                TerrainMaterialCatalog.syncWireframeUnderlay(controller.terrain, config.wireframeUnderlay);
             },
             resetDefaults: () => {
                 Object.assign(config.shader, defaults.shader);
                 Object.assign(config.splat, defaults.splat);
                 Object.assign(config.tileScales, defaults.tileScales);
+                config.wireframeUnderlay = defaults.wireframeUnderlay;
                 controller.syncShaderUniforms();
                 controller.rebuildSplat();
+                TerrainMaterialCatalog.syncWireframeUnderlay(controller.terrain, config.wireframeUnderlay);
             }
         };
 
@@ -424,6 +624,7 @@ export class TerrainMaterialCatalog {
 
         if (!presetId || presetId === 'default') {
             TerrainMaterialCatalog.controllers.delete(terrain);
+            TerrainMaterialCatalog.removeWireframeUnderlay(terrain);
             terrain.material = new MeshStandardMaterial({...DEFAULT_TERRAIN_MESH_MATERIAL});
             disposePrevious();
             return;

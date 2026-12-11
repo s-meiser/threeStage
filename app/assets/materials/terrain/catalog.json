@@ -8,6 +8,18 @@
       "presetUrl": "/build/materials/terrain/neutral-pbr.json"
     },
     {
+      "id": "transparent-pbr",
+      "label": "Transparent / Mal-Leinwand (PBR)",
+      "description": "Vollständig transparente Grundfläche, auf der gemalte PBR-Layer mit weichen Rändern erscheinen.",
+      "presetUrl": "/build/materials/terrain/transparent-pbr.json"
+    },
+    {
+      "id": "forest-floor-pbr",
+      "label": "Waldboden (PBR-Basis)",
+      "description": "Vollflächiger 100-%-Waldboden als Startbasis (wie in Unity/Unreal) zum freien Bemalen mit Pfad & Herbstlaub.",
+      "presetUrl": "/build/materials/terrain/forest-floor-pbr.json"
+    },
+    {
       "id": "waldweg-pbr",
       "label": "Waldboden & Pfad (PBR)",
       "description": "3-Layer-PBR (Waldboden, steiniger Pfad & Herbstlaub) mit Height-Blending und Anti-Tiling.",

@@ -96,6 +96,7 @@ export class PbrTerrainMaterial {
      * @param {import('three').Texture} options.repeatReference Texture whose repeat/offset controls global PBR tile density.
      * @param {Partial<typeof PbrTerrainMaterial.DEFAULT_SHADER>} [options.shader] Initial TSL shader tuning values.
      * @param {string | number | [number, number, number]} [options.baseColor='#6a6d72'] Neutral unpainted surface color shown where splat RGB sum is below 1.
+     * @param {boolean} [options.transparentBase=false] When true, unpainted regions (`paintCoverage == 0`) render fully transparent instead of `baseColor`.
      * @param {string} [options.name='PBR Waldboden'] Material display name.
      * @returns {MeshStandardNodeMaterial}
      */
@@ -106,6 +107,7 @@ export class PbrTerrainMaterial {
         repeatReference,
         shader = {},
         baseColor = '#6a6d72',
+        transparentBase = false,
         name = 'PBR Waldboden'
     }) {
         splatMap.colorSpace = NoColorSpace;
@@ -121,7 +123,9 @@ export class PbrTerrainMaterial {
             map: overviewMap,
             bumpMap: repeatReference,
             roughness: 1.0,
-            metalness: 0.0
+            metalness: 0.0,
+            transparent: Boolean(transparentBase),
+            alphaTest: transparentBase ? 0.01 : 0.0
         });
 
         const baseRepeat = uniform(repeatReference.repeat);
@@ -344,14 +348,20 @@ export class PbrTerrainMaterial {
             .add(groundSample.albedo.mul(wGround))
             .add(leavesSample.albedo.mul(wLeaves))
             .mul(macroTint);
-        const blendedAlbedo = mix(uniforms.uBaseColor, paintedAlbedo, paintCoverage)
-            .mul(materialReference('color', 'color'));
+        // On transparent canvases keep pure painted albedo so feathered brush edges never develop a gray halo.
+        const blendedAlbedo = (transparentBase
+            ? paintedAlbedo
+            : mix(uniforms.uBaseColor, paintedAlbedo, paintCoverage)
+        ).mul(materialReference('color', 'color'));
 
         const paintedNormal = trailSample.normal.mul(wTrail)
             .add(groundSample.normal.mul(wGround))
             .add(leavesSample.normal.mul(wLeaves));
         const blendedNormal = normalize(
-            mix(vec3(0.0, 0.0, 1.0), paintedNormal, paintCoverage).add(vec3(0.0, 0.0, 0.0001))
+            (transparentBase
+                ? paintedNormal
+                : mix(vec3(0.0, 0.0, 1.0), paintedNormal, paintCoverage)
+            ).add(vec3(0.0, 0.0, 0.0001))
         );
         const packedNormal = blendedNormal.mul(0.5).add(0.5);
 
@@ -359,8 +369,10 @@ export class PbrTerrainMaterial {
             .add(groundSample.roughness.mul(wGround))
             .add(leavesSample.roughness.mul(wLeaves));
         const blendedRoughness = clamp(
-            mix(float(0.88), paintedRoughness, paintCoverage)
-                .mul(materialReference('roughness', 'float')),
+            (transparentBase
+                ? paintedRoughness
+                : mix(float(0.88), paintedRoughness, paintCoverage)
+            ).mul(materialReference('roughness', 'float')),
             0.08,
             1.0
         );
@@ -369,12 +381,15 @@ export class PbrTerrainMaterial {
             .add(groundSample.ao.mul(wGround))
             .add(leavesSample.ao.mul(wLeaves));
         const blendedAo = clamp(
-            mix(float(1.0), paintedAo, paintCoverage),
+            transparentBase ? paintedAo : mix(float(1.0), paintedAo, paintCoverage),
             0.35,
             1.0
         );
 
         material.colorNode = vec4(blendedAlbedo, 1.0);
+        if (transparentBase) {
+            material.opacityNode = paintCoverage.mul(materialReference('opacity', 'float'));
+        }
         material.normalNode = normalMap(
             packedNormal,
             materialReference('normalScale', 'vec2').mul(max(uniforms.uNormalStrength, 0.0))
