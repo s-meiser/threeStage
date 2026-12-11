@@ -25,6 +25,12 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 ### 1.4 ZIP-Vorlagen direkt im Editor importieren (`Datei → ZIP importieren`)
 - Import eines zuvor exportierten ThreeStage-ZIP-Archivs direkt im Browser, ohne manuelles Entpacken und Registrieren in `TemplateRegistry.js`.
 
+### 1.5 Nativer App- & Spiel-Export (`.apk`, `.deb`, `.exe`)
+- Aufbauend auf dem **Standalone Runtime-Player** (1.2), dem **Animation-Workspace** (2.8) und dem **Script-Editor** (2.4): Verpacken eines exportierten Web-Bundles als eigenständige, offline lauffähige Anwendung bzw. Spiel – komplett ohne Docker/PHP-Unterbau:
+  - **Desktop (`.exe`/`.msi` für Windows, `.deb`/`.AppImage` für Ubuntu):** Packaging über **Tauri** oder **Electron**.
+  - **Android (`.apk`/`.aab`):** Packaging über **Capacitor** oder **Tauri 2 Mobile** (WebView mit WebGL2/WebGPU).
+  - **Build-Pipeline:** Lokales CLI-Build-Skript bzw. CI-/Build-Container, der aus dem exportierten Projekt-ZIP automatisiert die Zielpakete erzeugt (perspektivisch ergänzbar um Eingabesteuerung, Audio und Physik wie Rapier WASM).
+
 ---
 
 ## 2. Modeling, Assets & Editor-Workflow
@@ -60,6 +66,10 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
   - Zeitsteuerung mit Playhead/Scrubber, Play/Pause, Loop, Dauer & FPS sowie Timeline-Zoom.
   - Ebenen- und Eigenschafts-Spuren für Szenenobjekte, Kamera, Lichter, Wind und Effekte (Position, Drehung, Skalierung, Kamera-Ziel/FOV, Windstärke, Lichtintensität, Sichtbarkeit).
   - Keyframes mit wählbarer Interpolation/Easing (Linear, Ease In/Out, Bezier) sowie Serialisierung & Export im Template-ZIP (`animation.json`) für den `ThreeStagePlayer`.
+
+### 2.9 Import eigener Texturen & GLB-Modelle im Editor
+- **GLB-/glTF-Modell-Import:** Eigene `.glb`-Dateien direkt per Datei-Dialog oder Drag & Drop in den Editor/Asset-Browser laden, sofort auf dem Terrain platzieren und beim Projekt-/Template-ZIP-Export automatisch mitbündeln.
+- **Eigene Texturen & PBR-Layer:** Import eigener Bilddateien (`.webp`, `.png`, `.jpg`) bzw. kompletter PBR-Sets (Albedo, Normal, Roughness/Height/AO) für Objekte und eigene Terrain-Pinsel-Layer, ohne Dateien manuell in `app/assets/` und `catalog.json` registrieren zu müssen.
 
 ---
 
