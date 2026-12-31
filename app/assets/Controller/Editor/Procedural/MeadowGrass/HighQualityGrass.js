@@ -1,7 +1,7 @@
 import {BufferGeometry, Float32BufferAttribute, Group, MathUtils, Mesh} from 'three';
 import {Random} from '../../Templates/Waldweg/Terrain/Random.js';
 import {GrassBladeAtlas} from './GrassBladeAtlas.js';
-import {MeadowGrass} from './MeadowGrass.js';
+import {GrassWindMaterial} from './GrassWindMaterial.js';
 
 /**
  * Generates detailed grass patches with folded 3D leaves and optional branching seed heads.
@@ -40,7 +40,7 @@ export class HighQualityGrass {
         const profile = HighQualityGrass.PRESETS[preset];
         const next = new Random().createGenerator(seed);
         const {blades, heads} = this.samplePatch(profile, next);
-        const material = new MeadowGrass().createWindMaterial(windSystem);
+        const material = new GrassWindMaterial().createMaterial(windSystem);
         material.name = 'Prozedurales HQ-Gras';
         material.normalScale.setScalar(0.42);
         this.tintAlbedo(material.map, profile.albedoGain);

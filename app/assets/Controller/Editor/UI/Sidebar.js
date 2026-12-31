@@ -1,6 +1,8 @@
 import {ObjectProperties} from '../Panels/ObjectProperties.js';
 import {PropertyPanel} from '../Panels/PropertyPanel.js';
+import {ScenePropertiesPanel} from '../Panels/ScenePropertiesPanel.js';
 import {Visibility} from '../Viewport/Visibility.js';
+import {LayerTreeDragDrop} from './LayerTreeDragDrop.js';
 
 /** Switches editor tools and exposes the live scene tree for selection, grouping, and drag-and-drop. */
 export class Sidebar {
@@ -13,6 +15,7 @@ export class Sidebar {
         this.objects = objects;
         this.onHierarchyChange = onHierarchyChange;
         this.objectProperties = new ObjectProperties();
+        this.scenePropertiesPanel = new ScenePropertiesPanel();
         this.visibility = new Visibility();
 
         this.tools = [...root.querySelectorAll('[data-editor-tool]')];
@@ -25,8 +28,6 @@ export class Sidebar {
 
         this.rows = new Map();
         this.expandedIds = new Set();
-        this.draggedObject = null;
-        this.dropTarget = null;
         this.shared = trail.shared;
 
         if (trail.terrain?.parent) {
@@ -60,7 +61,7 @@ export class Sidebar {
         }, signal);
 
         this.scenePanel = new PropertyPanel(root.querySelector('[data-editor-scene-properties]'), root, onEdit, signal);
-        this.scenePanel.show(this.sceneProperties());
+        this.scenePanel.show(this.scenePropertiesPanel.buildSections(this.trail));
 
         this.rebuildTree();
         const initialRow = this.rows.get(trail.terrain?.id) ?? this.rows.values().next().value;
@@ -70,7 +71,19 @@ export class Sidebar {
 
         this.show(mobile ? null : 'layers');
         root.addEventListener('click', this.handleClick, {signal});
-        this.initDragAndDrop(signal);
+        this.dragDrop = new LayerTreeDragDrop({
+            layerList: this.layerList,
+            rows: this.rows,
+            expandedIds: this.expandedIds,
+            trail: this.trail,
+            groups: this.groups,
+            objects: this.objects,
+            onRebuild: () => this.rebuildTree(),
+            onSelect: (row) => this.select(row),
+            onHierarchyChange: this.onHierarchyChange,
+            onEdit: this.onEdit,
+            signal
+        });
     }
 
     /**
@@ -290,7 +303,7 @@ export class Sidebar {
         }
         this.rebuildTree();
         this.objectPanel.refresh();
-        this.scenePanel.show(this.sceneProperties());
+        this.scenePanel.show(this.scenePropertiesPanel.buildSections(this.trail));
     }
 
     /**
@@ -590,237 +603,5 @@ export class Sidebar {
             }
         }
     };
-
-    /**
-     * Sets up drag-and-drop reordering and group reparenting on the layer tree.
-     */
-    initDragAndDrop(signal) {
-        this.layerList.addEventListener('dragstart', (event) => {
-            const item = event.target.closest('[data-object-id]');
-            const row = this.rows.get(Number(item?.dataset.objectId));
-            if (!row || !(row.object.userData.isCustomGroup || row.object.userData.isMarker)) {
-                event.preventDefault();
-                return;
-            }
-            this.draggedObject = row.object;
-            row.rowElement.classList.add('is-dragging');
-            event.dataTransfer.effectAllowed = 'move';
-            event.dataTransfer.setData('text/plain', String(row.object.id));
-        }, {signal});
-
-        this.layerList.addEventListener('dragover', (event) => {
-            if (!this.draggedObject) {
-                return;
-            }
-            const resolved = this.resolveDropTarget(event);
-            this.clearDropIndicator();
-            if (!resolved) {
-                return;
-            }
-            event.preventDefault();
-            event.dataTransfer.dropEffect = 'move';
-            this.dropTarget = resolved;
-            if (resolved.mode === 'root') {
-                this.layerList.dataset.dropRoot = 'true';
-            } else {
-                resolved.row.rowElement.dataset.dropPosition = resolved.mode;
-            }
-        }, {signal});
-
-        this.layerList.addEventListener('dragleave', (event) => {
-            if (!this.layerList.contains(event.relatedTarget)) {
-                this.clearDropIndicator();
-            }
-        }, {signal});
-
-        this.layerList.addEventListener('drop', (event) => {
-            if (!this.draggedObject || !this.dropTarget) {
-                this.finishDrag();
-                return;
-            }
-            event.preventDefault();
-            this.applyDrop(this.draggedObject, this.dropTarget);
-            this.finishDrag();
-        }, {signal});
-
-        this.layerList.addEventListener('dragend', () => this.finishDrag(), {signal});
-    }
-
-    /**
-     * Determines the drop mode ('inside', 'before', 'after', or 'root') for the current pointer position.
-     */
-    resolveDropTarget(event) {
-        const rowElement = event.target.closest('.editor-layers__row');
-        if (!rowElement) {
-            return {mode: 'root', parentGroupId: null, referenceObject: null};
-        }
-
-        const item = rowElement.closest('[data-object-id]');
-        const row = this.rows.get(Number(item?.dataset.objectId));
-        if (!row || row.object === this.draggedObject) {
-            return null;
-        }
-
-        const rect = rowElement.getBoundingClientRect();
-        const ratio = (event.clientY - rect.top) / rect.height;
-        const targetObj = row.object;
-
-        let mode;
-        let parentGroupId = null;
-        let referenceObject = null;
-
-        if (targetObj.userData.isCustomGroup && ratio > 0.22 && ratio < 0.78) {
-            mode = 'inside';
-            parentGroupId = targetObj.userData.customGroupId;
-        } else if (targetObj.parent === this.trail.scene || targetObj.parent?.userData.isCustomGroup) {
-            mode = ratio <= 0.5 ? 'before' : 'after';
-            parentGroupId = targetObj.parent.userData.customGroupId ?? null;
-            referenceObject = targetObj;
-        } else {
-            return null;
-        }
-
-        if (this.draggedObject.userData.isCustomGroup) {
-            const draggedGroupId = this.draggedObject.userData.customGroupId;
-            if (this.groups?.isDescendant(parentGroupId, draggedGroupId)) {
-                return null;
-            }
-        }
-
-        return {mode, row, parentGroupId, referenceObject};
-    }
-
-    /**
-     * Applies a validated drag-and-drop move to SceneGroups / SceneObjects and updates the scene tree.
-     */
-    applyDrop(dragged, {mode, parentGroupId, referenceObject}) {
-        const parentNode = (parentGroupId && this.groups?.nodes.get(parentGroupId)) || this.trail.scene;
-
-        if (dragged.userData.isCustomGroup && this.groups) {
-            const moved = this.groups.move(dragged.userData.customGroupId, parentGroupId, referenceObject, mode);
-            if (!moved) {
-                return;
-            }
-        } else if (dragged.userData.isMarker && this.objects && this.groups) {
-            const record = this.objects.records.get(dragged.userData.markerId);
-            if (!record) {
-                return;
-            }
-            record.groupId = parentGroupId;
-            this.groups.insertChild(parentNode, dragged, referenceObject, mode);
-        } else {
-            return;
-        }
-
-        if (mode === 'inside' && parentNode !== this.trail.scene) {
-            this.expandedIds.add(parentNode.id);
-        }
-
-        this.rebuildTree();
-        const movedRow = this.rows.get(dragged.id);
-        if (movedRow) {
-            this.select(movedRow);
-        }
-        this.onHierarchyChange?.();
-        this.onEdit();
-    }
-
-    /**
-     * Clears visual drop highlight attributes from the layer list.
-     */
-    clearDropIndicator() {
-        delete this.layerList.dataset.dropRoot;
-        for (const {rowElement} of this.rows.values()) {
-            delete rowElement.dataset.dropPosition;
-        }
-        this.dropTarget = null;
-    }
-
-    /**
-     * Resets drag state and removes dragging classes.
-     */
-    finishDrag() {
-        this.clearDropIndicator();
-        for (const {rowElement} of this.rows.values()) {
-            rowElement.classList.remove('is-dragging');
-        }
-        this.draggedObject = null;
-    }
-
-    /**
-     * Builds the live scene environment property sections.
-     */
-    sceneProperties() {
-        const {scene, renderer, fog, background, wind} = this.trail;
-        const sections = [
-            {
-                label: 'Nebel', open: true,
-                fields: [
-                    {
-                        label: 'Aktiv', type: 'checkbox',
-                        read: () => scene.fog !== null,
-                        write: (active) => { scene.fog = active ? fog : null; }
-                    },
-                    this.objectProperties.property(fog, 'color', 'Farbe', 'color'),
-                    this.objectProperties.property(fog, 'density', 'Dichte', 'number', {min: 0})
-                ]
-            },
-            {
-                label: 'Hintergrund', open: true,
-                fields: [
-                    {
-                        label: 'Volltonfarbe', type: 'checkbox',
-                        read: () => scene.background !== null,
-                        write: (active) => { scene.background = active ? background.color : null; }
-                    },
-                    this.objectProperties.property(background, 'color', 'Farbe', 'color')
-                ]
-            },
-            {
-                label: 'Darstellung', open: true,
-                fields: [
-                    this.objectProperties.property(renderer, 'toneMappingExposure', 'Belichtung', 'number', {min: 0}),
-                    this.objectProperties.property(renderer.shadowMap, 'enabled', 'Schatten', 'checkbox')
-                ]
-            }
-        ];
-        if (wind) {
-            const windField = (key, label, type = 'number', limits = {}) => ({
-                label,
-                type,
-                ...limits,
-                read: () => wind[key],
-                write: (value) => {
-                    wind[key] = type === 'checkbox' ? Boolean(value) : value;
-                    wind.syncUniforms();
-                }
-            });
-            const posField = (axis, label) => ({
-                label,
-                type: 'number',
-                read: () => wind.position[axis],
-                write: (value) => {
-                    wind.position[axis] = value;
-                    wind.syncUniforms();
-                }
-            });
-            sections.push({
-                label: 'Wind',
-                open: Boolean(wind.active),
-                fields: [
-                    windField('active', 'Aktiv', 'checkbox'),
-                    windField('strength', 'Stärke', 'number', {min: 0, max: 2.5}),
-                    windField('speed', 'Geschwindigkeit', 'number', {min: 0.1, max: 6}),
-                    windField('direction', 'Richtung (°)', 'number', {min: 0, max: 360}),
-                    windField('turbulence', 'Turbulenz', 'number', {min: 0, max: 1}),
-                    posField('x', 'Position X'),
-                    posField('y', 'Position Y'),
-                    posField('z', 'Position Z'),
-                    windField('radius', 'Radius (0 = global)', 'number', {min: 0})
-                ]
-            });
-        }
-        return sections;
-    }
 
 }
