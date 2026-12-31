@@ -12,10 +12,10 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 
 ### 1.2 Standalone Runtime-Player (`player/` & `examples/`)
 - Leichtgewichtige, eigenständige ES6-Runtime (`ThreeStagePlayer`, optional zusätzlich als Web Component `<three-stage src="...">`), ohne Editor-UI und ohne Symfony-Abhängigkeit.
-- Lädt ein entpacktes Web-Export-Template (`template.json`, `Scenes/*.json`, `Models/*.webp.glb`) inkl.:
-  - prozeduralem Just-in-Time-Terrain (`terrain.json` + `terrainOperations.json`),
+- Lädt ein entpacktes Web-Export-Template (`template.json`, `Scenes/*.json`, `Models/*.webp.glb`, optional `Scenes/terrainMaterial.json` + `Terrain/splatMap.png`) inkl.:
+  - optionalem prozeduralem Just-in-Time-Terrain (`terrain.json` + `terrainOperations.json`, auch für reine Szenen ohne Terrain nutzbar),
   - 3D-Wegmarken (`MarkerWorld`, inkl. `badge`, `billboard`, Scroll-Fade-Hooks),
-  - einheitlichem `InteractionController` (`section`, `url`, `event` → `threestage:interact`).
+  - einheitlichem `InteractionController` (`section`, `url`, `event` → `threestage:interact`) sowie Touch-Steuerung und automatischem WebGL2-Fallback für Mobile/iOS.
 - Ergänzt durch 1–2 schlanke Minimal-Beispiele unter `examples/` (z. B. *Basic Embed* & *Interactive Hotspots*), damit jeder Nutzer nach dem Export sofort eine lauffähige Vorlage für die eigene Website hat.
 
 ### 1.3 Zero-Code Web-Demo im ZIP (optional)
@@ -25,10 +25,12 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 ### 1.4 ZIP-Vorlagen direkt im Editor importieren (`Datei → ZIP importieren`)
 - Import eines zuvor exportierten ThreeStage-ZIP-Archivs direkt im Browser, ohne manuelles Entpacken und Registrieren in `TemplateRegistry.js`.
 
-### 1.5 Nativer App- & Spiel-Export (`.apk`, `.deb`, `.exe`)
-- Aufbauend auf dem **Standalone Runtime-Player** (1.2), dem **Animation-Workspace** (2.8) und dem **Script-Editor** (2.4): Verpacken eines exportierten Web-Bundles als eigenständige, offline lauffähige Anwendung bzw. Spiel – komplett ohne Docker/PHP-Unterbau:
+### 1.5 Nativer App- & Spiel-Export (`.apk`, `.ipa`, `.deb`, `.exe`, PWA)
+- Aufbauend auf dem **Standalone Runtime-Player** (1.2), der **Projekt- & Szenenverwaltung** (2.10), dem **Animation-Workspace** (2.8) und dem **Script-Editor** (2.4): Verpacken eines exportierten Web-Bundles als eigenständige, offline lauffähige Anwendung bzw. Spiel – komplett ohne Docker/PHP-Unterbau:
   - **Desktop (`.exe`/`.msi` für Windows, `.deb`/`.AppImage` für Ubuntu):** Packaging über **Tauri** oder **Electron**.
   - **Android (`.apk`/`.aab`):** Packaging über **Capacitor** oder **Tauri 2 Mobile** (WebView mit WebGL2/WebGPU).
+  - **iOS (`.ipa` für iPhone/iPad):** Packaging aus derselben Web-Codebasis über **Capacitor** (oder Tauri 2 Mobile) via macOS/Xcode bzw. macOS-CI-Runner (z. B. GitHub Actions `macos-latest` für TestFlight / App Store), inkl. sauberem WebGL2-Fallback für ältere iOS-Versionen.
+  - **Offline-PWA (Sofort-Option ohne App-Store):** Optionales Web-App-Manifest + Service Worker im Export-Bundle für sofortige 100-%-Offline-Nutzung im Flugmodus auf iOS & Android („Zum Home-Bildschirm hinzufügen“).
   - **Build-Pipeline:** Lokales CLI-Build-Skript bzw. CI-/Build-Container, der aus dem exportierten Projekt-ZIP automatisiert die Zielpakete erzeugt (perspektivisch ergänzbar um Eingabesteuerung, Audio und Physik wie Rapier WASM).
 
 ---
@@ -50,12 +52,12 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 ### 2.5 Terrain-Pinsel-Werkzeug (Splat-Painting auf der Ground-Fläche) ✅
 - [x] Direktes Aufmalen der PBR-Terrain-Layer (*Waldweg (Steinig)*, *Waldboden (Moos)*, *Herbstlaub*) sowie weiches Ausradieren (*Neutral / Radieren*) direkt auf die 512×512-Splat-Maske per 3D-Pinsel im Viewport (`B` oder Pinsel-Button).
 - [x] Einstellbare Pinselparameter in der Werkzeug-Optionsleiste (**Layer**, **Radius**, **Härte/Weichheit**, **Stärke**) inklusive `Strg+Z`/`Strg+Y`-Undo/Redo, stufenloser Photoshop-Geste (`Alt + Rechtsklick ziehen`) und globalem **`Neutral / Mal-Leinwand (PBR)`**-Template samt Hinweis-Redirect + CSS-Spotlight-Fokus bei fehlendem PBR-Material.
-- [ ] *Offen (Follow-up):* Speichern & ZIP-Export individuell handbemalter `splatMap`-Masken im Projektarchiv.
+- [x] *Follow-up umgesetzt:* Speichern & Laden individuell handbemalter `splatMap`-Masken sowie PBR-Preset-Einstellungen (Temporärspeicher, Projekt-JSON) und ZIP-Export (`Scenes/terrainMaterial.json` + `Terrain/splatMap.png`).
 
 ### 2.6 3D-Pinsel-Ring & Live-Platzierungs-Bounding-Box (Photoshop-Stil im 3D-Viewport) ✅
-- [x] **3D-Pinselkreis (Terrain-Pinsel & Gauß-Hügel):** Konzentrischer, per Heightfield-Sampling direkt an Hangneigung und Kontur angeschmiegter 3D-Ring (Außenradius + innerer Härte-Kern + Mittelpunkt) mit Live-Anpassung per `Alt + Rechtsklick ziehen`.
-- [x] **Live-Objekt-Vorschau beim Platzieren:** Beim Bewegen der Maus über das Terrain im Platzierungsmodus erscheint bereits vor dem Klick eine 1:1 normalisierte 3D-Wireframe-Bounding-Box samt Gelände-Footprint-Ring (live gekoppelt an `Größe %`, `Drehung` und `Alt + Rechtsklick ziehen`).
-- [ ] *Offen (OS-/Shortcut-Fix):* **`Alt + Rechtsklick ziehen` unter Linux/Ubuntu** — der Linux-Window-Manager fängt `Alt + Rechtsklick` häufig auf OS-Ebene ab (derzeit funktioniert es dort als Workaround über `Strg + Alt + Rechtsklick`). Plattformübergreifende Lösung + einheitliche Hinweistexte (`PlacementControls.js`, `KeyboardOverlay.js`, `tool_options_bar.html.twig`, `keyboard_shortcuts.html.twig`) festlegen.
+- [x] **3D-Pinselkreis (Terrain-Pinsel & Gauß-Hügel):** Konzentrischer, per Heightfield-Sampling direkt an Hangneigung und Kontur angeschmiegter 3D-Ring (Außenradius + innerer Härte-Kern + Mittelpunkt) mit Live-Anpassung per `Shift / Alt + Rechtsklick ziehen`.
+- [x] **Live-Objekt-Vorschau beim Platzieren:** Beim Bewegen der Maus über das Terrain im Platzierungsmodus erscheint bereits vor dem Klick eine 1:1 normalisierte 3D-Wireframe-Bounding-Box samt Gelände-Footprint-Ring (live gekoppelt an `Größe %`, `Drehung` und `Shift / Alt + Rechtsklick ziehen`).
+- [x] *OS-/Shortcut-Fix umgesetzt:* Plattformübergreifende Unterstützung für **`Shift + Rechtsklick ziehen`** (Linux-/Ubuntu-sicher ohne WM-Abfangen) zusätzlich zu **`Alt + Rechtsklick ziehen`**, inkl. vereinheitlichter Hinweistexte (`PlacementControls.js`, `BrushInteraction.js`, `KeyboardOverlay.js`, `tool_options_bar.html.twig`, `keyboard_shortcuts.html.twig`).
 
 ### 2.7 Hochwertigere Streusteine & PBR-Felsen mit Mikro-Texturtiefe
 - Überarbeitung der prozeduralen/instanziierten **Streusteine** (`scatter-stone`), die im Vergleich zum neuen 2K-PBR-Waldboden zu simpel/plump wirken – Ersatz durch realistischere, detailreiche Stein-Varianten (z. B. mehrteilige Poly-Haven-Rocks oder prozedurale Felsen mit echten PBR-Normal-/Roughness-Maps).
@@ -71,6 +73,13 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 - **GLB-/glTF-Modell-Import:** Eigene `.glb`-Dateien direkt per Datei-Dialog oder Drag & Drop in den Editor/Asset-Browser laden, sofort auf dem Terrain platzieren und beim Projekt-/Template-ZIP-Export automatisch mitbündeln.
 - **Eigene Texturen & PBR-Layer:** Import eigener Bilddateien (`.webp`, `.png`, `.jpg`) bzw. kompletter PBR-Sets (Albedo, Normal, Roughness/Height/AO) für Objekte und eigene Terrain-Pinsel-Layer, ohne Dateien manuell in `app/assets/` und `catalog.json` registrieren zu müssen.
 
+### 2.10 Projektplanung & Multi-Szenen-Verwaltung (Game-Editor-Architektur)
+- Weiterentwicklung von ThreeStage vom reinen Einzel-Szenen-Editor zu einem **echten Game-Editor mit Projekt-Struktur**:
+  - **Projekt-Hub & Manifest (`project.json`):** Anlegen, Öffnen, Duplizieren und Verwalten eigenständiger Spiel-/App-Projekte (Name, Startszene, Zielplattformen, globale Projekt-Einstellungen).
+  - **Multi-Szenen-Workflow:** Ein Projekt umfasst mehrere verknüpfte Szenen/Levels (z. B. Menü, Oberwelt/Karte, Detail- oder Kampf-Szene) samt Szenenwechsel-Hooks statt nur einer isolierten Szene.
+  - **Projekt-Ordnerstruktur & Asset-Scoping:** Klare Trennung zwischen globaler ThreeStage-Engine/Asset-Bibliothek und projektspezifischen Szenen, Modellen, Texturen, Skripten (`2.4`), Animationen (`2.8`) und UI-Overlays.
+  - **Nahtlose Übergabe an Runtime & Export:** Dieselbe Projektstruktur dient direkt als Eingabe für den **Standalone Runtime-Player** (`1.2`) und den **Nativen App- & Spiel-Export** (`1.5`).
+
 ---
 
 ## 3. Code-Qualität & Wartbarkeit
@@ -81,13 +90,13 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 ### 3.2 Zusätzliche GLB-Kompression für Web-Assets
 - Optionale Meshopt-/Draco-Optimierung (z. B. via `gltf-transform`) für größere Web-Modelle wie `treea.webp.glb`, um die Ladezeiten auf Mobilfunk (4G/5G) weiter zu drücken.
 
-### 3.3 Modularisierung großer Editor-Klassen (> 500 Zeilen)
+### 3.3 Modularisierung großer Editor-Klassen (> 500 Zeilen) ✅
 Thematische Aufteilung der stark angewachsenen Kernmodule in fokussierte Einzelklassen (unter Beibehaltung der 1-Klasse-pro-Datei-Konvention):
-- [ ] **`Controls/PlacementControls.js` (~1.380 Zeilen):** Auslagerung von `Terrain/TerrainPicker.js` (Heightfield-DDA-Raycasting & Picking), `Controls/BrushInteraction.js` (Pinselstrich-Batching & Größen-/Härte-Geste) und `Controls/ObjectDragController.js` (Objekt-/Marker-Drag).
-- [ ] **`UI/ModelingWorkspace.js` (~1.040 Zeilen):** Auslagerung von `UI/SelectionBreadcrumb.js` (Header & Pfad-Navigation) sowie `UI/ModelingOverview.js` (Modell-Liste, Selektion & Scene-Capabilities).
-- [ ] **`UI/Sidebar.js` (~830 Zeilen):** Auslagerung von `UI/LayerTreeDragDrop.js` (Ebenen-Drag-&-Drop) und `Panels/ScenePropertiesPanel.js` (`sceneProperties()`).
-- [ ] **`SceneEditor.js` (~810 Zeilen):** Auslagerung von `Data/ProjectSession.js` (Autosave, History-Orchestrierung & Projekt-Speichern).
-- [ ] **`Scenes/EmptyScene.js` (~650 Zeilen) & `Procedural/MeadowGrass/MeadowGrass.js` (~630 Zeilen) *(optional)*:** Modell-/Ressourcenverwaltung aus `EmptyScene.js` trennen sowie `createWindMaterial()` in ein gemeinsames `Procedural/MeadowGrass/GrassWindMaterial.js` auslagern (entkoppelt gleichzeitig `HighQualityGrass.js` von `MeadowGrass.js`).
+- [x] **`Controls/PlacementControls.js` (1.379 → 724 Zeilen):** Ausgelagert in `Terrain/TerrainPicker.js` (Heightfield-DDA-Raycasting & Picking), `Controls/BrushInteraction.js` (Pinselstrich-Batching & Shift/Alt-Größen-/Härte-Geste) und `Controls/ObjectDragController.js` (Objekt-/Marker-Drag).
+- [x] **`UI/ModelingWorkspace.js` (1.038 → 734 Zeilen):** Ausgelagert in `UI/SelectionBreadcrumb.js` (Header & Pfad-Navigation) sowie `UI/ModelingOverview.js` (Modell-Liste, Selektion & Scene-Capabilities).
+- [x] **`UI/Sidebar.js` (826 → 607 Zeilen):** Ausgelagert in `UI/LayerTreeDragDrop.js` (Ebenen-Drag-&-Drop) und `Panels/ScenePropertiesPanel.js` (`buildSections()`).
+- [x] **`SceneEditor.js` (809 → 491 Zeilen):** Ausgelagert in `Data/ProjectSession.js` (Autosave, History-Orchestrierung, Projekt-Speichern/Öffnen/Exportieren & Splat-Map-Persistenz).
+- [x] **`Scenes/EmptyScene.js` (648 → 521 Zeilen) & `Procedural/MeadowGrass/MeadowGrass.js` (629 → 490 Zeilen):** Modell-/Ressourcenverwaltung in `Assets/SceneModelStore.js` ausgelagert sowie Wind-Shader-Material in `Procedural/MeadowGrass/GrassWindMaterial.js` extrahiert (entkoppelt `HighQualityGrass.js` von `MeadowGrass.js`).
 
 ---
 
