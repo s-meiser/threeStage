@@ -59,7 +59,7 @@ export class KeyboardOverlay {
             {code: 'Delete', label: 'Entf', span: 5}
         ],
         [
-            {code: 'ShiftLeft', label: '⇧', span: 5, badge: 'Mod', combo: 'Strg + ⇧ + Z', description: 'Modifikator-Taste für Wiederholen (Redo)'},
+            {code: 'ShiftLeft', label: '⇧', span: 5, badge: 'Pinsel', combo: '⇧ + Rechtsklick / Strg + ⇧ + Z', description: 'Pinselgröße (←/→) & Härte (↑/↓) plattformübergreifend anpassen (Linux-sicher) · Modifikator für Redo'},
             {code: 'IntlBackslash', label: '<', span: 4},
             {code: 'KeyZ', label: 'Y', span: 4, badge: 'Redo', combo: 'Strg + Y', description: 'Rückgängig gemachte Änderung wiederholen (Redo)'},
             {code: 'KeyX', label: 'X', span: 4},
@@ -71,12 +71,12 @@ export class KeyboardOverlay {
             {code: 'Comma', label: ',', span: 4},
             {code: 'Period', label: '.', span: 4},
             {code: 'Slash', label: '-', span: 4},
-            {code: 'ShiftRight', label: '⇧', span: 11, badge: 'Mod', combo: 'Strg + ⇧ + Z', description: 'Modifikator-Taste für Wiederholen (Redo)'}
+            {code: 'ShiftRight', label: '⇧', span: 11, badge: 'Pinsel', combo: '⇧ + Rechtsklick / Strg + ⇧ + Z', description: 'Pinselgröße (←/→) & Härte (↑/↓) plattformübergreifend anpassen (Linux-sicher) · Modifikator für Redo'}
         ],
         [
             {code: 'ControlLeft', label: 'Strg', span: 6, badge: 'Mod', combo: 'Strg + Z / Y', description: 'Kombiniert mit Z (Rückgängig) oder Y (Wiederholen)'},
             {code: 'MetaLeft', label: '❖', span: 5},
-            {code: 'AltLeft', label: 'Alt', span: 5, badge: 'Pinsel', combo: 'Alt + Rechtsklick ziehen', description: 'Pinselgröße (links/rechts) und Härte/Weichheit (oben/unten) stufenlos auf dem Canvas anpassen'},
+            {code: 'AltLeft', label: 'Alt', span: 5, badge: 'Pinsel', combo: 'Shift / Alt + Rechtsklick ziehen', description: 'Pinselgröße (←/→) und Härte/Weichheit (↑/↓) stufenlos anpassen (unter Linux bevorzugt Shift + Rechtsklick)'},
             {code: 'Space', label: 'Leertaste', span: 28, badge: 'Halten: Hand-Werkzeug', combo: 'Leertaste (halten)', description: 'Temporäres Hand-Werkzeug: Linksklick dreht & Rechtsklick verschiebt die Kamera ohne Objekte zu greifen'},
             {code: 'AltRight', label: 'AltGr', span: 5},
             {code: 'ContextMenu', label: '▤', span: 5},
