@@ -1,7 +1,6 @@
 import {Color, FogExp2, Group, Scene} from 'three';
-import {AssetCatalog} from '../Assets/AssetCatalog.js';
-import {Models} from '../Assets/Models.js';
 import {Resources} from '../Assets/Resources.js';
+import {SceneModelStore} from '../Assets/SceneModelStore.js';
 import {DEFAULT_BACKGROUND_SCENE_COLORS, DEFAULT_TERRAIN, MODEL_PREFIX} from '../Data/Constants.js';
 import {ProjectDocument} from '../Data/ProjectDocument.js';
 import {SceneState} from '../Data/SceneState.js';
@@ -21,12 +20,6 @@ export class EmptyScene {
     viewport = null;
     /** @type {object | null} */
     projectCamera = null;
-    /** @type {WeakSet<object>} */
-    shared = new WeakSet();
-    /** @type {Group | null} */
-    sources = null;
-    /** @type {Record<string, Group> | null} */
-    models = null;
     /** @type {ScatterWorld | null} */
     scatter = null;
     /** @type {Group | null} */
@@ -36,21 +29,12 @@ export class EmptyScene {
     templateId = 'empty';
     templateName = 'Empty';
     terrainType = 'flat';
-    modelUrls = {};
-    /** @type {Record<string, {generator: string, metaUrl: string}>} */
-    proceduralModels = {};
-    /** @type {AssetCatalog} */
-    assetCatalog = new AssetCatalog();
-    /** @type {Map<string, Promise<Group>>} */
-    pendingModels = new Map();
     /** @type {'webgpu' | 'webgl2' | null} */
     renderBackend = null;
     rendererReady = false;
-    templateGeneration = 0;
 
     constructor(host) {
         this.resources = new Resources();
-        this.modelsLoader = new Models();
         this.rendererManager = new Renderer();
         this.lighting = new Lighting();
         this.projectDocument = new ProjectDocument();
@@ -61,6 +45,12 @@ export class EmptyScene {
         this.templateLoader = new TemplateLoader();
 
         this.loading = new AbortController();
+        this.modelStore = new SceneModelStore({
+            projectDocument: this.projectDocument,
+            wind: this.wind,
+            signal: this.loading.signal
+        });
+
         this.scene = new Scene();
         this.fog = new FogExp2();
         this.background = {color: new Color(DEFAULT_BACKGROUND_SCENE_COLORS)};
@@ -74,6 +64,36 @@ export class EmptyScene {
             this.terrainManager.resizeTerrain(mesh, size);
             this.conformToTerrain();
         };
+    }
+
+    /** Shared GPU resources registered across loaded models. */
+    get shared() {
+        return this.modelStore.shared;
+    }
+
+    /** Container holding loaded source model prototypes. */
+    get sources() {
+        return this.modelStore.sources;
+    }
+
+    /** Map of loaded model keys to prototype groups. */
+    get models() {
+        return this.modelStore.models;
+    }
+
+    /** Map of model keys to fetchable URLs. */
+    get modelUrls() {
+        return this.modelStore.modelUrls;
+    }
+
+    /** Map of procedural model descriptors keyed by asset ID. */
+    get proceduralModels() {
+        return this.modelStore.proceduralModels;
+    }
+
+    /** Global lazy-loaded asset catalog instance. */
+    get assetCatalog() {
+        return this.modelStore.assetCatalog;
     }
 
     /**
@@ -131,23 +151,17 @@ export class EmptyScene {
         );
         const validated = this.projectDocument.validateProject(projectDocument, true);
 
-        const [terrain, loadedModels, loadedProcedural] = await Promise.all([
+        const [terrain, loadedModels] = await Promise.all([
             this.templateLoader.createTerrain(terrainType, signal, validated.world.terrain ?? DEFAULT_TERRAIN),
-            this.modelsLoader.loadModels(modelUrls, signal),
-            this.loadProceduralModels(proceduralModels, signal)
+            this.modelStore.loadTemplateModels(modelUrls, proceduralModels, signal)
         ]);
 
         if (signal.aborted || !isCurrent()) {
-            this.resources.disposeObjects(terrain.parent, loadedModels.sources, loadedProcedural.sources);
+            this.resources.disposeObjects(terrain.parent, loadedModels.sources);
             if (signal.aborted) {
                 signal.throwIfAborted();
             }
             return null;
-        }
-
-        for (const [key, model] of Object.entries(loadedProcedural.models)) {
-            loadedModels.sources.add(model);
-            loadedModels.models[key] = model;
         }
 
         this.clearTemplateResources();
@@ -155,20 +169,10 @@ export class EmptyScene {
         this.templateId = manifest.id ?? templateId;
         this.templateName = manifest.name ?? templateId;
         this.terrainType = terrainType;
-        this.modelUrls = {
-            ...modelUrls,
-            ...Object.fromEntries(
-                Object.entries(proceduralModels ?? {}).map(([key, entry]) => [key, entry.metaUrl ?? null])
-            )
-        };
-        this.proceduralModels = {...(proceduralModels ?? {})};
         this.terrain = terrain;
         this.scene.add(terrain.parent);
 
-        this.sources = loadedModels.sources;
-        this.models = loadedModels.models;
-        this.shared = this.resources.sharedResources(loadedModels.sources);
-        this.projectDocument.registerModelKeys(Object.keys(this.models));
+        this.modelStore.installTemplateModels(loadedModels, modelUrls, proceduralModels);
 
         if (Object.keys(this.models).length > 0) {
             this.ensurePropsGroup();
@@ -199,130 +203,11 @@ export class EmptyScene {
      * Loads a single model asset on demand and registers its shared resources for placement and export.
      * @param {string} assetId Unique asset identifier.
      * @param {string} [url] Optional explicit URL; resolved from the global AssetCatalog when omitted.
-     * @param {AbortSignal} [signal=this.loading.signal] Signal that cancels the request on scene disposal.
+     * @param {AbortSignal} [signal=this.loading.signal] Cancellation signal.
      * @returns {Promise<Group>}
      */
-    async ensureModel(assetId, url, signal = this.loading.signal) {
-        if (this.models?.[assetId]) {
-            return this.models[assetId];
-        }
-        if (this.pendingModels.has(assetId)) {
-            return this.pendingModels.get(assetId);
-        }
-
-        const generation = this.templateGeneration;
-        const loadTask = (async () => {
-            let catalogAsset = this.assetCatalog.getAsset(assetId);
-            if (!catalogAsset && (!url || !this.assetCatalog.loaded)) {
-                await this.assetCatalog.load(signal);
-                this.projectDocument.registerModelKeys(this.assetCatalog.getModelAssets().map((entry) => entry.id));
-                catalogAsset = this.assetCatalog.getAsset(assetId);
-            }
-            const resolvedUrl = url ?? catalogAsset?.url ?? null;
-            if (!resolvedUrl && catalogAsset?.kind !== 'procedural') {
-                throw new Error(`Unbekanntes Modell-Asset: ${assetId}`);
-            }
-
-            const model = catalogAsset?.kind === 'procedural'
-                ? await this.loadProceduralModel(catalogAsset, resolvedUrl, signal)
-                : await this.modelsLoader.loadSingleModel(resolvedUrl, signal);
-            if (signal.aborted || generation !== this.templateGeneration) {
-                this.resources.disposeObjects(model);
-                signal.throwIfAborted();
-                throw new Error('Vorlage wurde während des Modell-Ladens gewechselt.');
-            }
-
-            if (!this.sources) {
-                this.sources = new Group();
-            }
-            if (!this.models) {
-                this.models = {};
-            }
-            this.sources.add(model);
-            this.models[assetId] = model;
-            this.resources.sharedResources(model, this.shared);
-            this.modelUrls[assetId] = resolvedUrl;
-            if (catalogAsset?.kind === 'procedural') {
-                this.proceduralModels[assetId] = {
-                    generator: catalogAsset.generator ?? assetId,
-                    metaUrl: resolvedUrl
-                };
-            }
-            this.projectDocument.registerModelKeys([assetId]);
-            return model;
-        })();
-
-        this.pendingModels.set(assetId, loadTask);
-        try {
-            return await loadTask;
-        } finally {
-            if (this.pendingModels.get(assetId) === loadTask) {
-                this.pendingModels.delete(assetId);
-            }
-        }
-    }
-
-    /**
-     * Loads a map of procedural template models in parallel and groups them for disposal.
-     * @param {Record<string, {generator: string, metaUrl: string}>} proceduralModels Procedural model entries from template.json.
-     * @param {AbortSignal} signal Cancels downloads on scene disposal.
-     * @returns {Promise<{models: Record<string, Group>, sources: Group}>}
-     */
-    async loadProceduralModels(proceduralModels, signal) {
-        const entries = Object.entries(proceduralModels ?? {});
-        const sources = new Group();
-        const models = {};
-        if (entries.length === 0) {
-            return {models, sources};
-        }
-
-        const results = await Promise.allSettled(entries.map(async ([key, {generator, metaUrl}]) => {
-            const model = await this.loadProceduralModel({id: key, generator}, metaUrl, signal);
-            sources.add(model);
-            models[key] = model;
-        }));
-        const failure = results.find((result) => result.status === 'rejected');
-        if (signal.aborted || failure) {
-            this.resources.disposeObjects(sources);
-            signal.throwIfAborted();
-            throw failure.reason;
-        }
-
-        return {models, sources};
-    }
-
-    /**
-     * Dynamically loads a procedural 3D model generator and reconstructs its Three.js scene group.
-     * @param {import('../Assets/AssetCatalog.js').AssetEntry} asset Catalog entry with generator metadata.
-     * @param {string} metaUrl Resolved metadata URL for the procedural asset.
-     * @param {AbortSignal} signal Cancels downloads on scene disposal.
-     * @returns {Promise<Group>}
-     */
-    async loadProceduralModel(asset, metaUrl, signal) {
-        if (asset.generator === 'treea') {
-            const {TreeAReconstruction} = await import('../Procedural/TreeA/TreeAReconstruction.js');
-            signal.throwIfAborted();
-            return new TreeAReconstruction().load(metaUrl, signal);
-        }
-        if (asset.generator === 'grass-patch' || asset.generator === 'grass-blade') {
-            const {MeadowGrass} = await import('../Procedural/MeadowGrass/MeadowGrass.js');
-            signal.throwIfAborted();
-            this.meadowGrassModule = MeadowGrass;
-            const generator = new MeadowGrass();
-            return asset.generator === 'grass-patch'
-                ? generator.createPatchGroup(this.wind)
-                : generator.createBladeGroup(this.wind);
-        }
-        if (asset.generator?.startsWith('grass-hq-')) {
-            const [{HighQualityGrass}, {MeadowGrass}] = await Promise.all([
-                import('../Procedural/MeadowGrass/HighQualityGrass.js'),
-                import('../Procedural/MeadowGrass/MeadowGrass.js')
-            ]);
-            signal.throwIfAborted();
-            this.meadowGrassModule = MeadowGrass;
-            return new HighQualityGrass().createPatchGroup(this.wind, {preset: asset.generator.slice('grass-hq-'.length)});
-        }
-        throw new Error(`Unbekannter prozeduraler Modell-Generator: ${asset.generator ?? asset.id}`);
+    ensureModel(assetId, url, signal = this.loading.signal) {
+        return this.modelStore.ensureModel(assetId, url, signal);
     }
 
     /**
@@ -330,32 +215,15 @@ export class EmptyScene {
      * @returns {string[]}
      */
     getUsedModelKeys() {
-        const used = new Set();
-        if (this.props) {
-            for (const child of this.props.children) {
-                if (typeof child.userData?.projectAsset === 'string') {
-                    used.add(child.userData.projectAsset);
-                }
-            }
-        }
-        if (this.scatter && Object.hasOwn(this.modelUrls, 'grass')) {
-            used.add('grass');
-        }
-        return [...used];
+        return this.modelStore.getUsedModelKeys(this.props, this.scatter);
     }
 
     /**
      * Returns a map of asset keys to fetchable URLs restricted to models used in the active scene.
-     * @returns {Record<string, string>}
+     * @returns {Record<string, string | null>}
      */
     getUsedModelUrls() {
-        const urls = {};
-        for (const key of this.getUsedModelKeys()) {
-            if (Object.hasOwn(this.modelUrls, key)) {
-                urls[key] = this.modelUrls[key];
-            }
-        }
-        return urls;
+        return this.modelStore.getUsedModelUrls(this.props, this.scatter);
     }
 
     /**
@@ -501,12 +369,12 @@ export class EmptyScene {
         if (!hasConforming) {
             return;
         }
-        if (this.meadowGrassModule) {
-            this.meadowGrassModule.conformObjectToTerrain(target, this.terrain, this.shared);
+        if (this.modelStore.meadowGrassModule) {
+            this.modelStore.meadowGrassModule.conformObjectToTerrain(target, this.terrain, this.shared);
             return;
         }
         void import('../Procedural/MeadowGrass/MeadowGrass.js').then(({MeadowGrass}) => {
-            this.meadowGrassModule = MeadowGrass;
+            this.modelStore.meadowGrassModule = MeadowGrass;
             if (!this.loading.signal.aborted && this.terrain) {
                 MeadowGrass.conformObjectToTerrain(target, this.terrain, this.shared);
             }
@@ -523,6 +391,19 @@ export class EmptyScene {
             return;
         }
         await this.terrainMaterialCatalog.applyPreset(this.terrain, presetId, this.loading.signal);
+        this.markShadowsDirty();
+    }
+
+    /**
+     * Restores a serialized PBR terrain preset, shader/splat tuning config, and optional hand-painted splat mask.
+     * @param {{presetId?: string, config?: object, splatDataUrl?: string, splatMapUrl?: string} | null} state Saved state.
+     * @returns {Promise<void>}
+     */
+    async restoreTerrainMaterial(state) {
+        if (!this.terrain || !state) {
+            return;
+        }
+        await this.terrainMaterialCatalog.restoreMaterial(this.terrain, state, this.loading.signal);
         this.markShadowsDirty();
     }
 
@@ -557,8 +438,6 @@ export class EmptyScene {
      * Disposes previous template terrain, scatter batches, models, and resets default scene environment & lights.
      */
     clearTemplateResources() {
-        this.templateGeneration += 1;
-        this.pendingModels.clear();
         this.wind.reset();
         this.scatter?.dispose();
         this.scatter = null;
@@ -575,13 +454,7 @@ export class EmptyScene {
             this.props = null;
         }
 
-        if (this.sources) {
-            this.resources.disposeObjects(this.sources);
-            this.sources = null;
-        }
-        this.models = null;
-        this.proceduralModels = {};
-        this.shared = new WeakSet();
+        this.modelStore.clear();
 
         if (this.lights) {
             this.lights.removeFromParent();
@@ -637,8 +510,8 @@ export class EmptyScene {
         this.loading.abort();
         this.scatter?.dispose();
         this.resources.disposeObjects(this.scene, this.sources);
-        this.sources = null;
-        this.models = null;
+        this.modelStore.sources = null;
+        this.modelStore.models = null;
         if (wasReady) {
             this.renderer?.dispose();
         }

@@ -1,4 +1,5 @@
 import {ProjectDocument} from '../Data/ProjectDocument.js';
+import {TerrainMaterialCatalog} from '../Terrain/TerrainMaterialCatalog.js';
 import {ZipArchive} from './ZipArchive.js';
 
 export class TemplateExporter {
@@ -56,6 +57,22 @@ export class TemplateExporter {
         if (snapshot.placements) {
             scenesManifest.placements = 'Scenes/placements.json';
             zip.addJson('Scenes/placements.json', snapshot.placements);
+        }
+
+        const terrainMaterial = TerrainMaterialCatalog.snapshotMaterial(scene.terrain, {includeSplatDataUrl: false});
+        if (terrainMaterial) {
+            const terrainController = TerrainMaterialCatalog.getController(scene.terrain);
+            if (terrainController?.splatPainted) {
+                signal.throwIfAborted();
+                const splatBlob = await TerrainMaterialCatalog.exportSplatBlob(scene.terrain);
+                signal.throwIfAborted();
+                if (splatBlob) {
+                    await zip.addBinary('Terrain/splatMap.png', splatBlob);
+                    terrainMaterial.splatMap = 'Terrain/splatMap.png';
+                }
+            }
+            scenesManifest.terrainMaterial = 'Scenes/terrainMaterial.json';
+            zip.addJson('Scenes/terrainMaterial.json', terrainMaterial);
         }
 
         if (scene.assetCatalog && !scene.assetCatalog.loaded) {

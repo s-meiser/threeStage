@@ -15,7 +15,7 @@ const CHANNEL_TARGETS = {
 export class TerrainBrush {
     static MAX_SNAPSHOTS = 45;
 
-    /** @type {WeakMap<import('three').Mesh, {revision: number, snapshots: Map<number, Uint8ClampedArray>, imageData: ImageData | null}>} */
+    /** @type {WeakMap<import('three').Mesh, {splatMap: object, splatVersion: number, revision: number, snapshots: Map<number, {pixels: Uint8ClampedArray, painted: boolean}>, imageData: ImageData | null}>} */
     static historyStore = new WeakMap();
 
     invTerrain = new Matrix4();
@@ -34,13 +34,18 @@ export class TerrainBrush {
             return null;
         }
         let store = TerrainBrush.historyStore.get(terrain);
-        if (!store || store.splatMap !== controller.splatMap) {
+        const splatVersion = controller.splatVersion ?? 1;
+        if (!store || store.splatMap !== controller.splatMap || store.splatVersion !== splatVersion) {
             const ctx = canvas.getContext('2d', {willReadFrequently: true});
             const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
             store = {
                 splatMap: controller.splatMap,
+                splatVersion,
                 revision: 1,
-                snapshots: new Map([[1, new Uint8ClampedArray(imageData.data)]]),
+                snapshots: new Map([[1, {
+                    pixels: new Uint8ClampedArray(imageData.data),
+                    painted: Boolean(controller.splatPainted)
+                }]]),
                 imageData
             };
             TerrainBrush.historyStore.set(terrain, store);
@@ -64,7 +69,10 @@ export class TerrainBrush {
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         store.imageData = imageData;
         store.revision += 1;
-        store.snapshots.set(store.revision, new Uint8ClampedArray(imageData.data));
+        store.snapshots.set(store.revision, {
+            pixels: new Uint8ClampedArray(imageData.data),
+            painted: Boolean(controller.splatPainted)
+        });
         while (store.snapshots.size > TerrainBrush.MAX_SNAPSHOTS) {
             const oldestKey = store.snapshots.keys().next().value;
             store.snapshots.delete(oldestKey);
@@ -98,16 +106,17 @@ export class TerrainBrush {
         const controller = TerrainMaterialCatalog.getController(terrain);
         const canvas = controller?.splatMap?.image;
         const store = TerrainBrush.historyStore.get(terrain);
-        const pixels = store?.snapshots.get(revision);
-        if (!canvas || !pixels || store.revision === revision) {
+        const entry = store?.snapshots.get(revision);
+        if (!canvas || !entry || store.revision === revision) {
             return false;
         }
         const ctx = canvas.getContext('2d', {willReadFrequently: true});
         const imageData = ctx.createImageData(canvas.width, canvas.height);
-        imageData.data.set(pixels);
+        imageData.data.set(entry.pixels);
         ctx.putImageData(imageData, 0, 0);
         store.imageData = imageData;
         store.revision = revision;
+        controller.splatPainted = entry.painted;
         controller.splatMap.needsUpdate = true;
         return true;
     }
@@ -212,6 +221,7 @@ export class TerrainBrush {
         }
 
         if (touched) {
+            controller.splatPainted = true;
             if (x0 < dirty.x0) {
                 dirty.x0 = x0;
             }

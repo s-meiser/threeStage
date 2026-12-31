@@ -580,6 +580,8 @@ export class TerrainMaterialCatalog {
             presetLabel: preset.label ?? presetId,
             splatMode,
             transparentBase,
+            splatPainted: false,
+            splatVersion: 1,
             layerLabels: {
                 ground: preset.layers.ground.label ?? 'Waldboden',
                 trail: preset.layers.trail.label ?? 'Waldweg',
@@ -610,6 +612,8 @@ export class TerrainMaterialCatalog {
                 const updated = this.buildSplatForMode(splatMode, currentSize, config.splat, centerZ);
                 splatMap.image = updated.image;
                 splatMap.needsUpdate = true;
+                controller.splatPainted = false;
+                controller.splatVersion += 1;
                 updated.dispose();
             },
             setWireframeUnderlay: (enabled) => {
@@ -683,6 +687,150 @@ export class TerrainMaterialCatalog {
         terrain.material = material;
         TerrainMaterialCatalog.registerController(terrain, controller);
         disposePrevious();
+    }
+
+    /**
+     * Encodes the active PBR terrain splat canvas as a lossless PNG data URL.
+     * @param {import('three').Mesh | null | undefined} terrain Active terrain mesh.
+     * @returns {string | null}
+     */
+    static exportSplatDataUrl(terrain) {
+        const canvas = TerrainMaterialCatalog.getController(terrain)?.splatMap?.image;
+        if (!canvas || typeof canvas.toDataURL !== 'function') {
+            return null;
+        }
+        return canvas.toDataURL('image/png');
+    }
+
+    /**
+     * Encodes the active PBR terrain splat canvas as a lossless PNG Blob for ZIP archiving.
+     * @param {import('three').Mesh | null | undefined} terrain Active terrain mesh.
+     * @returns {Promise<Blob | null>}
+     */
+    static exportSplatBlob(terrain) {
+        const canvas = TerrainMaterialCatalog.getController(terrain)?.splatMap?.image;
+        if (!canvas || typeof canvas.toBlob !== 'function') {
+            return Promise.resolve(null);
+        }
+        return new Promise((resolve) => {
+            canvas.toBlob((blob) => resolve(blob), 'image/png');
+        });
+    }
+
+    /**
+     * Loads a lossless PNG splat mask from a data URL or fetchable URL onto the terrain's live splat canvas.
+     * @param {import('three').Mesh | null | undefined} terrain Active terrain mesh.
+     * @param {string} url PNG data URL or asset URL.
+     * @param {AbortSignal} [signal] Optional cancellation signal.
+     * @returns {Promise<boolean>} True when pixels were applied.
+     */
+    static async restoreSplatFromUrl(terrain, url, signal) {
+        const controller = TerrainMaterialCatalog.getController(terrain);
+        const canvas = controller?.splatMap?.image;
+        if (!controller || !canvas || typeof canvas.getContext !== 'function' || !url) {
+            return false;
+        }
+        signal?.throwIfAborted();
+        const image = await new Promise((resolve, reject) => {
+            const img = new Image();
+            const onAbort = () => {
+                img.src = '';
+                reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+            };
+            if (signal) {
+                signal.addEventListener('abort', onAbort, {once: true});
+            }
+            img.onload = () => {
+                signal?.removeEventListener('abort', onAbort);
+                resolve(img);
+            };
+            img.onerror = () => {
+                signal?.removeEventListener('abort', onAbort);
+                reject(new Error('Gespeicherte Terrain-Splat-Maske konnte nicht geladen werden.'));
+            };
+            img.src = url;
+        });
+        signal?.throwIfAborted();
+        const ctx = canvas.getContext('2d', {willReadFrequently: true});
+        const previousOp = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'copy';
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        ctx.globalCompositeOperation = previousOp;
+        controller.splatMap.needsUpdate = true;
+        controller.splatPainted = true;
+        controller.splatVersion += 1;
+        return true;
+    }
+
+    /**
+     * Serializes the active PBR terrain material preset, shader/splat config, and optional painted splat PNG.
+     * @param {import('three').Mesh | null | undefined} terrain Active terrain mesh.
+     * @param {{includeSplatDataUrl?: boolean}} [options] Serialization options.
+     * @returns {{presetId: string, config: object, splatDataUrl?: string} | null}
+     */
+    static snapshotMaterial(terrain, {includeSplatDataUrl = false} = {}) {
+        const controller = TerrainMaterialCatalog.getController(terrain);
+        if (!controller) {
+            return null;
+        }
+        const snapshot = {
+            presetId: controller.presetId,
+            config: structuredClone(controller.config)
+        };
+        if (includeSplatDataUrl && controller.splatPainted) {
+            const dataUrl = TerrainMaterialCatalog.exportSplatDataUrl(terrain);
+            if (dataUrl) {
+                snapshot.splatDataUrl = dataUrl;
+            }
+        }
+        return snapshot;
+    }
+
+    /**
+     * Restores a serialized PBR terrain preset, its live shader/splat config, and any hand-painted splat mask.
+     * @param {import('three').Mesh | null | undefined} terrain Active terrain mesh.
+     * @param {{presetId?: string, config?: object, splatDataUrl?: string, splatMapUrl?: string} | null} state Saved material state.
+     * @param {AbortSignal} [signal] Optional cancellation signal.
+     * @returns {Promise<boolean>}
+     */
+    async restoreMaterial(terrain, state, signal) {
+        if (!terrain || !state || typeof state !== 'object') {
+            return false;
+        }
+        if (typeof state.presetId === 'string' && state.presetId.trim().length > 0) {
+            const currentId = TerrainMaterialCatalog.getController(terrain)?.presetId ?? 'default';
+            if (currentId !== state.presetId) {
+                await this.applyPreset(terrain, state.presetId, signal);
+            }
+        }
+        signal?.throwIfAborted();
+        const controller = TerrainMaterialCatalog.getController(terrain);
+        if (!controller) {
+            return false;
+        }
+        if (state.config && typeof state.config === 'object') {
+            if (state.config.shader && typeof state.config.shader === 'object') {
+                Object.assign(controller.config.shader, state.config.shader);
+            }
+            if (state.config.splat && typeof state.config.splat === 'object') {
+                Object.assign(controller.config.splat, state.config.splat);
+            }
+            if (state.config.tileScales && typeof state.config.tileScales === 'object') {
+                Object.assign(controller.config.tileScales, state.config.tileScales);
+            }
+            controller.syncShaderUniforms();
+            if (typeof state.config.wireframeUnderlay === 'boolean') {
+                controller.setWireframeUnderlay?.(state.config.wireframeUnderlay);
+            }
+        }
+
+        const splatSource = state.splatDataUrl ?? state.splatMapUrl ?? null;
+        if (typeof splatSource === 'string' && splatSource.length > 0) {
+            await TerrainMaterialCatalog.restoreSplatFromUrl(terrain, splatSource, signal);
+        } else if (controller.splatMode === 'procedural' && state.config?.splat) {
+            controller.rebuildSplat();
+        }
+        return true;
     }
 
 }

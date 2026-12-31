@@ -63,12 +63,22 @@ export class TemplateLoader {
             placements: loadedScenes.placements ?? null
         };
 
-        const editorData = (loadedScenes.groups || loadedScenes.markers || loadedScenes.terrainOperations)
+        const terrainMaterial = loadedScenes.terrainMaterial
+            ? {
+                ...loadedScenes.terrainMaterial,
+                ...(loadedScenes.terrainMaterial.splatMap
+                    ? {splatMapUrl: new URL(loadedScenes.terrainMaterial.splatMap, manifestUrl).href}
+                    : {})
+            }
+            : null;
+
+        const editorData = (loadedScenes.groups || loadedScenes.markers || loadedScenes.terrainOperations || terrainMaterial)
             ? {
                 version: 1,
                 groups: loadedScenes.groups ?? [],
                 objects: loadedScenes.markers ?? [],
-                terrain: loadedScenes.terrainOperations ?? []
+                terrain: loadedScenes.terrainOperations ?? [],
+                ...(terrainMaterial ? {terrainMaterial} : {})
             }
             : undefined;
 

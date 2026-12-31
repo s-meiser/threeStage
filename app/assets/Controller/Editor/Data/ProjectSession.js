@@ -1,0 +1,458 @@
+import {
+    HISTORY_LIMIT,
+    LEGACY_CAMERA_FORMAT,
+    PLACEMENT_FORMAT,
+    PROJECT_FILE,
+    SCENE_ID,
+    TEMP_PROJECT_STORAGE_KEY
+} from './Constants.js';
+import {HistoryManager} from './HistoryManager.js';
+import {ProjectDocument} from './ProjectDocument.js';
+import {SceneState} from './SceneState.js';
+import {ProjectFiles} from '../Files/ProjectFiles.js';
+import {Terrain} from '../Terrain/Terrain.js';
+import {TerrainMaterialCatalog} from '../Terrain/TerrainMaterialCatalog.js';
+
+/**
+ * Manages project persistence (temporary autosave, JSON save/open, ZIP/GLB exports),
+ * terrain/editor section hydration (including hand-painted splat maps), and undo/redo history.
+ */
+export class ProjectSession {
+    projectDocument = new ProjectDocument();
+    sceneState = new SceneState();
+    projectFiles = new ProjectFiles();
+    terrainManager = new Terrain();
+    history = new HistoryManager(HISTORY_LIMIT);
+    historyReady = false;
+    isRestoringHistory = false;
+    /** @type {File | null} */
+    openRequest = null;
+
+    /**
+     * @param {object} options Live editor collaborators and UI hooks.
+     * @param {() => import('../Scenes/EmptyScene.js').EmptyScene} options.getScene Returns active scene.
+     * @param {() => import('three/addons/controls/OrbitControls.js').OrbitControls} options.getControls Returns orbit controls.
+     * @param {() => import('../Panels/CameraPanel.js').CameraPanel} options.getCameraPanel Returns camera inspector.
+     * @param {() => import('./SceneGroups.js').SceneGroups | null} options.getGroups Returns custom groups store.
+     * @param {import('./SceneObjects.js').SceneObjects} options.objects Waypoint markers store.
+     * @param {import('../Terrain/TerrainOperations.js').TerrainOperations} options.terrainOperations Terrain operations store.
+     * @param {() => import('../UI/WorkspaceManager.js').WorkspaceManager | null} options.getWorkspace Returns workspace manager.
+     * @param {() => import('../Controls/PlacementControls.js').PlacementControls | null} options.getPlacement Returns placement controls.
+     * @param {() => import('../UI/MenuBar.js').MenuBar | null} options.getMenuBar Returns menu bar for status notifications.
+     * @param {() => void} options.onUpdateMarkers Syncs markers after state restoration.
+     * @param {() => void} options.onRedraw Marks shadows dirty and schedules a render frame.
+     */
+    constructor({
+        getScene,
+        getControls,
+        getCameraPanel,
+        getGroups,
+        objects,
+        terrainOperations,
+        getWorkspace,
+        getPlacement,
+        getMenuBar,
+        onUpdateMarkers,
+        onRedraw
+    }) {
+        this.getScene = getScene;
+        this.getControls = getControls;
+        this.getCameraPanel = getCameraPanel;
+        this.getGroups = getGroups;
+        this.objects = objects;
+        this.terrainOperations = terrainOperations;
+        this.getWorkspace = getWorkspace;
+        this.getPlacement = getPlacement;
+        this.getMenuBar = getMenuBar;
+        this.onUpdateMarkers = onUpdateMarkers;
+        this.onRedraw = onRedraw;
+    }
+
+    /**
+     * Reads a temporarily saved project from localStorage if available and valid.
+     * @returns {object | null}
+     */
+    readTemporaryProject() {
+        try {
+            const raw = localStorage.getItem(TEMP_PROJECT_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch {
+            localStorage.removeItem(TEMP_PROJECT_STORAGE_KEY);
+            return null;
+        }
+    }
+
+    /**
+     * Removes any temporarily saved project snapshot from localStorage.
+     */
+    clearTemporaryProject() {
+        localStorage.removeItem(TEMP_PROJECT_STORAGE_KEY);
+    }
+
+    /**
+     * Builds the serializable `editor` section including groups, markers, terrain operations,
+     * and active PBR terrain material/splat data.
+     * @param {{includeSplatDataUrl?: boolean}} [options] Whether to embed painted splat PNGs as data URLs.
+     * @returns {object}
+     */
+    buildEditorSection({includeSplatDataUrl = true} = {}) {
+        const scene = this.getScene();
+        const terrainMaterial = TerrainMaterialCatalog.snapshotMaterial(scene?.terrain, {includeSplatDataUrl});
+        return {
+            ...this.objects.toDocument(),
+            groups: this.getGroups()?.toDocument() ?? [],
+            terrain: this.terrainOperations.toDocument(),
+            ...(terrainMaterial ? {terrainMaterial} : {})
+        };
+    }
+
+    /**
+     * Saves the current project snapshot (including any hand-painted splat mask) temporarily in localStorage.
+     * @returns {string}
+     */
+    saveTemporaryProject() {
+        const scene = this.getScene();
+        const controls = this.getControls();
+        const cameraPanel = this.getCameraPanel();
+        const document = this.projectDocument.snapshotProject(
+            scene,
+            controls.target,
+            cameraPanel.projectionOverrides
+        );
+        document.templateId = scene.templateId;
+        document.editor = this.buildEditorSection({includeSplatDataUrl: true});
+        localStorage.setItem(TEMP_PROJECT_STORAGE_KEY, JSON.stringify(document));
+        return 'Projekt temporär gespeichert.';
+    }
+
+    /**
+     * Downloads the editable scene, current camera, and painted terrain splat mask as one JSON project.
+     */
+    saveProject() {
+        const scene = this.getScene();
+        const controls = this.getControls();
+        const cameraPanel = this.getCameraPanel();
+        const document = this.projectDocument.snapshotProject(
+            scene,
+            controls.target,
+            cameraPanel.projectionOverrides
+        );
+        document.editor = this.buildEditorSection({includeSplatDataUrl: true});
+        this.projectFiles.downloadJson(document, PROJECT_FILE);
+    }
+
+    /**
+     * Exports the current project, modular JSONs, used GLB models, and optional painted splat mask as a ZIP archive.
+     * @param {HTMLButtonElement} button Trigger button disabled while packaging.
+     * @param {AbortSignal} signal Cancels the export if the editor closes.
+     * @param {'web' | 'hq'} [quality='web'] Export quality preset ('web' or 'hq').
+     * @returns {Promise<string>}
+     */
+    async exportProjectZip(button, signal, quality = 'web') {
+        button.disabled = true;
+        try {
+            const scene = this.getScene();
+            const controls = this.getControls();
+            const cameraPanel = this.getCameraPanel();
+            const {TemplateExporter} = await import('../Files/TemplateExporter.js');
+            signal.throwIfAborted();
+            const zipBlob = await new TemplateExporter().exportZip({
+                scene,
+                target: controls.target,
+                projectionOverrides: cameraPanel.projectionOverrides,
+                groups: this.getGroups(),
+                objects: this.objects,
+                terrainOperations: this.terrainOperations,
+                signal,
+                quality
+            });
+            signal.throwIfAborted();
+            const slug = (scene.templateId || 'projekt').replace(/[^a-z0-9_-]+/gi, '-').toLowerCase();
+            const suffix = quality === 'hq' ? 'hq-archiv' : 'web-vorlage';
+            this.projectFiles.downloadBlob(zipBlob, `${slug}-${suffix}.zip`);
+            return quality === 'hq'
+                ? 'Projekt als HQ-Archiv (ZIP) exportiert.'
+                : 'Projekt als Web-Vorlage (ZIP) exportiert.';
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    /**
+     * Downloads the terrain mesh and its textures from the active project as a standalone GLB.
+     * @param {HTMLButtonElement} button Trigger button disabled during export.
+     * @param {AbortSignal} signal Cancels export on disposal.
+     * @returns {Promise<string>}
+     */
+    async saveTerrain(button, signal) {
+        button.disabled = true;
+        try {
+            const {TerrainExport} = await import('../Files/TerrainExport.js');
+            signal.throwIfAborted();
+            const file = await new TerrainExport().exportTerrain(this.getScene().terrain);
+            signal.throwIfAborted();
+            this.projectFiles.downloadBlob(file, 'terrain.glb');
+            return 'Gelände als GLB exportiert.';
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    /**
+     * Applies the saved editor camera pose after the world and controls are ready.
+     */
+    restoreProjectCamera() {
+        const scene = this.getScene();
+        const camera = scene?.projectCamera;
+        if (camera) {
+            this.getCameraPanel()?.restore(camera, this.projectDocument.cameraOverrides(camera));
+        }
+    }
+
+    /**
+     * Applies serialized groups, markers, terrain operations, and optional PBR terrain material/splat data.
+     * @param {object} editorSection Serialized editor payload.
+     * @param {() => boolean} [isCurrent] Optional guard for async terrain material restoration.
+     * @returns {Promise<void>}
+     */
+    async applyEditorSection(editorSection, isCurrent = () => true) {
+        const scene = this.getScene();
+        const groups = this.getGroups()?.readSceneGroups(editorSection) ?? [];
+        const records = this.objects.readSceneObjects(editorSection);
+        const terrainOperations = this.terrainOperations.readTerrainOperations(editorSection);
+
+        this.getGroups()?.replace(groups);
+        this.objects.replace(records);
+        this.terrainOperations.replace(terrainOperations);
+        if (scene.terrain) {
+            this.terrainManager.updateTerrain(scene.terrain, this.terrainOperations.records.values());
+            scene.conformToTerrain();
+            if (editorSection?.terrainMaterial && isCurrent()) {
+                await scene.restoreTerrainMaterial(editorSection.terrainMaterial);
+            }
+        }
+        if (isCurrent()) {
+            this.onUpdateMarkers();
+        }
+    }
+
+    /**
+     * Applies a full project JSON document and its editor section (including PBR preset & splat mask).
+     * @param {object} data Parsed project document.
+     * @param {() => boolean} isCurrent Guard returning false when superseded by another load.
+     * @returns {Promise<boolean>}
+     */
+    async applyImportedDocument(data, isCurrent) {
+        const scene = this.getScene();
+        const groups = this.getGroups()?.readSceneGroups(data?.editor) ?? [];
+        const records = this.objects.readSceneObjects(data?.editor);
+        const terrainOperations = this.terrainOperations.readTerrainOperations(data?.editor);
+        const terrainMaterial = data?.editor?.terrainMaterial ?? null;
+
+        if (terrainMaterial?.presetId && scene.terrain) {
+            const currentPreset = TerrainMaterialCatalog.getController(scene.terrain)?.presetId ?? 'default';
+            if (currentPreset !== terrainMaterial.presetId) {
+                await scene.applyTerrainMaterialPreset(terrainMaterial.presetId);
+                if (!isCurrent()) {
+                    return false;
+                }
+            }
+        }
+
+        if (await scene.applyProject(data, isCurrent)) {
+            this.getGroups()?.replace(groups);
+            this.objects.replace(records);
+            this.terrainOperations.replace(terrainOperations);
+            if (scene.terrain) {
+                this.terrainManager.updateTerrain(scene.terrain, this.terrainOperations.records.values());
+                scene.conformToTerrain();
+                if (terrainMaterial) {
+                    await scene.restoreTerrainMaterial(terrainMaterial);
+                    if (!isCurrent()) {
+                        return false;
+                    }
+                }
+            }
+            this.onUpdateMarkers();
+            this.restoreProjectCamera();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Opens a project or an earlier camera or placement file through the same file chooser.
+     * @param {HTMLInputElement} input File input element.
+     * @param {AbortSignal} signal Cancellation signal.
+     * @returns {Promise<string | undefined>}
+     */
+    async openProject(input, signal) {
+        const [file] = input.files;
+        input.value = '';
+        if (!file) {
+            return;
+        }
+
+        this.openRequest = file;
+        const source = await file.text();
+        const isCurrent = () => !signal.aborted && this.openRequest === file;
+        if (!isCurrent()) {
+            return;
+        }
+        const data = this.projectFiles.parseJson(source);
+        if (data?.format === LEGACY_CAMERA_FORMAT) {
+            this.getCameraPanel()?.restore(this.projectFiles.readLegacyCamera(data, SCENE_ID));
+            return 'Kameraeinstellungen importiert.';
+        }
+        if (data?.format === PLACEMENT_FORMAT) {
+            const scene = this.getScene();
+            if (scene.scatter && await scene.scatter.replace(data, isCurrent)) {
+                return 'Platzierungen importiert.';
+            }
+            return;
+        }
+        if (await this.applyImportedDocument(data, isCurrent)) {
+            return 'Projekt geöffnet.';
+        }
+    }
+
+    /**
+     * Captures the current undoable scene and editor state (excluding camera orbit pose).
+     * @returns {object}
+     */
+    captureHistorySnapshot() {
+        const scene = this.getScene();
+        return {
+            world: this.sceneState.snapshotScene(scene),
+            placements: scene.scatter ? scene.scatter.toDocument() : null,
+            splatRevision: this.getPlacement()?.terrainBrush.getRevision(scene.terrain) ?? null,
+            editor: {
+                ...this.objects.toDocument(),
+                groups: this.getGroups()?.toDocument() ?? [],
+                terrain: this.terrainOperations.toDocument()
+            }
+        };
+    }
+
+    /**
+     * Initializes or resets the undo/redo stack to the current scene state.
+     */
+    resetHistory() {
+        this.historyReady = true;
+        this.history.reset(this.captureHistorySnapshot());
+    }
+
+    /**
+     * Pushes the current scene state onto the undo stack when not restoring or mid-drag.
+     */
+    recordHistory() {
+        if (!this.historyReady || this.isRestoringHistory || this.getPlacement()?.drag || !this.getScene()?.terrain) {
+            return;
+        }
+        this.history.push(this.captureHistorySnapshot());
+    }
+
+    /**
+     * Handles global Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z shortcuts outside editable text inputs.
+     * @param {KeyboardEvent} event Window keydown event.
+     */
+    handleHistoryShortcut = (event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+            return;
+        }
+        const target = event.target;
+        if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable]')) {
+            return;
+        }
+        const key = event.key.toLowerCase();
+        if (key === 'z' && !event.shiftKey) {
+            event.preventDefault();
+            void this.undo().then((message) => {
+                if (message) {
+                    this.getMenuBar()?.showStatus(message);
+                }
+            });
+        } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+            event.preventDefault();
+            void this.redo().then((message) => {
+                if (message) {
+                    this.getMenuBar()?.showStatus(message);
+                }
+            });
+        }
+    };
+
+    /**
+     * Undoes the most recent scene or editor change.
+     * @returns {Promise<string | undefined>}
+     */
+    async undo() {
+        const snapshot = this.history.undo();
+        if (!snapshot) {
+            return undefined;
+        }
+        await this.restoreHistorySnapshot(snapshot);
+        return 'Änderung rückgängig gemacht.';
+    }
+
+    /**
+     * Re-applies the next undone scene or editor change.
+     * @returns {Promise<string | undefined>}
+     */
+    async redo() {
+        const snapshot = this.history.redo();
+        if (!snapshot) {
+            return undefined;
+        }
+        await this.restoreHistorySnapshot(snapshot);
+        return 'Änderung wiederhergestellt.';
+    }
+
+    /**
+     * Restores a serialized undo/redo snapshot in place while preserving the user's camera orbit.
+     * @param {object} snapshot Snapshot returned by HistoryManager.undo() or redo().
+     * @returns {Promise<void>}
+     */
+    async restoreHistorySnapshot(snapshot) {
+        const scene = this.getScene();
+        const workspace = this.getWorkspace();
+        const placement = this.getPlacement();
+        placement?.finish();
+
+        const prevMarkerId = workspace?.selectedMarkerId;
+        const prevModelKey = workspace?.selectedModel?.userData?.projectKey ?? null;
+        const wasModeling = Boolean(workspace?.isModelingActive);
+
+        this.isRestoringHistory = true;
+        try {
+            const currentPlacements = scene.scatter ? scene.scatter.toDocument() : null;
+            const placementsChanged = JSON.stringify(currentPlacements) !== JSON.stringify(snapshot.placements);
+            await scene.installProject({
+                camera: null,
+                world: snapshot.world,
+                placements: placementsChanged ? snapshot.placements : null
+            }, () => !scene.loading.signal.aborted);
+
+            await this.applyEditorSection(snapshot.editor, () => !scene.loading.signal.aborted);
+            placement?.terrainBrush.restoreRevision(scene.terrain, snapshot.splatRevision);
+            workspace?.refresh();
+
+            if (wasModeling) {
+                if (prevMarkerId && this.objects.records.has(prevMarkerId)) {
+                    workspace.modeling.selectMarker(prevMarkerId);
+                } else if (prevModelKey && scene.props) {
+                    const restoredModel = scene.props.children.find(
+                        (child) => child.userData.projectKey === prevModelKey
+                    );
+                    if (restoredModel) {
+                        workspace.modeling.selectModel(restoredModel);
+                    }
+                }
+            }
+            this.onRedraw();
+        } finally {
+            this.isRestoringHistory = false;
+        }
+    }
+
+}
