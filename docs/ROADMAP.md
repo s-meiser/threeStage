@@ -73,12 +73,11 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 - **GLB-/glTF-Modell-Import:** Eigene `.glb`-Dateien direkt per Datei-Dialog oder Drag & Drop in den Editor/Asset-Browser laden, sofort auf dem Terrain platzieren und beim Projekt-/Template-ZIP-Export automatisch mitbündeln.
 - **Eigene Texturen & PBR-Layer:** Import eigener Bilddateien (`.webp`, `.png`, `.jpg`) bzw. kompletter PBR-Sets (Albedo, Normal, Roughness/Height/AO) für Objekte und eigene Terrain-Pinsel-Layer, ohne Dateien manuell in `app/assets/` und `catalog.json` registrieren zu müssen.
 
-### 2.10 Projektplanung & Multi-Szenen-Verwaltung (Game-Editor-Architektur)
-- Weiterentwicklung von ThreeStage vom reinen Einzel-Szenen-Editor zu einem **echten Game-Editor mit Projekt-Struktur**:
-  - **Projekt-Hub & Manifest (`project.json`):** Anlegen, Öffnen, Duplizieren und Verwalten eigenständiger Spiel-/App-Projekte (Name, Startszene, Zielplattformen, globale Projekt-Einstellungen).
-  - **Multi-Szenen-Workflow:** Ein Projekt umfasst mehrere verknüpfte Szenen/Levels (z. B. Menü, Oberwelt/Karte, Detail- oder Kampf-Szene) samt Szenenwechsel-Hooks statt nur einer isolierten Szene.
-  - **Projekt-Ordnerstruktur & Asset-Scoping:** Klare Trennung zwischen globaler ThreeStage-Engine/Asset-Bibliothek und projektspezifischen Szenen, Modellen, Texturen, Skripten (`2.4`), Animationen (`2.8`) und UI-Overlays.
-  - **Nahtlose Übergabe an Runtime & Export:** Dieselbe Projektstruktur dient direkt als Eingabe für den **Standalone Runtime-Player** (`1.2`) und den **Nativen App- & Spiel-Export** (`1.5`).
+### 2.10 Projektplanung & Multi-Szenen-Verwaltung (Game-Editor-Architektur) ✅
+- [x] **Projekt-Verwaltung & Manifest (`project.json` / `ProjectWorkspace.js`):** Anlegen, Umbenennen, Duplizieren, Löschen und Startszene-Markierung im neuen Sidebar-Tab **`Projekt`** inkl. Projekt-/Szenen-Chip in der Menüleiste.
+- [x] **Multi-Szenen-Workflow & Szenenwechsel:** Ein Projekt umfasst mehrere unabhängige Szenen (z. B. *Galaxiekarte*, *Planeten-Ansicht*, *Hauptszene*) mit automatischem Zustandserhalt beim Wechseln sowie deklarativer Objekt-Interaktion **`Szene wechseln`** (`action: 'scene'`).
+- [x] **Szenentyp „Weltraum (Ohne Terrain)“ (`terrainType: 'none'`):** Neue Vorlage `Space` mit kamera-gekoppeltem GPU-Sternenfeld (`SpaceBackdrop.js`), 4 flach unter `Y = 0` gestapelten, im Inspector frei modulierbaren 3D-Nebelwolken (`Procedural/SpaceCloud/NebulaCloud.js`) sowie optionalem `Sonnensystem (Prozedural)`-Asset (`Procedural/SpaceSystem/StarSystem.js`) im Asset-Browser (`Weltraum`), komplett ohne Terrain-Zwang (Platzierung & Dragging fallen sauber auf die Y=0-Ebene zurück).
+- [x] **Multi-Szenen-Persistenz & ZIP-Export:** Vollständiges Speichern/Laden im Temporärspeicher (`localStorage`) & Projekt-JSON sowie Multi-Szenen-ZIP-Export (`project.json` + `Scenes/<id>/template.json` + gemeinsam genutzte `Models/`) als direkte Übergabe an den **Standalone Runtime-Player** (`1.2`).
 
 ---
 
