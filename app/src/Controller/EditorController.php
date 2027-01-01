@@ -19,6 +19,14 @@ class EditorController extends AbstractController
         return $this->render('editor.html.twig');
     }
 
+    #[Route('/player', name: 'player', methods: ['GET'])]
+    public function player(#[Autowire(service: 'profiler')] ?Profiler $profiler = null): Response
+    {
+        $profiler?->disable();
+
+        return $this->render('player.html.twig');
+    }
+
     #[Route(
         '/editor/models/hq/{filename}',
         name: 'editor_hq_model',

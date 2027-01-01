@@ -44,7 +44,7 @@ html:has(.trail-viewer) {
 .editor-menu-bar {
     position: relative;
     grid-row: 1;
-    z-index: 2;
+    z-index: 40;
     display: flex;
     background: var(--editor-surface);
     color: var(--editor-text);
@@ -1892,5 +1892,95 @@ html:has(.trail-viewer) {
         &:hover {
             background: rgb(142 216 245 / .24);
         }
+    }
+}
+
+.editor-runtime-player {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    background: #04070f;
+    overflow: hidden;
+
+    &__stage {
+        width: 100%;
+        height: 100%;
+    }
+
+    &__hud {
+        position: absolute;
+        top: .65rem;
+        left: .65rem;
+        right: .65rem;
+        z-index: 15;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+        pointer-events: none;
+    }
+
+    &__group {
+        display: inline-flex;
+        align-items: center;
+        gap: .45rem;
+        padding: .3rem .6rem;
+        border: 1px solid rgb(142 216 245 / .25);
+        border-radius: .5rem;
+        background: rgb(9 14 24 / .8);
+        color: #eef4fb;
+        backdrop-filter: blur(8px);
+        pointer-events: auto;
+    }
+
+    &__title {
+        font-size: .8rem;
+        font-weight: 600;
+    }
+
+    &__badge {
+        padding: .1rem .4rem;
+        border: 1px solid rgb(94 203 255 / .35);
+        border-radius: 999px;
+        background: rgb(94 203 255 / .18);
+        color: #8ed8f5;
+        font-size: .66rem;
+        font-weight: 700;
+    }
+
+    &__select,
+    &__btn {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        padding: .24rem .5rem;
+        border: 1px solid rgb(142 216 245 / .28);
+        border-radius: .35rem;
+        background: rgb(20 30 48 / .92);
+        color: #eef4fb;
+        font: inherit;
+        font-size: .76rem;
+        cursor: pointer;
+
+        &:hover {
+            border-color: rgb(142 216 245 / .68);
+        }
+    }
+
+    &__toast {
+        position: absolute;
+        left: 50%;
+        bottom: 1rem;
+        transform: translateX(-50%);
+        z-index: 20;
+        margin: 0;
+        padding: .45rem .85rem;
+        border: 1px solid rgb(142 216 245 / .35);
+        border-radius: .45rem;
+        background: rgb(9 14 24 / .88);
+        color: #eef4fb;
+        font-size: .8rem;
+        box-shadow: 0 8px 24px rgb(0 0 0 / .45);
     }
 }

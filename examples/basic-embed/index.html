@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ThreeStage — Basic Embed Beispiel</title>
+    <style>
+        html, body {
+            margin: 0;
+            height: 100%;
+            background: #04070f;
+            color: #eef4fb;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        three-stage {
+            width: 100vw;
+            height: 100dvh;
+        }
+    </style>
+    <!--
+        Lädt das gebaute ThreeStage-Player-Bundle automatisch über /build/entrypoints.json
+        (funktioniert sowohl mit npm run dev als auch mit versioniertem npm run build).
+    -->
+    <script>
+        (async () => {
+            const res = await fetch('/build/entrypoints.json');
+            const manifest = await res.json();
+            for (const src of manifest.entrypoints.player.js) {
+                await new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = src;
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.head.append(script);
+                });
+            }
+        })();
+    </script>
+</head>
+<body>
+    <!--
+        src akzeptiert sowohl:
+        - ein entpacktes Multi-Szenen-Export-Manifest:  src="./mein-projekt/project.json"
+        - ein einzelnes Szenen-Template:                src="./mein-projekt/template.json"
+        - eine eingebaute Vorlage:                      src="space" | "waldweg" | "empty"
+    -->
+    <three-stage
+        id="stage"
+        src="/build/editor-templates/Space/template.json"
+        damping="true"
+        min-distance="8"
+        max-distance="140"
+        max-polar-angle="1.35">
+    </three-stage>
+
+    <script>
+        const stage = document.getElementById('stage');
+        stage.addEventListener('threestage:ready', (event) => {
+            console.info('ThreeStage bereit:', event.detail);
+        });
+        stage.addEventListener('threestage:error', (event) => {
+            console.error('ThreeStage Fehler:', event.detail.message);
+        });
+    </script>
+</body>
+</html>

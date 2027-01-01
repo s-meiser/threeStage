@@ -37,6 +37,7 @@ Encore
      * Frontend Javascript
      */
     .addEntry('app', './assets/app-frontend.js')
+    .addEntry('player', './assets/player-runtime.js')
 
     .enableStimulusBridge('./assets/controllers.json')
     .splitEntryChunks()

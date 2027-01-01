@@ -16,6 +16,11 @@
             action: 'save-temp-project'
         },
         {
+            label: 'Im Player testen',
+            description: 'Speichert temporär und öffnet das Projekt im Standalone Runtime-Player',
+            action: 'preview-player'
+        },
+        {
             label: 'Exportieren',
             description: 'Projekt als Vorlage (ZIP) exportieren',
             subitems: [
@@ -63,7 +68,8 @@
     {label: 'Shading'},
     {label: 'Animation'},
     {label: 'Rendering'},
-    {label: 'Geometry Nodes'}
+    {label: 'Geometry Nodes'},
+    {label: 'Runtime-Player', key: 'runtime-player'}
 ] %}
 
 <nav class="editor-menu-bar" data-scene-editor-target="menu" aria-label="Editor">

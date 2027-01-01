@@ -214,6 +214,19 @@ export class SceneEditor {
             terrain: this.terrainOperations,
             scene: this.scene,
             mobile: this.mobile,
+            captureProjectDocument: () => {
+                this.session.syncActiveSceneSnapshot();
+                return this.session.projectWorkspace.toDocument();
+            },
+            onOpenExternalPlayer: () => {
+                this.session.saveTemporaryProject();
+                window.open('/player?temp=1', '_blank', 'noopener,noreferrer');
+            },
+            onWorkspaceChange: (workspace) => {
+                if (workspace !== 'runtime-player') {
+                    this.schedule();
+                }
+            },
             onMarkerEdit: this.updateMarkers,
             onTerrainEdit: this.updateTerrainMesh,
             onInstanceEdit: this.handleSceneEdit,
@@ -288,6 +301,11 @@ export class SceneEditor {
                 return label ? `Vorlage „${label}“ geladen.` : undefined;
             },
             'save-temp-project': () => this.session.saveTemporaryProject(),
+            'preview-player': () => {
+                const status = this.session.saveTemporaryProject();
+                window.open('/player?temp=1', '_blank', 'noopener,noreferrer');
+                return status;
+            },
             'export-project': (button) => this.session.exportProjectZip(button, signal, 'web'),
             'export-project-web': (button) => this.session.exportProjectZip(button, signal, 'web'),
             'export-project-hq': (button) => this.session.exportProjectZip(button, signal, 'hq'),
@@ -606,15 +624,32 @@ export class SceneEditor {
 
     /**
      * Batches camera and size changes into one animation frame.
+     * Pauses the editor renderer completely while the inline Runtime-Player tab is active so
+     * only one GPU context renders at a time, and throttles passive idle animations to ~30 FPS.
      */
     schedule = () => {
+        if (this.workspace?.isRuntimePlayerActive) {
+            return;
+        }
+        if (this.idleTimer !== null && this.idleTimer !== undefined) {
+            window.clearTimeout(this.idleTimer);
+            this.idleTimer = null;
+        }
         this.frame ??= requestAnimationFrame((time) => {
+            this.frame = null;
+            if (this.workspace?.isRuntimePlayerActive) {
+                return;
+            }
             this.input?.update(time);
             this.scene?.updateAnimation?.(time * 0.001);
-            this.frame = null;
             this.render();
-            if (this.input?.active || (this.scene?.hasActiveAnimation && !document.hidden)) {
+            if (this.input?.active) {
                 this.schedule();
+            } else if (this.scene?.hasActiveAnimation && !document.hidden) {
+                this.idleTimer = window.setTimeout(() => {
+                    this.idleTimer = null;
+                    this.schedule();
+                }, 33);
             }
         });
     };
@@ -659,6 +694,11 @@ export class SceneEditor {
             cancelAnimationFrame(this.frame);
             this.frame = null;
         }
+        if (this.idleTimer !== null && this.idleTimer !== undefined) {
+            window.clearTimeout(this.idleTimer);
+            this.idleTimer = null;
+        }
+        this.workspace?.runtimePlayer?.dispose();
         this.controls?.removeEventListener('change', this.schedule);
         this.controls?.dispose();
         this.controls = null;

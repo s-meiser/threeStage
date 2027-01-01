@@ -1,4 +1,5 @@
 import {ModelingWorkspace} from './ModelingWorkspace.js';
+import {RuntimePlayerWorkspace} from './RuntimePlayerWorkspace.js';
 
 export class WorkspaceManager {
 
@@ -12,6 +13,9 @@ export class WorkspaceManager {
         terrain,
         scene,
         mobile,
+        captureProjectDocument = null,
+        onOpenExternalPlayer = null,
+        onWorkspaceChange = null,
         onMarkerEdit,
         onTerrainEdit,
         onInstanceEdit,
@@ -25,7 +29,15 @@ export class WorkspaceManager {
         this.sidebarTools = sidebarTools;
         this.onMarkerEdit = onMarkerEdit;
         this.onCancelPlacement = onCancelPlacement;
+        this.onWorkspaceChange = onWorkspaceChange;
         this.workspaceButtons = menu.querySelectorAll('[data-editor-action="switch-workspace"]');
+
+        this.runtimePlayer = new RuntimePlayerWorkspace({
+            host,
+            captureProjectDocument,
+            onOpenExternal: onOpenExternalPlayer,
+            signal
+        });
 
         this.modeling = new ModelingWorkspace({
             host,
@@ -80,6 +92,13 @@ export class WorkspaceManager {
     }
 
     /**
+     * Returns whether the inline Runtime-Player workspace is currently active.
+     */
+    get isRuntimePlayerActive() {
+        return Boolean(this.runtimePlayer?.active);
+    }
+
+    /**
      * Returns the marker ID currently selected in Modeling, if any.
      */
     get selectedMarkerId() {
@@ -101,16 +120,17 @@ export class WorkspaceManager {
     }
 
     /**
-     * Switches between the Layout and Modeling workspaces and updates button state.
+     * Switches between Layout, Modeling, and Runtime-Player workspaces and updates button state.
      */
     switchWorkspace(workspace) {
         this.onCancelPlacement?.();
         this.host.dataset.editorWorkspace = workspace;
         this.sidebar.hidden = workspace !== 'layout';
         this.modeling.setActive(workspace === 'modeling');
+        this.runtimePlayer?.setActive(workspace === 'runtime-player');
         if (workspace === 'layout') {
             this.sidebarTools.refreshRows();
-        } else {
+        } else if (workspace === 'modeling') {
             this.modeling.syncHierarchy();
         }
         for (const button of this.workspaceButtons) {
@@ -120,7 +140,10 @@ export class WorkspaceManager {
                 button.removeAttribute('aria-current');
             }
         }
-        this.onMarkerEdit?.();
+        this.onWorkspaceChange?.(workspace);
+        if (workspace !== 'runtime-player') {
+            this.onMarkerEdit?.();
+        }
     }
 
     /**
@@ -133,10 +156,10 @@ export class WorkspaceManager {
     }
 
     /**
-     * Opens or collapses a Layout sidebar panel, switching back from Modeling if needed.
+     * Opens or collapses a Layout sidebar panel, switching back from Modeling or Runtime-Player if needed.
      */
     togglePanel(panelKey) {
-        if (this.modeling.active) {
+        if (this.modeling.active || this.isRuntimePlayerActive) {
             this.switchWorkspace('layout');
             this.sidebarTools.show(panelKey);
         } else {

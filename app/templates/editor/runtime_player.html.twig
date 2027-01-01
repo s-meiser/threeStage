@@ -1,0 +1,25 @@
+<section class="editor-runtime-player" data-runtime-player-workspace aria-label="Runtime-Player Vorschau" hidden>
+    <div class="editor-runtime-player__stage" data-runtime-player-stage></div>
+    <div class="editor-runtime-player__hud">
+        <div class="editor-runtime-player__group">
+            <i class="fa-solid fa-play" aria-hidden="true"></i>
+            <span class="editor-runtime-player__title" data-runtime-player-title>Runtime-Player</span>
+            <span class="editor-runtime-player__badge" data-runtime-player-backend>…</span>
+        </div>
+        <div class="editor-runtime-player__group">
+            <select id="editor-runtime-scene-select" name="runtime_scene" class="editor-runtime-player__select"
+                    data-runtime-player-scene aria-label="Szene im Projekt wechseln" hidden></select>
+            <button type="button" class="editor-runtime-player__btn" data-runtime-player-reload
+                    title="Aktuellen Editor-Stand neu laden">
+                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+                <span>Neu laden</span>
+            </button>
+            <button type="button" class="editor-runtime-player__btn" data-runtime-player-external
+                    title="Eigenständigen Player in neuem Browser-Tab öffnen">
+                <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i>
+                <span>Neuer Tab</span>
+            </button>
+        </div>
+    </div>
+    <p class="editor-runtime-player__toast" data-runtime-player-toast role="status" aria-live="polite" hidden></p>
+</section>

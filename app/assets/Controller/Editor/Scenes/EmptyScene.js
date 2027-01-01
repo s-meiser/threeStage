@@ -104,14 +104,15 @@ export class EmptyScene {
     /**
      * Probes hardware WebGPU availability, creates the renderer (preferring hardware WebGL 2 over
      * CPU software WebGPU adapters such as SwiftShader), and initializes the GPU backend.
+     * @param {{forceWebGL?: boolean}} [options] Optional backend override.
      * @returns {Promise<'webgpu' | 'webgl2'>}
      */
-    async initRenderer() {
-        const hardwareWebGPU = await this.rendererManager.hasHardwareWebGPU();
+    async initRenderer({forceWebGL = false} = {}) {
+        const hardwareWebGPU = forceWebGL ? false : await this.rendererManager.hasHardwareWebGPU();
         if (this.loading.signal.aborted) {
             return 'webgl2';
         }
-        this.renderer = this.rendererManager.createRenderer(this.host, {forceWebGL: !hardwareWebGPU});
+        this.renderer = this.rendererManager.createRenderer(this.host, {forceWebGL: forceWebGL || !hardwareWebGPU});
         const backend = await this.rendererManager.initRenderer(this.renderer);
         if (this.loading.signal.aborted) {
             this.renderer.dispose();
@@ -145,15 +146,35 @@ export class EmptyScene {
     }
 
     /**
-     * Loads and installs a registered template ('empty', 'waldweg', etc.) into the live scene.
+     * Loads and installs a registered template ('empty', 'waldweg', 'space', etc.) into the live scene.
      */
     async loadTemplate(templateId, isCurrent = () => !this.loading.signal.aborted) {
         const {signal} = this.loading;
+        const payload = await this.templateLoader.load(templateId, signal);
+        return this.installLoadedTemplate(payload, templateId, isCurrent);
+    }
+
+    /**
+     * Loads and installs a template directly from an arbitrary manifest URL (used by ThreeStagePlayer).
+     * @param {string} manifestUrl URL pointing to a template.json manifest.
+     * @param {() => boolean} [isCurrent] Cancellation guard.
+     */
+    async loadTemplateUrl(manifestUrl, isCurrent = () => !this.loading.signal.aborted) {
+        const {signal} = this.loading;
+        const payload = await this.templateLoader.loadFromUrl(manifestUrl, signal);
+        return this.installLoadedTemplate(payload, payload.manifest?.id ?? 'custom', isCurrent);
+    }
+
+    /**
+     * Validates and installs a pre-fetched template payload into the live scene.
+     * @param {object} payload Loaded template bundle from TemplateLoader.
+     * @param {string} fallbackId Fallback identifier when manifest omits id.
+     * @param {() => boolean} [isCurrent] Cancellation guard.
+     */
+    async installLoadedTemplate(payload, fallbackId, isCurrent = () => !this.loading.signal.aborted) {
+        const {signal} = this.loading;
+        const {manifest, terrainType, modelUrls, proceduralModels, projectDocument, editorData} = payload;
         void this.terrainMaterialCatalog.loadCatalog(signal).catch(() => {});
-        const {manifest, terrainType, modelUrls, proceduralModels, projectDocument, editorData} = await this.templateLoader.load(
-            templateId,
-            signal
-        );
         this.projectDocument.registerModelKeys([
             ...Object.keys(modelUrls),
             ...Object.keys(proceduralModels)
@@ -175,8 +196,8 @@ export class EmptyScene {
 
         this.clearTemplateResources();
 
-        this.templateId = manifest.id ?? templateId;
-        this.templateName = manifest.name ?? templateId;
+        this.templateId = manifest.id ?? fallbackId;
+        this.templateName = manifest.name ?? fallbackId;
         this.terrainType = terrainType;
         this.terrain = terrain;
         if (terrain?.parent) {

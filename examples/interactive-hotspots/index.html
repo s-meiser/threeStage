@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ThreeStage — Interactive Hotspots &amp; Multi-Scene Beispiel</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #060a14;
+            color: #eef4fb;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        .hero {
+            position: relative;
+            width: 100%;
+            height: 85dvh;
+            overflow: hidden;
+        }
+        #player-host {
+            width: 100%;
+            height: 100%;
+        }
+        .toolbar {
+            position: absolute;
+            top: 1rem;
+            left: 1rem;
+            z-index: 10;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        .toolbar button {
+            padding: 0.45rem 0.85rem;
+            border-radius: 8px;
+            border: 1px solid rgba(142, 216, 245, 0.35);
+            background: rgba(10, 16, 28, 0.82);
+            color: #eef4fb;
+            cursor: pointer;
+            font: inherit;
+            font-size: 0.86rem;
+        }
+        .toolbar button:hover {
+            border-color: #8ed8f5;
+        }
+        .log {
+            position: absolute;
+            left: 1rem;
+            bottom: 1rem;
+            z-index: 10;
+            max-width: 28rem;
+            padding: 0.6rem 0.85rem;
+            border-radius: 8px;
+            background: rgba(10, 16, 28, 0.82);
+            border: 1px solid rgba(142, 216, 245, 0.25);
+            font-size: 0.82rem;
+        }
+        section {
+            max-width: 48rem;
+            margin: 0 auto;
+            padding: 4rem 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+    </style>
+    <script>
+        window.__threeStageReady = (async () => {
+            const res = await fetch('/build/entrypoints.json');
+            const manifest = await res.json();
+            for (const src of manifest.entrypoints.player.js) {
+                await new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = src;
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.head.append(script);
+                });
+            }
+        })();
+    </script>
+</head>
+<body>
+    <div class="hero">
+        <div id="player-host"></div>
+        <div class="toolbar">
+            <button type="button" data-load="space">Weltraum laden</button>
+            <button type="button" data-load="waldweg">Waldweg laden</button>
+            <button type="button" data-camera-reset>Kamera zurücksetzen</button>
+        </div>
+        <div class="log" id="event-log">Klicke auf interaktive Objekte oder Wegmarken…</div>
+    </div>
+
+    <section id="info">
+        <h2>Ziel-Sektion für <code>action: "section"</code></h2>
+        <p>
+            Wenn ein 3D-Objekt oder eine Wegmarke im ThreeStage-Editor die Interaktion
+            <code>section</code> mit Ziel <code>info</code> besitzt, scrollt der
+            <code>InteractionController</code> automatisch sanft zu diesem Abschnitt.
+        </p>
+    </section>
+
+    <script>
+        window.addEventListener('DOMContentLoaded', async () => {
+            await window.__threeStageReady;
+            const host = document.getElementById('player-host');
+            const log = document.getElementById('event-log');
+            const {ThreeStagePlayer} = window.ThreeStage;
+
+            const player = new ThreeStagePlayer(host, {
+                src: 'waldweg',
+                controls: {
+                    damping: true,
+                    minDistance: 6,
+                    maxDistance: 120,
+                    maxPolarAngle: 1.42
+                },
+                scrollFade: {start: 0.15, end: 0.85}
+            });
+
+            host.addEventListener('threestage:ready', (event) => {
+                const {projectName, backend, scenes} = event.detail;
+                log.textContent = `Geladen: ${projectName} (${backend.toUpperCase()}, ${scenes.length} Szene(n))`;
+            });
+
+            host.addEventListener('threestage:interact', (event) => {
+                const {action, target, label, objectName} = event.detail;
+                log.textContent = `Klick auf „${label || objectName}“ → Aktion: ${action}, Ziel: ${target}`;
+            });
+
+            host.addEventListener('threestage:scenechange', (event) => {
+                log.textContent = `Szene gewechselt: ${event.detail.sceneName}`;
+            });
+
+            document.querySelectorAll('[data-load]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    void player.load(btn.dataset.load);
+                });
+            });
+
+            document.querySelector('[data-camera-reset]').addEventListener('click', () => {
+                player.setCameraPose([0, 38, 34], [0, 0, 0]);
+            });
+
+            window.addEventListener('scroll', () => {
+                const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+                player.setScrollProgress(window.scrollY / maxScroll);
+            }, {passive: true});
+        });
+    </script>
+</body>
+</html>

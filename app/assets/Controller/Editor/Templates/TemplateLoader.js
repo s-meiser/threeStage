@@ -20,24 +20,35 @@ export class TemplateLoader {
     }
 
     /**
-     * Loads a template manifest, resolves all referenced scene JSONs and model URLs, and builds a unified payload.
+     * Loads a registered template by ID via TemplateRegistry.
      */
     async load(templateId, signal) {
         const manifestUrl = this.registry.resolveManifestUrl(templateId);
-        const manifest = await this.fetchJson(manifestUrl, signal);
+        return this.loadFromUrl(manifestUrl, signal);
+    }
+
+    /**
+     * Loads a template manifest from any URL, resolves all referenced scene JSONs and model URLs,
+     * and builds a unified runtime payload.
+     * @param {string} manifestUrl Absolute or relative URL pointing to a template.json manifest.
+     * @param {AbortSignal} signal Cancellation signal.
+     */
+    async loadFromUrl(manifestUrl, signal) {
+        const resolvedManifestUrl = new URL(manifestUrl, window.location.href).href;
+        const manifest = await this.fetchJson(resolvedManifestUrl, signal);
 
         const sceneEntries = Object.entries(manifest.scenes ?? {});
         const loadedScenes = Object.fromEntries(await Promise.all(
             sceneEntries.map(async ([key, relativePath]) => [
                 key,
-                await this.fetchJson(new URL(relativePath, manifestUrl), signal)
+                await this.fetchJson(new URL(relativePath, resolvedManifestUrl), signal)
             ])
         ));
 
         const modelUrls = Object.fromEntries(
             Object.entries(manifest.models ?? {}).map(([key, relativePath]) => [
                 key,
-                new URL(relativePath, manifestUrl).href
+                new URL(relativePath, resolvedManifestUrl).href
             ])
         );
 
@@ -46,7 +57,7 @@ export class TemplateLoader {
                 key,
                 {
                     generator: entry.generator,
-                    metaUrl: entry.meta ? new URL(entry.meta, manifestUrl).href : null
+                    metaUrl: entry.meta ? new URL(entry.meta, resolvedManifestUrl).href : null
                 }
             ])
         );
@@ -67,7 +78,7 @@ export class TemplateLoader {
             ? {
                 ...loadedScenes.terrainMaterial,
                 ...(loadedScenes.terrainMaterial.splatMap
-                    ? {splatMapUrl: new URL(loadedScenes.terrainMaterial.splatMap, manifestUrl).href}
+                    ? {splatMapUrl: new URL(loadedScenes.terrainMaterial.splatMap, resolvedManifestUrl).href}
                     : {})
             }
             : null;
