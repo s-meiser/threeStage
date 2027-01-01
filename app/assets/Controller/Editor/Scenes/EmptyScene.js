@@ -485,22 +485,24 @@ export class EmptyScene {
     }
 
     /**
-     * Returns whether continuous animation frames are needed (e.g. active GPU wind or orbiting star systems).
+     * Returns whether continuous animation frames are needed (e.g. active GPU wind, star systems, or planet view).
      * @returns {boolean}
      */
     get hasActiveAnimation() {
         const hasStarSystem = Boolean(this.modelStore.starSystemModule?.hasVisibleSystem(this.props));
-        return this.wind.isAnimated || hasStarSystem;
+        const hasPlanetDetail = Boolean(this.modelStore.planetDetailModule?.hasVisiblePlanet(this.props));
+        return this.wind.isAnimated || hasStarSystem || hasPlanetDetail;
     }
 
     /**
-     * Advances scene-level GPU shader animations such as global/local wind and orbiting star systems.
+     * Advances scene-level GPU shader animations such as global/local wind, star systems, and planet rotation.
      * @param {number} timeSeconds Elapsed time in seconds.
      */
     updateAnimation(timeSeconds) {
         this.wind.setSunDirection(this.getSunDirection());
         this.wind.update(timeSeconds);
         this.modelStore.starSystemModule?.animateObjectTree(this.props, timeSeconds);
+        this.modelStore.planetDetailModule?.animateObjectTree(this.props, timeSeconds);
     }
 
     /**

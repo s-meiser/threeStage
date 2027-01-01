@@ -90,20 +90,25 @@ export class InteractionController {
 
     /**
      * Walks up from a raycast hit object to locate the nearest interactive ancestor node.
+     * Supports optional per-instance labels on InstancedMesh hits (e.g. individual galaxy stars).
      * @param {import('three').Object3D | null | undefined} object Hit mesh or child node.
+     * @param {number | undefined} [instanceId] Optional InstancedMesh instance index.
      * @returns {{object: import('three').Object3D, interaction: {action: string, target: string, label: string}} | null}
      */
-    findInteractiveOwner(object) {
+    findInteractiveOwner(object, instanceId = undefined) {
         let current = object;
         while (current) {
             const interaction = current.userData?.interaction;
             if (interaction?.enabled && INTERACTION_ACTIONS.has(interaction.action)) {
+                const instanceLabel = typeof instanceId === 'number'
+                    ? current.userData?.instanceLabels?.[instanceId]
+                    : null;
                 return {
                     object: current,
                     interaction: {
                         action: interaction.action,
                         target: String(interaction.target ?? '').trim(),
-                        label: String(interaction.label || current.name || '').trim()
+                        label: String(instanceLabel || interaction.label || current.name || '').trim()
                     }
                 };
             }
@@ -141,7 +146,7 @@ export class InteractionController {
                 if (!this.visibility.isVisible(hit.object)) {
                     continue;
                 }
-                const owner = this.findInteractiveOwner(hit.object);
+                const owner = this.findInteractiveOwner(hit.object, hit.instanceId);
                 if (owner) {
                     candidates.push({...owner, distance: hit.distance});
                     break;

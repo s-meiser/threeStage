@@ -1,0 +1,22 @@
+{
+    "id": "galaxy-map",
+    "name": "1. Galaxie-Karte (150 Systeme)",
+    "description": "200 x 200 Galaxie-Karte mit 150 Sternensystemen über 8 regionalen 3D-Nebelwolken",
+    "terrainType": "none",
+    "scenes": {
+        "camera": "camera.json",
+        "environment": "environment.json",
+        "objects": "objects.json"
+    },
+    "models": {},
+    "proceduralModels": {
+        "nebula-cloud": {
+            "generator": "nebula-cloud",
+            "meta": null
+        },
+        "galaxy-map": {
+            "generator": "galaxy-map",
+            "meta": null
+        }
+    }
+}

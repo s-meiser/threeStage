@@ -1,0 +1,12 @@
+{
+    "position": [0, 3.4, 15.2],
+    "target": [0, 0, 0],
+    "projection": {
+        "fov": 42,
+        "aspect": 1.7777777777777777,
+        "near": 0.1,
+        "far": 1400,
+        "zoom": 1
+    },
+    "manualProjection": []
+}

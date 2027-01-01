@@ -1,0 +1,21 @@
+{
+    "format": "threestage-project",
+    "version": 1,
+    "id": "galaxy-mockup",
+    "name": "Nova Celestial · Galaxie-Mockup",
+    "startSceneId": "galaxy-map",
+    "scenes": [
+        {
+            "id": "galaxy-map",
+            "name": "1. Galaxie-Karte (150 Systeme)",
+            "template": "Scenes/galaxy-map/template.json",
+            "terrainType": "none"
+        },
+        {
+            "id": "planet-view",
+            "name": "2. Planeten-Großansicht (R = 4,2)",
+            "template": "Scenes/planet-view/template.json",
+            "terrainType": "none"
+        }
+    ]
+}

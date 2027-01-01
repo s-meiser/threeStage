@@ -102,6 +102,9 @@ export class PlayerDemoPage {
                 void this.player.load('space');
             });
         } else if (src) {
+            if (this.templateSelect && [...this.templateSelect.options].some((opt) => opt.value === src)) {
+                this.templateSelect.value = src;
+            }
             void this.player.load(src, scene).catch((error) => this.player.emitError(error));
         } else {
             const initialTemplate = template || 'space';

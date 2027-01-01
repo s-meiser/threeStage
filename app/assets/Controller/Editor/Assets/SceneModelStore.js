@@ -28,6 +28,8 @@ export class SceneModelStore {
     nebulaCloudModule = null;
     /** @type {typeof import('../Procedural/SpaceSystem/StarSystem.js').StarSystem | null} */
     starSystemModule = null;
+    /** @type {typeof import('../Procedural/SpaceGalaxy/PlanetDetail.js').PlanetDetail | null} */
+    planetDetailModule = null;
     generation = 0;
 
     /**
@@ -221,6 +223,17 @@ export class SceneModelStore {
             signal.throwIfAborted();
             this.starSystemModule = StarSystem;
             return new StarSystem().createSystemGroup();
+        }
+        if (asset.generator === 'galaxy-map') {
+            const {GalaxyMap} = await import('../Procedural/SpaceGalaxy/GalaxyMap.js');
+            signal.throwIfAborted();
+            return new GalaxyMap().createGalaxyGroup();
+        }
+        if (asset.generator === 'planet-detail') {
+            const {PlanetDetail} = await import('../Procedural/SpaceGalaxy/PlanetDetail.js');
+            signal.throwIfAborted();
+            this.planetDetailModule = PlanetDetail;
+            return new PlanetDetail().createPlanetGroup();
         }
         throw new Error(`Unbekannter prozeduraler Modell-Generator: ${asset.generator ?? asset.id}`);
     }

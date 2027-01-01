@@ -1,0 +1,300 @@
+{
+    "models": {
+        "type": "Group",
+        "asset": null,
+        "values": {
+            "name": "Modelle",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": []
+    },
+    "models/nebula-core-gold": {
+        "type": "Group",
+        "asset": "nebula-cloud",
+        "values": {
+            "name": "Sektor-Nebel 1 (Goldener Galaxie-Kern)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [0, -12, 0],
+        "rotation": [0, 0.35, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": [],
+        "nebulaCloud": {
+            "coreColor": "#ffb852",
+            "edgeColor": "#5e210a",
+            "opacity": 0.42,
+            "layers": 8,
+            "spreadX": 115,
+            "spreadZ": 95,
+            "thickness": 5.5,
+            "tilt": 10,
+            "frequency": 2.4,
+            "turbulence": 1.45,
+            "coverage": 0.5,
+            "softness": 0.72,
+            "blending": "additive",
+            "seed": 1101
+        }
+    },
+    "models/nebula-east-sapphire": {
+        "type": "Group",
+        "asset": "nebula-cloud",
+        "values": {
+            "name": "Sektor-Nebel 2 (Blauer Außenarm Ost)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [68, -16, -24],
+        "rotation": [0, -0.4, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": [],
+        "nebulaCloud": {
+            "coreColor": "#2d8ae0",
+            "edgeColor": "#071a42",
+            "opacity": 0.45,
+            "layers": 8,
+            "spreadX": 140,
+            "spreadZ": 110,
+            "thickness": 6.0,
+            "tilt": 9,
+            "frequency": 2.2,
+            "turbulence": 1.38,
+            "coverage": 0.52,
+            "softness": 0.72,
+            "blending": "additive",
+            "seed": 2204
+        }
+    },
+    "models/nebula-northeast-cyan": {
+        "type": "Group",
+        "asset": "nebula-cloud",
+        "values": {
+            "name": "Sektor-Nebel 3 (Türkis Nordost)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [44, -10.5, -66],
+        "rotation": [0, 0.55, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": [],
+        "nebulaCloud": {
+            "coreColor": "#5fd8ff",
+            "edgeColor": "#0d3c66",
+            "opacity": 0.36,
+            "layers": 7,
+            "spreadX": 112,
+            "spreadZ": 90,
+            "thickness": 4.8,
+            "tilt": 11,
+            "frequency": 2.75,
+            "turbulence": 1.5,
+            "coverage": 0.48,
+            "softness": 0.68,
+            "blending": "additive",
+            "seed": 3308
+        }
+    },
+    "models/nebula-northwest-violet": {
+        "type": "Group",
+        "asset": "nebula-cloud",
+        "values": {
+            "name": "Sektor-Nebel 4 (Violett Nordwest)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [-64, -15, -52],
+        "rotation": [0, -0.25, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": [],
+        "nebulaCloud": {
+            "coreColor": "#b975ff",
+            "edgeColor": "#28104f",
+            "opacity": 0.42,
+            "layers": 8,
+            "spreadX": 135,
+            "spreadZ": 105,
+            "thickness": 5.5,
+            "tilt": 10,
+            "frequency": 2.35,
+            "turbulence": 1.35,
+            "coverage": 0.5,
+            "softness": 0.7,
+            "blending": "additive",
+            "seed": 4412
+        }
+    },
+    "models/nebula-southwest-amber": {
+        "type": "Group",
+        "asset": "nebula-cloud",
+        "values": {
+            "name": "Sektor-Nebel 5 (Bernstein Südwest)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [-66, -13, 54],
+        "rotation": [0, 0.75, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": [],
+        "nebulaCloud": {
+            "coreColor": "#f09a46",
+            "edgeColor": "#591d0e",
+            "opacity": 0.38,
+            "layers": 7,
+            "spreadX": 125,
+            "spreadZ": 95,
+            "thickness": 5.0,
+            "tilt": 11,
+            "frequency": 2.6,
+            "turbulence": 1.45,
+            "coverage": 0.47,
+            "softness": 0.68,
+            "blending": "additive",
+            "seed": 5517
+        }
+    },
+    "models/nebula-southeast-indigo": {
+        "type": "Group",
+        "asset": "nebula-cloud",
+        "values": {
+            "name": "Sektor-Nebel 6 (Indigo Südost)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [56, -22, 62],
+        "rotation": [0, -0.6, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": [],
+        "nebulaCloud": {
+            "coreColor": "#2969c7",
+            "edgeColor": "#061433",
+            "opacity": 0.42,
+            "layers": 7,
+            "spreadX": 145,
+            "spreadZ": 115,
+            "thickness": 6.5,
+            "tilt": 9,
+            "frequency": 2.15,
+            "turbulence": 1.32,
+            "coverage": 0.5,
+            "softness": 0.74,
+            "blending": "additive",
+            "seed": 6621
+        }
+    },
+    "models/nebula-dust-rift-1": {
+        "type": "Group",
+        "asset": "nebula-cloud",
+        "values": {
+            "name": "Staubwolke 1 (Zentrum-Riss)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [-22, -8.5, -14],
+        "rotation": [0, -0.22, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": [],
+        "nebulaCloud": {
+            "coreColor": "#02040a",
+            "edgeColor": "#0b1222",
+            "opacity": 0.74,
+            "layers": 6,
+            "spreadX": 96,
+            "spreadZ": 68,
+            "thickness": 3.5,
+            "tilt": 8,
+            "frequency": 3.0,
+            "turbulence": 1.4,
+            "coverage": 0.48,
+            "softness": 0.6,
+            "blending": "normal",
+            "seed": 7731
+        }
+    },
+    "models/nebula-dust-rift-2": {
+        "type": "Group",
+        "asset": "nebula-cloud",
+        "values": {
+            "name": "Staubwolke 2 (Südost-Riss)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [32, -9.5, 24],
+        "rotation": [0, 0.42, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": [],
+        "nebulaCloud": {
+            "coreColor": "#02040a",
+            "edgeColor": "#0c1426",
+            "opacity": 0.7,
+            "layers": 6,
+            "spreadX": 100,
+            "spreadZ": 74,
+            "thickness": 3.5,
+            "tilt": 8,
+            "frequency": 2.9,
+            "turbulence": 1.45,
+            "coverage": 0.46,
+            "softness": 0.62,
+            "blending": "normal",
+            "seed": 8845
+        }
+    },
+    "models/galaxy-150-systems": {
+        "type": "Group",
+        "asset": "galaxy-map",
+        "values": {
+            "name": "Galaxie-Karte (150 Sternensysteme)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": []
+    }
+}

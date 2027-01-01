@@ -1,0 +1,102 @@
+{
+    "models": {
+        "type": "Group",
+        "asset": null,
+        "values": {
+            "name": "Modelle",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": []
+    },
+    "models/planet-backdrop-nebula-1": {
+        "type": "Group",
+        "asset": "nebula-cloud",
+        "values": {
+            "name": "Hintergrund-Nebel (Tiefblau)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [-12, -2, -38],
+        "rotation": [1.35, 0.15, -0.2],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": [],
+        "nebulaCloud": {
+            "coreColor": "#2e8fd6",
+            "edgeColor": "#07183b",
+            "opacity": 0.34,
+            "layers": 7,
+            "spreadX": 78,
+            "spreadZ": 54,
+            "thickness": 6.0,
+            "tilt": 16,
+            "frequency": 2.2,
+            "turbulence": 1.35,
+            "coverage": 0.5,
+            "softness": 0.75,
+            "blending": "additive",
+            "seed": 3102
+        }
+    },
+    "models/planet-backdrop-nebula-2": {
+        "type": "Group",
+        "asset": "nebula-cloud",
+        "values": {
+            "name": "Hintergrund-Nebel (Bernstein-Akzent)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [16, 4, -44],
+        "rotation": [1.45, -0.25, 0.18],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": [],
+        "nebulaCloud": {
+            "coreColor": "#f2a44c",
+            "edgeColor": "#591d0c",
+            "opacity": 0.3,
+            "layers": 6,
+            "spreadX": 62,
+            "spreadZ": 44,
+            "thickness": 5.0,
+            "tilt": 18,
+            "frequency": 2.6,
+            "turbulence": 1.4,
+            "coverage": 0.45,
+            "softness": 0.72,
+            "blending": "additive",
+            "seed": 6420
+        }
+    },
+    "models/planet-detail-hero": {
+        "type": "Group",
+        "asset": "planet-detail",
+        "values": {
+            "name": "Nova Prime I (Planeten-Großansicht)",
+            "visible": true,
+            "renderOrder": 0,
+            "castShadow": false,
+            "receiveShadow": false
+        },
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "light": null,
+        "shadow": null,
+        "materials": []
+    }
+}

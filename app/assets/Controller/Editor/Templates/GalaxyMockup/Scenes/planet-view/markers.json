@@ -1,0 +1,29 @@
+[
+    {
+        "id": "back-to-galaxy",
+        "type": "marker",
+        "name": "Zurück zur Galaxie-Karte",
+        "badge": "←",
+        "groupId": null,
+        "position": [-6.8, -2.4, 1.8],
+        "rotation": [0, 0, 0],
+        "scale": [1.15, 1.15, 1.15],
+        "billboard": true,
+        "locked": false,
+        "action": {
+            "type": "scene",
+            "target": "galaxy-map",
+            "label": "Zurück zur Galaxie-Karte (150 Systeme)"
+        },
+        "style": {
+            "size": 1.1,
+            "color": "#1a3554",
+            "texture": "none",
+            "roughness": 0.4,
+            "emissive": "#5ecbff",
+            "glow": 0.75,
+            "castShadow": false,
+            "receiveShadow": false
+        }
+    }
+]
