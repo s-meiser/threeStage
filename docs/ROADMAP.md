@@ -10,13 +10,13 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 - Export der gesamten aktiven Szene (Terrain inkl. Höhenfeld/Gauß-Hügeln + alle platzierten, transformierten GLB-Modelle) als **eine einzige `.glb`-Datei**.
 - Ziel: Schnelles Level-/Szene-Prototyping im Browser mit direktem 1-Klick-Import in Blender, Godot oder Unity.
 
-### 1.2 Standalone Runtime-Player (`player/` & `examples/`)
-- Leichtgewichtige, eigenständige ES6-Runtime (`ThreeStagePlayer`, optional zusätzlich als Web Component `<three-stage src="...">`), ohne Editor-UI und ohne Symfony-Abhängigkeit.
-- Lädt ein entpacktes Web-Export-Template (`template.json`, `Scenes/*.json`, `Models/*.webp.glb`, optional `Scenes/terrainMaterial.json` + `Terrain/splatMap.png`) inkl.:
-  - optionalem prozeduralem Just-in-Time-Terrain (`terrain.json` + `terrainOperations.json`, auch für reine Szenen ohne Terrain nutzbar),
-  - 3D-Wegmarken (`MarkerWorld`, inkl. `badge`, `billboard`, Scroll-Fade-Hooks),
-  - einheitlichem `InteractionController` (`section`, `url`, `event` → `threestage:interact`) sowie Touch-Steuerung und automatischem WebGL2-Fallback für Mobile/iOS.
-- Ergänzt durch 1–2 schlanke Minimal-Beispiele unter `examples/` (z. B. *Basic Embed* & *Interactive Hotspots*), damit jeder Nutzer nach dem Export sofort eine lauffähige Vorlage für die eigene Website hat.
+### 1.2 Standalone Runtime-Player (`Player/` & `examples/`) ✅
+- [x] Leichtgewichtige, eigenständige ES6-Runtime (`app/assets/Player/ThreeStagePlayer.js` & Web Component `<three-stage src="...">` in `ThreeStageElement.js`, eigener Encore-Entry `player` via `player-runtime.js`), ohne Editor-UI und ohne Symfony-/Bootstrap-Abhängigkeit.
+- [x] Lädt sowohl Multi-Szenen-Exporte (`project.json`) als auch Einzel-Szenen (`template.json`), eingebaute Vorlagen und temporäre Editor-Projekte (`?temp=1` über `PlayerManifestLoader.js`) inkl.:
+  - optionalem prozeduralem Just-in-Time-Terrain (`terrain.json` + `terrainOperations.json` + PBR-Splat-Map, sowie terrainfreie Weltraum-Szenen mit `SpaceBackdrop` & `NebulaCloud`),
+  - 3D-Wegmarken (`MarkerWorld`, inkl. `badge`, `billboard`, `setScrollProgress()`-Fade-Hook),
+  - einheitlichem `InteractionController` (`section`, `url`, `scene`, `event` → cancelbares `threestage:interact` + Hover-Tooltip), Touch-Steuerung mit konfigurierbaren Kamera-Grenzen (`minDistance`, `maxDistance`, `maxPolarAngle`) und automatischem WebGL2-Fallback für Mobile/iOS.
+- [x] Direkt im Browser testbar über die neue Route `/player`, den neuen Editor-Tab **`Runtime-Player`** (Inline-Vorschau direkt im Viewport mit pausiertem Editor-Renderer) sowie **Datei → Im Player testen** (neues Tab), ergänzt durch Minimal-Beispiele unter `examples/basic-embed/`, `examples/interactive-hotspots/` und `examples/README.md`.
 
 ### 1.3 Zero-Code Web-Demo im ZIP (optional)
 - Option beim Export, eine fertige `index.html` + gebündelte `player.js` direkt mit ins ZIP zu packen.
