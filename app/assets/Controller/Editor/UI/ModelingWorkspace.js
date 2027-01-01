@@ -635,8 +635,15 @@ export class ModelingWorkspace {
         } else {
             delete model.userData.wind;
         }
+        if (asset.id === 'nebula-cloud') {
+            model.userData.nebulaCloud = {
+                ...(model.userData.nebulaCloud ?? {}),
+                seed: Math.floor(100 + Math.random() * 8900)
+            };
+        }
         props.add(model);
         this.trail.conformToTerrain?.(model);
+        this.trail.syncNebulaClouds?.(props);
         this.trail.wind?.syncObjectTree(model, this.trail.shared);
         this.onModelTreeChange();
         this.refreshModelList();

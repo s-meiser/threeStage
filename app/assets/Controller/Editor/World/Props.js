@@ -13,6 +13,9 @@ export class Props {
         if (source.userData?.defaultWind) {
             prop.userData.wind = {...source.userData.defaultWind};
         }
+        if (source.userData?.defaultNebulaCloud) {
+            prop.userData.nebulaCloud = {...source.userData.defaultNebulaCloud};
+        }
         prop.add(source.clone());
         return prop;
     }

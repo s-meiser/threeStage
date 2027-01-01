@@ -1,4 +1,5 @@
 import {Resources} from '../Assets/Resources.js';
+import {NebulaCloud} from '../Procedural/SpaceCloud/NebulaCloud.js';
 import {WindSystem} from '../World/WindSystem.js';
 import {
     INTERACTION_ACTIONS,
@@ -22,7 +23,7 @@ export class SceneState {
     snapshotScene(scene, objects = this.sceneObjects(scene)) {
         return {
             environment: this.snapshotEnvironment(scene),
-            terrain: {...scene.terrain.geometry.parameters},
+            terrain: scene.terrain ? {...scene.terrain.geometry.parameters} : null,
             objects: Object.fromEntries([...objects].map(([key, object]) => [key, this.snapshotObject(object)]))
         };
     }
@@ -36,13 +37,15 @@ export class SceneState {
         const expected = this.snapshotScene(scene, objects);
 
         const hasEnvironment = state?.environment !== null && state?.environment !== undefined;
-        const hasTerrain = Boolean(resizeTerrain) && state?.terrain !== null && state?.terrain !== undefined;
+        const hasTerrain = Boolean(resizeTerrain && scene.terrain) && state?.terrain !== null && state?.terrain !== undefined;
 
         if (hasEnvironment) {
-            const {wind, ...baseEnvironment} = state.environment ?? {};
-            const {wind: _expectedWind, ...baseExpectedEnvironment} = expected.environment;
+            const {wind, spaceBackdrop, ...baseEnvironment} = state.environment ?? {};
+            const {wind: _expectedWind, spaceBackdrop: _expectedBackdrop, ...baseExpectedEnvironment} = expected.environment;
+            const validBackdrop = scene.spaceBackdrop ? scene.spaceBackdrop.isValidState(spaceBackdrop) : true;
             if (!this.matchesShape(baseEnvironment, baseExpectedEnvironment)
-                || !this.windSystem.isValidState(wind)) {
+                || !this.windSystem.isValidState(wind)
+                || !validBackdrop) {
                 throw new Error('Die gespeicherten Szeneneinstellungen passen nicht zum Aufbau der Szene.');
             }
             if (baseEnvironment.fog.density < 0 || baseEnvironment.exposure < 0) {
@@ -73,11 +76,18 @@ export class SceneState {
                 if (!target) {
                     throw new Error('Die gespeicherten Szeneneinstellungen passen nicht zum Aufbau der Szene.');
                 }
-                const {interaction, locked, wind, ...baseObject} = object ?? {};
-                const {interaction: _expectedInteraction, locked: _expectedLocked, wind: _expectedWind, ...baseTarget} = target;
+                const {interaction, locked, wind, nebulaCloud, ...baseObject} = object ?? {};
+                const {
+                    interaction: _expectedInteraction,
+                    locked: _expectedLocked,
+                    wind: _expectedWind,
+                    nebulaCloud: _expectedCloud,
+                    ...baseTarget
+                } = target;
                 if (!this.matchesShape(baseObject, baseTarget)
                     || !this.isValidInteraction(interaction)
                     || !this.windSystem.isValidObjectWind(wind)
+                    || !NebulaCloud.isValidConfig(nebulaCloud)
                     || (locked !== undefined && typeof locked !== 'boolean')) {
                     throw new Error('Die gespeicherten Szeneneinstellungen passen nicht zum Aufbau der Szene.');
                 }
@@ -106,10 +116,13 @@ export class SceneState {
      * Looks up scene nodes by semantic root and prefab IDs, then by child path within each GLB.
      */
     sceneObjects(scene, props = scene.props) {
-        const objects = new Map([
-            ['landscape', scene.terrain.parent],
-            ['terrain', scene.terrain]
-        ]);
+        const objects = new Map();
+        if (scene.terrain) {
+            if (scene.terrain.parent) {
+                objects.set('landscape', scene.terrain.parent);
+            }
+            objects.set('terrain', scene.terrain);
+        }
         const collect = (object, key) => {
             objects.set(key, object);
             object.children.forEach((child, index) => collect(child, `${key}/${child.userData.projectKey ?? index}`));
@@ -126,20 +139,21 @@ export class SceneState {
     /**
      * Captures both active and inactive environment controls.
      */
-    snapshotEnvironment({scene, fog, background, renderer, wind}) {
+    snapshotEnvironment({scene, fog, background, renderer, wind, spaceBackdrop}) {
         return {
             fog: {active: scene.fog !== null, color: fog.color.toArray(), density: fog.density},
             background: {active: scene.background !== null, color: background.color.toArray()},
             exposure: renderer.toneMappingExposure,
             shadows: renderer.shadowMap.enabled,
-            ...(wind ? {wind: wind.snapshotState()} : {})
+            ...(wind ? {wind: wind.snapshotState()} : {}),
+            ...(spaceBackdrop ? {spaceBackdrop: spaceBackdrop.snapshotState()} : {})
         };
     }
 
     /**
      * Applies environment settings to the active scene objects.
      */
-    restoreEnvironment({scene, fog, background, renderer, wind}, state) {
+    restoreEnvironment({scene, fog, background, renderer, wind, spaceBackdrop}, state) {
         fog.color.fromArray(state.fog.color);
         fog.density = state.fog.density;
         scene.fog = state.fog.active ? fog : null;
@@ -149,6 +163,9 @@ export class SceneState {
         renderer.shadowMap.enabled = state.shadows;
         if (wind) {
             wind.restoreState(state.wind);
+        }
+        if (spaceBackdrop) {
+            spaceBackdrop.restoreState(state.spaceBackdrop);
         }
     }
 
@@ -180,6 +197,9 @@ export class SceneState {
                 receive: wind.receive,
                 strength: Number.isFinite(wind.strength) ? wind.strength : 1
             };
+        }
+        if (object.userData?.nebulaCloud) {
+            snapshot.nebulaCloud = NebulaCloud.normalizeConfig(object.userData.nebulaCloud);
         }
         return snapshot;
     }
@@ -253,6 +273,11 @@ export class SceneState {
             };
         } else {
             delete object.userData.wind;
+        }
+        if (state.nebulaCloud && typeof state.nebulaCloud === 'object') {
+            object.userData.nebulaCloud = NebulaCloud.normalizeConfig(state.nebulaCloud);
+        } else if (object.userData?.projectAsset !== 'nebula-cloud') {
+            delete object.userData.nebulaCloud;
         }
         if (state.light) {
             this.restoreFields(object, state.light);

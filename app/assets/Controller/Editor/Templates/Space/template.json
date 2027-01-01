@@ -1,0 +1,19 @@
+{
+    "id": "space",
+    "name": "Weltraum (Ohne Terrain)",
+    "description": "3D-Weltraum ohne Bodenfläche mit Sternenfeld & gestapelten 3D-Nebelwolken",
+    "terrainType": "none",
+    "scenes": {
+        "assets": "Scenes/assets.json",
+        "camera": "Scenes/camera.json",
+        "environment": "Scenes/environment.json",
+        "objects": "Scenes/objects.json"
+    },
+    "models": {},
+    "proceduralModels": {
+        "nebula-cloud": {
+            "generator": "nebula-cloud",
+            "meta": null
+        }
+    }
+}

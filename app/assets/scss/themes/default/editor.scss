@@ -1710,3 +1710,187 @@ html:has(.trail-viewer) {
         }
     }
 }
+
+.editor-menu-bar__project-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    margin-inline-start: auto;
+    padding: 0 .65rem;
+    border: 0;
+    border-inline-start: 1px solid var(--editor-border);
+    background: transparent;
+    color: var(--editor-accent);
+    font: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+        background: #36393e;
+    }
+
+    i {
+        font-size: .75rem;
+        opacity: .85;
+    }
+
+    @media (max-width: 780px) {
+        display: none;
+    }
+}
+
+.editor-project {
+    display: grid;
+    gap: .6rem;
+    padding: .65rem;
+
+    h3 {
+        margin: .35rem 0 0;
+        color: #c5cbd1;
+        font-size: .72rem;
+        font-weight: 600;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    &__header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding-top: .35rem;
+        border-top: 1px solid #35393f;
+    }
+
+    &__count {
+        color: #9ea4aa;
+        font-size: .7rem;
+    }
+
+    &__scenes {
+        display: grid;
+        gap: .25rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__scene-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: .25rem;
+        border: 1px solid #393d44;
+        border-radius: .25rem;
+        background: #282b30;
+        overflow: hidden;
+    }
+
+    &__scene-select {
+        display: flex;
+        align-items: center;
+        gap: .45rem;
+        min-width: 0;
+        padding: .38rem .5rem;
+        border: 0;
+        background: transparent;
+        color: var(--editor-text);
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+
+        span:first-of-type {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        i {
+            color: #9ea4aa;
+            font-size: .72rem;
+            flex-shrink: 0;
+        }
+
+        &:hover {
+            background: #33373d;
+        }
+
+        &[aria-pressed='true'] {
+            background: rgb(142 216 245 / .16);
+            color: #fff;
+            font-weight: 600;
+
+            i {
+                color: var(--editor-accent);
+            }
+        }
+    }
+
+    &__badge {
+        margin-inline-start: auto;
+        padding: .08rem .35rem;
+        border-radius: .2rem;
+        background: rgb(142 216 245 / .22);
+        color: var(--editor-accent);
+        font-size: .64rem;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    &__scene-actions {
+        display: inline-flex;
+        align-items: center;
+        padding-inline-end: .2rem;
+
+        button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.55rem;
+            height: 1.55rem;
+            border: 0;
+            border-radius: .2rem;
+            background: transparent;
+            color: #a9b0b8;
+            font-size: .7rem;
+            cursor: pointer;
+
+            &:hover:not(:disabled) {
+                background: #3a3e45;
+                color: #fff;
+            }
+
+            &:disabled {
+                opacity: .35;
+                cursor: default;
+            }
+        }
+    }
+
+    &__add {
+        display: grid;
+        gap: .45rem;
+        padding-top: .5rem;
+        border-top: 1px solid #35393f;
+    }
+
+    &__submit {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: .4rem;
+        margin-top: .15rem;
+        padding: .4rem .6rem;
+        border: 1px solid rgb(142 216 245 / .45);
+        border-radius: .25rem;
+        background: rgb(142 216 245 / .14);
+        color: var(--editor-accent);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+
+        &:hover {
+            background: rgb(142 216 245 / .24);
+        }
+    }
+}

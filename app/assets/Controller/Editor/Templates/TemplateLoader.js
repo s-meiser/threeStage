@@ -93,9 +93,14 @@ export class TemplateLoader {
     }
 
     /**
-     * Builds the terrain mesh matching the template's terrainType ('flat' or 'waldweg').
+     * Builds the terrain mesh matching the template's terrainType ('flat', 'waldweg', or 'none').
+     * Returns null for terrain-free 3D space scenes.
      */
     async createTerrain(terrainType, signal, size) {
+        if (terrainType === 'none') {
+            signal.throwIfAborted();
+            return null;
+        }
         if (terrainType === 'waldweg') {
             const {WaldwegTerrain} = await import('./Waldweg/Terrain/WaldwegTerrain.js');
             signal.throwIfAborted();

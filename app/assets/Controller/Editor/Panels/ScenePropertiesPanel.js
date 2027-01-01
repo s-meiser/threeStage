@@ -12,7 +12,7 @@ export class ScenePropertiesPanel {
      * @returns {Array<{label: string, open: boolean, fields: Array<object>}>}
      */
     buildSections(trail) {
-        const {scene, renderer, fog, background, wind} = trail;
+        const {scene, renderer, fog, background, wind, spaceBackdrop} = trail;
         const sections = [
             {
                 label: 'Nebel', open: true,
@@ -45,6 +45,48 @@ export class ScenePropertiesPanel {
                 ]
             }
         ];
+
+        if (spaceBackdrop) {
+            sections.push({
+                label: 'Weltraum-Hintergrund',
+                open: true,
+                fields: [
+                    {
+                        label: 'Sternenfeld',
+                        type: 'checkbox',
+                        read: () => Boolean(spaceBackdrop.stars),
+                        write: (value) => {
+                            spaceBackdrop.stars = Boolean(value);
+                            spaceBackdrop.syncVisuals();
+                        }
+                    },
+                    {
+                        label: 'Sternen-Glühen',
+                        type: 'number',
+                        min: 0.2,
+                        max: 2.5,
+                        step: 0.05,
+                        read: () => spaceBackdrop.starGlow,
+                        write: (value) => {
+                            spaceBackdrop.starGlow = Math.max(0.2, Math.min(2.5, value));
+                            spaceBackdrop.syncVisuals();
+                        }
+                    },
+                    {
+                        label: 'Hintergrund-Nebel',
+                        type: 'number',
+                        min: 0,
+                        max: 1.5,
+                        step: 0.05,
+                        read: () => spaceBackdrop.nebulaOpacity,
+                        write: (value) => {
+                            spaceBackdrop.nebulaOpacity = Math.max(0, Math.min(1.5, value));
+                            spaceBackdrop.syncVisuals();
+                        }
+                    }
+                ]
+            });
+        }
 
         if (wind) {
             const windField = (key, label, type = 'number', limits = {}) => ({

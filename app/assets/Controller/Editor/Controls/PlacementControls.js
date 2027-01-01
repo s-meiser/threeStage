@@ -375,7 +375,21 @@ export class PlacementControls {
 
         const isTerrain = templateId.startsWith('terrain:');
         const isPaint = templateId.startsWith('paint:');
-        if (isPaint && (!this.trail.terrain || !TerrainMaterialCatalog.getController(this.trail.terrain))) {
+        if ((isTerrain || isPaint) && !this.trail.terrain) {
+            this.finish();
+            if (this.hint) {
+                this.hint.textContent = 'Diese Szene besitzt kein Terrain (Weltraum / Ohne Terrain).';
+                this.hint.hidden = false;
+                this.noticeTimer = window.setTimeout(() => {
+                    this.clearNotice();
+                    if (this.templateId === null) {
+                        this.hint.hidden = true;
+                    }
+                }, 4500);
+            }
+            return;
+        }
+        if (isPaint && !TerrainMaterialCatalog.getController(this.trail.terrain)) {
             this.finish();
             this.showMissingTerrainMaterialNotice();
             return;
@@ -446,7 +460,7 @@ export class PlacementControls {
      */
     updatePlacementPreview(hitPoint) {
         const {terrain} = this.trail;
-        if (!this.preview || !terrain || !hitPoint || !this.templateId || this.modeling.isHandActive) {
+        if (!this.preview || !hitPoint || !this.templateId || this.modeling.isHandActive) {
             this.clearPreview();
             return;
         }
@@ -454,6 +468,10 @@ export class PlacementControls {
         this.lastPreviewHit = hitPoint.clone();
 
         if (this.templateId.startsWith('paint:')) {
+            if (!terrain) {
+                this.clearPreview();
+                return;
+            }
             const {layer, radius, hardness} = this.modeling.optionsBar.readBrushOptions();
             const color = TERRAIN_BRUSH_LAYERS.get(layer)?.color ?? '#8ed8f5';
             this.preview.showBrushRing(terrain, hitPoint, {radius, hardness, color});
@@ -462,6 +480,10 @@ export class PlacementControls {
         }
 
         if (this.templateId.startsWith('terrain:')) {
+            if (!terrain) {
+                this.clearPreview();
+                return;
+            }
             const {radius, strength} = this.modeling.optionsBar.readTerrainOptions();
             const color = strength < 0 ? '#79b8ff' : '#f5c06b';
             this.preview.showBrushRing(terrain, hitPoint, {radius, hardness: 55, color});
@@ -689,6 +711,9 @@ export class PlacementControls {
             this.finish();
         }
         if (templateId.startsWith('terrain:')) {
+            if (!terrain) {
+                return;
+            }
             const localPoint = terrain.worldToLocal(hit.point.clone());
             this.modeling.addTerrainOperation(templateId.slice('terrain:'.length), localPoint);
         } else if (group) {

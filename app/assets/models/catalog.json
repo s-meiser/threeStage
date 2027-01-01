@@ -15,6 +15,11 @@
             "id": "props",
             "label": "Objekte",
             "icon": "fa-solid fa-cube"
+        },
+        {
+            "id": "space",
+            "label": "Weltraum",
+            "icon": "fa-solid fa-star"
         }
     ],
     "assets": [
@@ -149,6 +154,32 @@
             "height": 1.5,
             "icon": "fa-solid fa-signs-post",
             "tags": ["schild", "wegweiser", "holz", "sign"],
+            "thumbnail": null
+        },
+        {
+            "id": "nebula-cloud",
+            "kind": "procedural",
+            "generator": "nebula-cloud",
+            "label": "3D-Nebelwolke (Prozedural)",
+            "category": "space",
+            "file": null,
+            "hqFile": null,
+            "height": 6,
+            "icon": "fa-solid fa-cloud",
+            "tags": ["weltraum", "nebel", "wolke", "space", "nebula", "cloud", "layer", "prozedural"],
+            "thumbnail": null
+        },
+        {
+            "id": "star-system",
+            "kind": "procedural",
+            "generator": "star-system",
+            "label": "Sonnensystem (Prozedural)",
+            "category": "space",
+            "file": null,
+            "hqFile": null,
+            "height": 4,
+            "icon": "fa-solid fa-sun",
+            "tags": ["weltraum", "sonnensystem", "stern", "planet", "galaxie", "space", "star", "system", "prozedural"],
             "thumbnail": null
         }
     ]

@@ -54,6 +54,63 @@
         <div data-editor-scene-properties></div>
     </section>
 
+    <section id="editor-project" class="editor-sidebar__view" data-editor-view="project" hidden>
+        <h2>Projekt &amp; Szenen</h2>
+        <div class="editor-project">
+            <label class="editor-inspector__field">
+                <span>Projektname</span>
+                <input type="text" data-project-name value="Neues Projekt" placeholder="z. B. Nova Celestial">
+            </label>
+            <label class="editor-inspector__field">
+                <span>Aktive Szene</span>
+                <input type="text" data-project-active-scene-name value="Hauptszene" placeholder="Szenenname">
+            </label>
+
+            <div class="editor-project__header">
+                <h3>Szenen im Projekt</h3>
+                <span class="editor-project__count" data-project-scene-count>1 Szene</span>
+            </div>
+            <ul class="editor-project__scenes" data-project-scenes aria-label="Projektszenen"></ul>
+
+            <form class="editor-project__add" data-project-add-form>
+                <h3>Neue Szene hinzufügen</h3>
+                <label class="editor-inspector__field">
+                    <span>Name</span>
+                    <input type="text" data-project-new-scene-name placeholder="z. B. Galaxiekarte">
+                </label>
+                <label class="editor-inspector__field">
+                    <span>Vorlage</span>
+                    <select data-project-new-scene-template></select>
+                </label>
+                <button type="submit" class="editor-project__submit">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    <span>Szene anlegen</span>
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <template data-project-scene-template>
+        <li class="editor-project__scene-row">
+            <button type="button" class="editor-project__scene-select" data-scene-action="select" aria-pressed="false">
+                <i data-scene-icon class="fa-solid fa-cube" aria-hidden="true"></i>
+                <span data-scene-label></span>
+                <span class="editor-project__badge" data-scene-start-badge hidden>Start</span>
+            </button>
+            <div class="editor-project__scene-actions">
+                <button type="button" data-scene-action="set-start" aria-label="Als Startszene festlegen" title="Als Startszene festlegen">
+                    <i class="fa-solid fa-flag" aria-hidden="true"></i>
+                </button>
+                <button type="button" data-scene-action="duplicate" aria-label="Szene duplizieren" title="Szene duplizieren">
+                    <i class="fa-solid fa-copy" aria-hidden="true"></i>
+                </button>
+                <button type="button" data-scene-action="delete" aria-label="Szene löschen" title="Szene löschen">
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+            </div>
+        </li>
+    </template>
+
     <template data-editor-layer-template>
         <li>
             <div class="editor-layers__row">

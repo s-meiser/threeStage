@@ -10,6 +10,12 @@ export class TemplateRegistry {
                 description: 'Leere Szene mit flacher Ebene',
                 manifest: 'Empty/template.json'
             }],
+            ['space', {
+                id: 'space',
+                label: 'Weltraum (Ohne Terrain)',
+                description: 'Freier 3D-Weltraum ohne Bodenfläche mit Sternenfeld & Nebel',
+                manifest: 'Space/template.json'
+            }],
             ['waldweg', {
                 id: 'waldweg',
                 label: 'Waldweg',

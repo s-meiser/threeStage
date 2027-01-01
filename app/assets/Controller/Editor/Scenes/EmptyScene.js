@@ -11,6 +11,7 @@ import {Renderer} from '../Viewport/Renderer.js';
 import {Lighting} from '../World/Lighting.js';
 import {Props} from '../World/Props.js';
 import {ScatterWorld} from '../World/ScatterWorld.js';
+import {SpaceBackdrop} from '../World/SpaceBackdrop.js';
 import {WindSystem} from '../World/WindSystem.js';
 import {DefaultCamera} from './DefaultCamera.js';
 
@@ -20,8 +21,12 @@ export class EmptyScene {
     viewport = null;
     /** @type {object | null} */
     projectCamera = null;
+    /** @type {import('three').Mesh | null} */
+    terrain = null;
     /** @type {ScatterWorld | null} */
     scatter = null;
+    /** @type {SpaceBackdrop | null} */
+    spaceBackdrop = null;
     /** @type {Group | null} */
     props = null;
     /** @type {WindSystem} */
@@ -149,6 +154,10 @@ export class EmptyScene {
             templateId,
             signal
         );
+        this.projectDocument.registerModelKeys([
+            ...Object.keys(modelUrls),
+            ...Object.keys(proceduralModels)
+        ]);
         const validated = this.projectDocument.validateProject(projectDocument, true);
 
         const [terrain, loadedModels] = await Promise.all([
@@ -157,7 +166,7 @@ export class EmptyScene {
         ]);
 
         if (signal.aborted || !isCurrent()) {
-            this.resources.disposeObjects(terrain.parent, loadedModels.sources);
+            this.resources.disposeObjects(...(terrain?.parent ? [terrain.parent] : []), loadedModels.sources);
             if (signal.aborted) {
                 signal.throwIfAborted();
             }
@@ -170,7 +179,13 @@ export class EmptyScene {
         this.templateName = manifest.name ?? templateId;
         this.terrainType = terrainType;
         this.terrain = terrain;
-        this.scene.add(terrain.parent);
+        if (terrain?.parent) {
+            this.scene.add(terrain.parent);
+        }
+        if (terrainType === 'none') {
+            this.spaceBackdrop = new SpaceBackdrop();
+            this.spaceBackdrop.attach(this.scene);
+        }
 
         this.modelStore.installTemplateModels(loadedModels, modelUrls, proceduralModels);
 
@@ -178,7 +193,7 @@ export class EmptyScene {
             this.ensurePropsGroup();
         }
 
-        if (this.models.grass) {
+        if (this.models.grass && this.terrain?.parent) {
             this.scatter = new ScatterWorld(this.terrain.parent, this.models.grass);
         }
 
@@ -312,6 +327,7 @@ export class EmptyScene {
             this.viewport = null;
             this.markShadowsDirty();
             this.conformToTerrain();
+            this.syncNebulaClouds();
             this.syncWind();
         };
 
@@ -408,6 +424,36 @@ export class EmptyScene {
     }
 
     /**
+     * Synchronizes procedural 3D nebula cloud meshes with their serialized per-object configs.
+     * @param {import('three').Object3D | null} [target=this.props] Target group or scene subtree.
+     */
+    syncNebulaClouds(target = this.props) {
+        if (!target) {
+            return;
+        }
+        let hasCloud = false;
+        for (const child of target.children ?? []) {
+            if (child.userData?.projectAsset === 'nebula-cloud' || child.userData?.nebulaCloud) {
+                hasCloud = true;
+                break;
+            }
+        }
+        if (!hasCloud) {
+            return;
+        }
+        if (this.modelStore.nebulaCloudModule) {
+            this.modelStore.nebulaCloudModule.syncObjectTree(target, this.shared);
+            return;
+        }
+        void import('../Procedural/SpaceCloud/NebulaCloud.js').then(({NebulaCloud}) => {
+            this.modelStore.nebulaCloudModule = NebulaCloud;
+            if (!this.loading.signal.aborted && target) {
+                NebulaCloud.syncObjectTree(target, this.shared);
+            }
+        });
+    }
+
+    /**
      * Synchronizes global wind uniforms and per-object wind material hooks across models and landscape.
      */
     syncWind() {
@@ -418,20 +464,22 @@ export class EmptyScene {
     }
 
     /**
-     * Returns whether continuous animation frames are needed (e.g. active GPU wind).
+     * Returns whether continuous animation frames are needed (e.g. active GPU wind or orbiting star systems).
      * @returns {boolean}
      */
     get hasActiveAnimation() {
-        return this.wind.isAnimated;
+        const hasStarSystem = Boolean(this.modelStore.starSystemModule?.hasVisibleSystem(this.props));
+        return this.wind.isAnimated || hasStarSystem;
     }
 
     /**
-     * Advances scene-level GPU shader animations such as global/local wind.
+     * Advances scene-level GPU shader animations such as global/local wind and orbiting star systems.
      * @param {number} timeSeconds Elapsed time in seconds.
      */
     updateAnimation(timeSeconds) {
         this.wind.setSunDirection(this.getSunDirection());
         this.wind.update(timeSeconds);
+        this.modelStore.starSystemModule?.animateObjectTree(this.props, timeSeconds);
     }
 
     /**
@@ -441,6 +489,8 @@ export class EmptyScene {
         this.wind.reset();
         this.scatter?.dispose();
         this.scatter = null;
+        this.spaceBackdrop?.dispose();
+        this.spaceBackdrop = null;
 
         if (this.terrain?.parent) {
             this.terrain.parent.removeFromParent();
@@ -495,6 +545,7 @@ export class EmptyScene {
         if (!this.rendererReady) {
             return;
         }
+        this.spaceBackdrop?.followCamera(this.camera.object);
         this.renderer.render(this.scene, this.camera.object);
     }
 
@@ -509,6 +560,8 @@ export class EmptyScene {
         this.rendererReady = false;
         this.loading.abort();
         this.scatter?.dispose();
+        this.spaceBackdrop?.dispose();
+        this.spaceBackdrop = null;
         this.resources.disposeObjects(this.scene, this.sources);
         this.modelStore.sources = null;
         this.modelStore.models = null;

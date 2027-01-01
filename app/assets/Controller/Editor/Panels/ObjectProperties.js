@@ -7,6 +7,7 @@ import {
     TERRAIN_LIMITS,
     TEXTURE_LABELS
 } from '../Data/Constants.js';
+import {NebulaCloud} from '../Procedural/SpaceCloud/NebulaCloud.js';
 import {Terrain} from '../Terrain/Terrain.js';
 import {TerrainMaterialCatalog} from '../Terrain/TerrainMaterialCatalog.js';
 
@@ -326,6 +327,9 @@ export class ObjectProperties {
                 this.terrainMaterialPreset(terrain, terrainPresetCallbacks)
             );
         }
+        if (this.supportsNebulaCloud(object)) {
+            sections.push(this.nebulaCloud(object, shared));
+        }
         if (this.supportsInteraction(object, terrain)) {
             sections.push(this.interaction(object));
         }
@@ -360,6 +364,110 @@ export class ObjectProperties {
             });
         }
         return sections;
+    }
+
+    /**
+     * Checks whether a scene node is a modular procedural 3D NebulaCloud prop.
+     * @param {import('three').Object3D} object Inspected scene object.
+     * @returns {boolean}
+     */
+    supportsNebulaCloud(object) {
+        return Boolean(
+            object
+            && (object.userData?.projectAsset === 'nebula-cloud'
+                || object.userData?.nebulaCloud
+                || NebulaCloud.findCloudMesh(object))
+        );
+    }
+
+    /**
+     * Exposes real-time 3D NebulaCloud modulation controls (presets, colors, stacked layers,
+     * spread, thickness, tilt, turbulence, coverage, softness, blending mode, and seed).
+     * @param {import('three').Object3D} object Placed NebulaCloud root node.
+     * @param {WeakSet<object>} shared Shared resources registry.
+     * @returns {{label: string, open: boolean, fields: Array<object>}}
+     */
+    nebulaCloud(object, shared) {
+        const config = NebulaCloud.getOrInitConfig(object);
+        const apply = (rebuildGeometry = false) => {
+            NebulaCloud.applyConfigToObject(object, shared, {rebuildGeometry});
+        };
+        const numField = (key, label, {min, max, step = 0.05, rebuild = false}) => ({
+            label,
+            type: 'number',
+            min,
+            max,
+            step,
+            read: () => config[key],
+            write: (value) => {
+                config[key] = value;
+                Object.assign(config, NebulaCloud.normalizeConfig(config));
+                apply(rebuild);
+            }
+        });
+        const colorField = (key, label) => ({
+            label,
+            type: 'color',
+            read: () => config[key],
+            write: (value) => {
+                config[key] = value;
+                Object.assign(config, NebulaCloud.normalizeConfig(config));
+                apply(false);
+            }
+        });
+
+        return {
+            label: '3D-Nebelwolke',
+            open: true,
+            fields: [
+                {
+                    label: 'Stil-Preset',
+                    type: 'select',
+                    refresh: true,
+                    contextOnly: true,
+                    options: () => [
+                        {value: '', label: '— Preset anwenden —'},
+                        ...[...NebulaCloud.PRESETS].map(([id, preset]) => ({value: id, label: preset.label}))
+                    ],
+                    read: () => '',
+                    write: (presetId) => {
+                        const preset = NebulaCloud.PRESETS.get(presetId);
+                        if (!preset) {
+                            return;
+                        }
+                        const {label: _l, ...values} = preset;
+                        Object.assign(config, NebulaCloud.normalizeConfig({...config, ...values}));
+                        apply(true);
+                    }
+                },
+                colorField('coreColor', 'Kernfarbe'),
+                colorField('edgeColor', 'Randfarbe'),
+                {
+                    label: 'Mischmodus',
+                    type: 'select',
+                    options: () => [
+                        {value: 'additive', label: 'Additiv (Leucht-Nebel)'},
+                        {value: 'normal', label: 'Normal (Dunkler Staub)'}
+                    ],
+                    read: () => config.blending,
+                    write: (value) => {
+                        config.blending = value === 'normal' ? 'normal' : 'additive';
+                        apply(false);
+                    }
+                },
+                numField('opacity', 'Dichte / Deckkraft', {min: 0.02, max: 2.0, step: 0.01}),
+                numField('layers', 'Wolken-Schichten', {min: 3, max: 28, step: 1, rebuild: true}),
+                numField('spreadX', 'Ausbreitung X (m)', {min: 2, max: 200, step: 1, rebuild: true}),
+                numField('spreadZ', 'Ausbreitung Z (m)', {min: 2, max: 200, step: 1, rebuild: true}),
+                numField('thickness', 'Schichthöhe Y (m)', {min: 0.2, max: 40, step: 0.1, rebuild: true}),
+                numField('tilt', '3D-Kippung (°)', {min: 0, max: 85, step: 1, rebuild: true}),
+                numField('frequency', 'Struktur / Feinheit', {min: 0.8, max: 8.0, step: 0.05}),
+                numField('turbulence', 'Turbulenz / Wirbel', {min: 0, max: 2.8, step: 0.05}),
+                numField('coverage', 'Wolken-Füllgrad', {min: 0.1, max: 0.95, step: 0.01}),
+                numField('softness', 'Rand-Weichheit', {min: 0.15, max: 1.0, step: 0.01}),
+                numField('seed', 'Form-Seed', {min: 1, max: 99999, step: 1, rebuild: true})
+            ]
+        };
     }
 
     /**

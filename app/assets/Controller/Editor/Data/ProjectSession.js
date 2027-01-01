@@ -8,6 +8,7 @@ import {
 } from './Constants.js';
 import {HistoryManager} from './HistoryManager.js';
 import {ProjectDocument} from './ProjectDocument.js';
+import {ProjectWorkspace} from './ProjectWorkspace.js';
 import {SceneState} from './SceneState.js';
 import {ProjectFiles} from '../Files/ProjectFiles.js';
 import {Terrain} from '../Terrain/Terrain.js';
@@ -15,10 +16,11 @@ import {TerrainMaterialCatalog} from '../Terrain/TerrainMaterialCatalog.js';
 
 /**
  * Manages project persistence (temporary autosave, JSON save/open, ZIP/GLB exports),
- * terrain/editor section hydration (including hand-painted splat maps), and undo/redo history.
+ * multi-scene project state, terrain/editor section hydration, and undo/redo history.
  */
 export class ProjectSession {
     projectDocument = new ProjectDocument();
+    projectWorkspace = new ProjectWorkspace();
     sceneState = new SceneState();
     projectFiles = new ProjectFiles();
     terrainManager = new Terrain();
@@ -107,10 +109,11 @@ export class ProjectSession {
     }
 
     /**
-     * Saves the current project snapshot (including any hand-painted splat mask) temporarily in localStorage.
-     * @returns {string}
+     * Captures a full serializable document of the currently active 3D scene.
+     * @param {{includeSplatDataUrl?: boolean}} [options] Snapshot options.
+     * @returns {object}
      */
-    saveTemporaryProject() {
+    captureActiveSceneDocument({includeSplatDataUrl = true} = {}) {
         const scene = this.getScene();
         const controls = this.getControls();
         const cameraPanel = this.getCameraPanel();
@@ -120,29 +123,48 @@ export class ProjectSession {
             cameraPanel.projectionOverrides
         );
         document.templateId = scene.templateId;
-        document.editor = this.buildEditorSection({includeSplatDataUrl: true});
-        localStorage.setItem(TEMP_PROJECT_STORAGE_KEY, JSON.stringify(document));
+        document.terrainType = scene.terrainType;
+        document.editor = this.buildEditorSection({includeSplatDataUrl});
+        return document;
+    }
+
+    /**
+     * Persists the active scene's live state into the multi-scene ProjectWorkspace store.
+     */
+    syncActiveSceneSnapshot() {
+        const scene = this.getScene();
+        const active = this.projectWorkspace.getActiveScene();
+        if (!scene || !active || !this.getControls() || !this.getCameraPanel()) {
+            return;
+        }
+        const doc = this.captureActiveSceneDocument({includeSplatDataUrl: true});
+        this.projectWorkspace.updateSceneSnapshot(active.id, doc, {
+            templateId: scene.templateId,
+            terrainType: scene.terrainType
+        });
+    }
+
+    /**
+     * Saves the complete multi-scene project (including any hand-painted splat masks) temporarily in localStorage.
+     * @returns {string}
+     */
+    saveTemporaryProject() {
+        this.syncActiveSceneSnapshot();
+        localStorage.setItem(TEMP_PROJECT_STORAGE_KEY, JSON.stringify(this.projectWorkspace.toDocument()));
         return 'Projekt temporär gespeichert.';
     }
 
     /**
-     * Downloads the editable scene, current camera, and painted terrain splat mask as one JSON project.
+     * Downloads the full multi-scene project (including cameras, objects, and painted terrain splat masks) as JSON.
      */
     saveProject() {
-        const scene = this.getScene();
-        const controls = this.getControls();
-        const cameraPanel = this.getCameraPanel();
-        const document = this.projectDocument.snapshotProject(
-            scene,
-            controls.target,
-            cameraPanel.projectionOverrides
-        );
-        document.editor = this.buildEditorSection({includeSplatDataUrl: true});
-        this.projectFiles.downloadJson(document, PROJECT_FILE);
+        this.syncActiveSceneSnapshot();
+        const slug = this.projectWorkspace.id || 'projekt';
+        this.projectFiles.downloadJson(this.projectWorkspace.toDocument(), `${slug}-${PROJECT_FILE}`);
     }
 
     /**
-     * Exports the current project, modular JSONs, used GLB models, and optional painted splat mask as a ZIP archive.
+     * Exports the current project (single- or multi-scene), modular JSONs, used GLB models, and optional splat masks as ZIP.
      * @param {HTMLButtonElement} button Trigger button disabled while packaging.
      * @param {AbortSignal} signal Cancels the export if the editor closes.
      * @param {'web' | 'hq'} [quality='web'] Export quality preset ('web' or 'hq').
@@ -151,6 +173,7 @@ export class ProjectSession {
     async exportProjectZip(button, signal, quality = 'web') {
         button.disabled = true;
         try {
+            this.syncActiveSceneSnapshot();
             const scene = this.getScene();
             const controls = this.getControls();
             const cameraPanel = this.getCameraPanel();
@@ -163,11 +186,14 @@ export class ProjectSession {
                 groups: this.getGroups(),
                 objects: this.objects,
                 terrainOperations: this.terrainOperations,
+                projectWorkspace: this.projectWorkspace,
                 signal,
                 quality
             });
             signal.throwIfAborted();
-            const slug = (scene.templateId || 'projekt').replace(/[^a-z0-9_-]+/gi, '-').toLowerCase();
+            const slug = (this.projectWorkspace.id || scene.templateId || 'projekt')
+                .replace(/[^a-z0-9_-]+/gi, '-')
+                .toLowerCase();
             const suffix = quality === 'hq' ? 'hq-archiv' : 'web-vorlage';
             this.projectFiles.downloadBlob(zipBlob, `${slug}-${suffix}.zip`);
             return quality === 'hq'
@@ -300,6 +326,10 @@ export class ProjectSession {
             return;
         }
         const data = this.projectFiles.parseJson(source);
+        if (ProjectWorkspace.isMultiSceneDocument(data)) {
+            const activeEntry = this.projectWorkspace.loadFromDocument(data);
+            return {multiSceneEntry: activeEntry, message: `Projekt „${this.projectWorkspace.name}“ geöffnet.`};
+        }
         if (data?.format === LEGACY_CAMERA_FORMAT) {
             this.getCameraPanel()?.restore(this.projectFiles.readLegacyCamera(data, SCENE_ID));
             return 'Kameraeinstellungen importiert.';
@@ -346,7 +376,7 @@ export class ProjectSession {
      * Pushes the current scene state onto the undo stack when not restoring or mid-drag.
      */
     recordHistory() {
-        if (!this.historyReady || this.isRestoringHistory || this.getPlacement()?.drag || !this.getScene()?.terrain) {
+        if (!this.historyReady || this.isRestoringHistory || this.getPlacement()?.drag || !this.getScene()?.scene) {
             return;
         }
         this.history.push(this.captureHistorySnapshot());

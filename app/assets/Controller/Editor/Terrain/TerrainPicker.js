@@ -1,4 +1,4 @@
-import {Box3, MathUtils, Matrix4, Ray, Raycaster, Vector2, Vector3} from 'three';
+import {Box3, MathUtils, Matrix4, Plane, Ray, Raycaster, Vector2, Vector3} from 'three';
 import {Visibility} from '../Viewport/Visibility.js';
 
 const HOVER_EXACT_TRIANGLE_LIMIT = 6000;
@@ -23,6 +23,8 @@ export class TerrainPicker {
     triC = new Vector3();
     triHit = new Vector3();
     bestHit = new Vector3();
+    groundPlane = new Plane(new Vector3(0, 1, 0), 0);
+    planeHit = new Vector3();
     visibility = new Visibility();
 
     /**
@@ -60,7 +62,16 @@ export class TerrainPicker {
      */
     intersectTerrain() {
         const {terrain} = this.trail;
-        if (!terrain || !this.visibility.isVisible(terrain)) {
+        if (!terrain) {
+            if (this.ray.ray.intersectPlane(this.groundPlane, this.planeHit)) {
+                const distance = this.ray.ray.origin.distanceTo(this.planeHit);
+                if (distance <= 600) {
+                    return {point: this.planeHit.clone(), distance, object: null};
+                }
+            }
+            return null;
+        }
+        if (!this.visibility.isVisible(terrain)) {
             return null;
         }
         const geometry = terrain.geometry;
@@ -239,7 +250,10 @@ export class TerrainPicker {
      */
     sampleTerrainY(x, z) {
         const {terrain} = this.trail;
-        if (!terrain || !this.visibility.isVisible(terrain)) {
+        if (!terrain) {
+            return 0;
+        }
+        if (!this.visibility.isVisible(terrain)) {
             return null;
         }
         const pos = terrain.geometry?.attributes?.position;

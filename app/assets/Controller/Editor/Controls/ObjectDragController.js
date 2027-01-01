@@ -126,7 +126,7 @@ export class ObjectDragController {
         }
 
         const {terrain} = this.trail;
-        if (!terrain || !this.picker.visibility.isVisible(terrain)) {
+        if (terrain && !this.picker.visibility.isVisible(terrain)) {
             return true;
         }
 

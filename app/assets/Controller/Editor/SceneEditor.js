@@ -12,6 +12,7 @@ import {Terrain} from './Terrain/Terrain.js';
 import {TerrainOperations} from './Terrain/TerrainOperations.js';
 import {KeyboardOverlay} from './UI/KeyboardOverlay.js';
 import {MenuBar} from './UI/MenuBar.js';
+import {ProjectPanel} from './UI/ProjectPanel.js';
 import {Sidebar} from './UI/Sidebar.js';
 import {WorkspaceManager} from './UI/WorkspaceManager.js';
 import {InstanceOutline} from './Viewport/InstanceOutline.js';
@@ -72,9 +73,22 @@ export class SceneEditor {
             this.initViewport(signal);
 
             const savedProject = this.session.readTemporaryProject();
-            const initialTemplateId = savedProject?.templateId
-                && this.templateRegistry.get(savedProject.templateId)
-                ? savedProject.templateId
+            let activeEntry = null;
+            if (savedProject) {
+                activeEntry = this.session.projectWorkspace.loadFromDocument(savedProject);
+            } else {
+                this.session.projectWorkspace.reset({
+                    name: 'Neues Projekt',
+                    templateId: 'empty',
+                    sceneName: 'Hauptszene',
+                    terrainType: 'flat'
+                });
+                activeEntry = this.session.projectWorkspace.getActiveScene();
+            }
+
+            const initialTemplateId = activeEntry?.templateId
+                && this.templateRegistry.get(activeEntry.templateId)
+                ? activeEntry.templateId
                 : 'empty';
 
             const loaded = await this.scene.loadTemplate(initialTemplateId);
@@ -85,14 +99,15 @@ export class SceneEditor {
             this.initControls(signal);
             this.initMenuBar(signal);
 
-            if (savedProject) {
-                await this.session.applyImportedDocument(savedProject, () => !signal.aborted);
+            if (activeEntry?.snapshot) {
+                await this.session.applyImportedDocument(activeEntry.snapshot, () => !signal.aborted);
             } else if (loaded?.editorData) {
                 await this.session.applyEditorSection(loaded.editorData, () => !signal.aborted);
             }
             signal.throwIfAborted();
 
             this.workspace.refresh();
+            this.projectPanel?.refresh();
             this.session.resetHistory();
             this.host.dataset.sceneReady = '';
             this.render();
@@ -166,6 +181,29 @@ export class SceneEditor {
             }
         });
 
+        this.projectPanel = new ProjectPanel({
+            sidebar,
+            menu,
+            projectWorkspace: this.session.projectWorkspace,
+            templateRegistry: this.templateRegistry,
+            onSwitchScene: (sceneId) => {
+                void this.switchProjectScene(sceneId, signal);
+            },
+            onAddScene: (options) => {
+                void this.addProjectScene(options, signal);
+            },
+            onDuplicateScene: (sceneId) => {
+                void this.duplicateProjectScene(sceneId, signal);
+            },
+            onRemoveScene: (sceneId) => {
+                void this.removeProjectScene(sceneId, signal);
+            },
+            onProjectMetaChange: () => {
+                this.projectPanel?.refresh();
+            },
+            signal
+        });
+
         this.workspace = new WorkspaceManager({
             host: this.host,
             menu,
@@ -225,12 +263,28 @@ export class SceneEditor {
         this.menuBar = new MenuBar(menu, {
             'new-project': async () => {
                 this.session.clearTemporaryProject();
+                this.session.projectWorkspace.reset({
+                    name: 'Neues Projekt',
+                    templateId: 'empty',
+                    sceneName: 'Hauptszene',
+                    terrainType: 'flat'
+                });
                 await this.activateTemplate('empty', signal);
+                this.projectPanel?.refresh();
                 return 'Neues leeres Projekt gestartet.';
             },
             'load-template': async (button) => {
                 this.session.clearTemporaryProject();
-                const label = await this.activateTemplate(button.dataset.templateId, signal);
+                const templateId = button.dataset.templateId;
+                const entry = this.templateRegistry.get(templateId);
+                this.session.projectWorkspace.reset({
+                    name: entry?.label ?? 'Neues Projekt',
+                    templateId,
+                    sceneName: entry?.label ?? 'Hauptszene',
+                    terrainType: templateId === 'space' ? 'none' : (templateId === 'waldweg' ? 'waldweg' : 'flat')
+                });
+                const label = await this.activateTemplate(templateId, signal);
+                this.projectPanel?.refresh();
                 return label ? `Vorlage „${label}“ geladen.` : undefined;
             },
             'save-temp-project': () => this.session.saveTemporaryProject(),
@@ -241,18 +295,26 @@ export class SceneEditor {
             'export-terrain': (button) => this.session.saveTerrain(button, signal),
             'choose-project': () => fileInput?.click(),
             'open-project': async () => {
-                const message = await this.session.openProject(fileInput, signal);
-                if (message && !signal.aborted) {
+                const result = await this.session.openProject(fileInput, signal);
+                if (result?.multiSceneEntry && !signal.aborted) {
+                    await this.loadSceneEntry(result.multiSceneEntry, signal);
+                    this.projectPanel?.refresh();
+                    return result.message;
+                }
+                if (typeof result === 'string' && !signal.aborted) {
                     this.placement?.finish();
                     this.workspace.refresh();
+                    this.projectPanel?.refresh();
                     this.session.resetHistory();
+                    return result;
                 }
-                return message;
+                return undefined;
             },
             'undo': () => this.session.undo(),
             'redo': () => this.session.redo(),
             'switch-workspace': (button) => this.workspace.switchWorkspace(button.dataset.workspace),
             'toggle-panel': (button) => this.workspace.togglePanel(button.dataset.editorPanel),
+            'open-project-panel': () => this.workspace.togglePanel('project'),
             'open-shortcuts': () => { this.keyboardOverlay?.toggle(); }
         }, signal);
     }
@@ -334,6 +396,135 @@ export class SceneEditor {
     }
 
     /**
+     * Loads a scene entry from the active ProjectWorkspace, hydrating its stored snapshot when present.
+     * @param {{id: string, name: string, templateId: string, terrainType: string, snapshot: object | null}} entry Target scene entry.
+     * @param {AbortSignal} signal Editor lifecycle abort signal.
+     * @returns {Promise<boolean>}
+     */
+    async loadSceneEntry(entry, signal) {
+        if (!entry) {
+            return false;
+        }
+        const templateId = this.templateRegistry.get(entry.templateId) ? entry.templateId : 'empty';
+        const request = {};
+        this.templateRequest = request;
+        const isCurrent = () => !signal.aborted && this.templateRequest === request;
+
+        this.placement?.finish();
+        const loaded = await this.scene.loadTemplate(templateId, isCurrent);
+        if (!loaded || !isCurrent()) {
+            return false;
+        }
+
+        this.instanceOutline?.setWorld(this.scene.scatter);
+        this.hoverOutline?.setWorld(this.scene.scatter);
+        this.groups?.replace([]);
+        this.objects.replace([]);
+        this.terrainOperations.replace([]);
+
+        if (entry.snapshot) {
+            await this.session.applyImportedDocument(entry.snapshot, isCurrent);
+            if (!isCurrent()) {
+                return false;
+            }
+        } else if (loaded.editorData) {
+            await this.session.applyEditorSection(loaded.editorData, isCurrent);
+            if (!isCurrent()) {
+                return false;
+            }
+        } else {
+            this.updateMarkers();
+        }
+
+        if (!entry.snapshot) {
+            if (this.scene.projectCamera) {
+                this.session.restoreProjectCamera();
+            } else {
+                this.resetDefaultCamera();
+            }
+        }
+
+        this.workspace.refresh();
+        this.projectPanel?.refresh();
+        this.session.resetHistory();
+        this.redraw();
+        return true;
+    }
+
+    /**
+     * Persists the active scene snapshot and switches the editor to another scene in the project.
+     * @param {string} sceneId Target scene identifier.
+     * @param {AbortSignal} signal Editor lifecycle abort signal.
+     */
+    async switchProjectScene(sceneId, signal) {
+        if (sceneId === this.session.projectWorkspace.activeSceneId) {
+            return;
+        }
+        this.session.syncActiveSceneSnapshot();
+        const entry = this.session.projectWorkspace.setActiveSceneId(sceneId);
+        if (!entry) {
+            return;
+        }
+        if (await this.loadSceneEntry(entry, signal)) {
+            this.menuBar?.showStatus(`Szene „${entry.name}“ geöffnet.`);
+        }
+    }
+
+    /**
+     * Creates a new scene inside the active project and immediately switches to it.
+     * @param {{name: string, templateId: string}} options New scene configuration.
+     * @param {AbortSignal} signal Editor lifecycle abort signal.
+     */
+    async addProjectScene({name, templateId}, signal) {
+        this.session.syncActiveSceneSnapshot();
+        const tpl = this.templateRegistry.get(templateId);
+        const entry = this.session.projectWorkspace.addScene({
+            name: name || tpl?.label || 'Neue Szene',
+            templateId: tpl ? templateId : 'empty'
+        });
+        this.session.projectWorkspace.setActiveSceneId(entry.id);
+        if (await this.loadSceneEntry(entry, signal)) {
+            this.session.syncActiveSceneSnapshot();
+            this.menuBar?.showStatus(`Szene „${entry.name}“ angelegt.`);
+        }
+    }
+
+    /**
+     * Duplicates an existing project scene (including its stored state) and activates the copy.
+     * @param {string} sceneId Source scene identifier.
+     * @param {AbortSignal} signal Editor lifecycle abort signal.
+     */
+    async duplicateProjectScene(sceneId, signal) {
+        this.session.syncActiveSceneSnapshot();
+        const copy = this.session.projectWorkspace.duplicateScene(sceneId);
+        if (!copy) {
+            return;
+        }
+        this.session.projectWorkspace.setActiveSceneId(copy.id);
+        if (await this.loadSceneEntry(copy, signal)) {
+            this.menuBar?.showStatus(`Szene „${copy.name}“ dupliziert.`);
+        }
+    }
+
+    /**
+     * Removes a scene from the active project and falls back to a neighboring scene if it was active.
+     * @param {string} sceneId Scene identifier to delete.
+     * @param {AbortSignal} signal Editor lifecycle abort signal.
+     */
+    async removeProjectScene(sceneId, signal) {
+        const wasActive = this.session.projectWorkspace.activeSceneId === sceneId;
+        const {removed, nextActiveSceneId} = this.session.projectWorkspace.removeScene(sceneId);
+        if (!removed) {
+            return;
+        }
+        if (wasActive) {
+            await this.loadSceneEntry(this.session.projectWorkspace.getScene(nextActiveSceneId), signal);
+        }
+        this.projectPanel?.refresh();
+        this.menuBar?.showStatus('Szene aus dem Projekt entfernt.');
+    }
+
+    /**
      * Restores the default editor camera pose when a template defines no custom camera.
      */
     resetDefaultCamera() {
@@ -382,6 +573,9 @@ export class SceneEditor {
      * Recomputes terrain vertex heights from active terrain operations.
      */
     updateTerrainMesh = () => {
+        if (!this.scene.terrain) {
+            return;
+        }
         this.terrainManager.updateTerrain(this.scene.terrain, this.terrainOperations.records.values());
         this.scene.conformToTerrain();
         this.session.recordHistory();
@@ -473,6 +667,7 @@ export class SceneEditor {
         this.templateRequest = null;
         this.cameraPanel = null;
         this.sidebarTools = null;
+        this.projectPanel = null;
         this.workspace = null;
         this.placement = null;
         this.instanceOutline?.dispose();

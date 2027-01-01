@@ -1,7 +1,8 @@
 /** Project & document metadata constants. */
-export const PROJECT_FILE = 'scene.json';
+export const PROJECT_FILE = 'project.json';
 export const SCENE_ID = 'empty-scene';
 export const PROJECT_FORMAT = 'empty-project';
+export const MULTI_SCENE_PROJECT_FORMAT = 'threestage-project';
 export const SUPPORTED_PROJECT_FORMATS = [PROJECT_FORMAT, 'trail-project'];
 export const LEGACY_CAMERA_FORMAT = 'scene-editor';
 export const DOCUMENT_VERSION = 1;
@@ -176,6 +177,7 @@ export const OBJECT_TEMPLATES = new Map([
 /** Declarative runtime interaction actions for 3D objects and waypoints. */
 export const INTERACTION_ACTIONS = new Map([
     ['section', 'Kapitel / Anker'],
+    ['scene', 'Szene wechseln'],
     ['url', 'Link öffnen'],
     ['event', 'Benutzerdefiniertes Event']
 ]);

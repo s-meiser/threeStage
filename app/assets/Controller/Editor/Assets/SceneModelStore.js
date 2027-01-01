@@ -24,6 +24,10 @@ export class SceneModelStore {
     pendingModels = new Map();
     /** @type {typeof import('../Procedural/MeadowGrass/MeadowGrass.js').MeadowGrass | null} */
     meadowGrassModule = null;
+    /** @type {typeof import('../Procedural/SpaceCloud/NebulaCloud.js').NebulaCloud | null} */
+    nebulaCloudModule = null;
+    /** @type {typeof import('../Procedural/SpaceSystem/StarSystem.js').StarSystem | null} */
+    starSystemModule = null;
     generation = 0;
 
     /**
@@ -205,6 +209,18 @@ export class SceneModelStore {
             signal.throwIfAborted();
             this.meadowGrassModule = MeadowGrass;
             return new HighQualityGrass().createPatchGroup(this.wind, {preset: asset.generator.slice('grass-hq-'.length)});
+        }
+        if (asset.generator === 'nebula-cloud') {
+            const {NebulaCloud} = await import('../Procedural/SpaceCloud/NebulaCloud.js');
+            signal.throwIfAborted();
+            this.nebulaCloudModule = NebulaCloud;
+            return new NebulaCloud().createCloudGroup();
+        }
+        if (asset.generator === 'star-system') {
+            const {StarSystem} = await import('../Procedural/SpaceSystem/StarSystem.js');
+            signal.throwIfAborted();
+            this.starSystemModule = StarSystem;
+            return new StarSystem().createSystemGroup();
         }
         throw new Error(`Unbekannter prozeduraler Modell-Generator: ${asset.generator ?? asset.id}`);
     }

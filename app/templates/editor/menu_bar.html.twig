@@ -134,6 +134,11 @@
             {% endif %}
         {% endfor %}
     </div>
+    <button type="button" class="editor-menu-bar__project-chip" data-editor-action="open-project-panel"
+            title="Projekt- & Szenenverwaltung öffnen">
+        <i class="fa-solid fa-folder-tree" aria-hidden="true"></i>
+        <span data-editor-project-chip-label>Neues Projekt · Hauptszene</span>
+    </button>
     <input type="file" accept=".json,application/json" data-editor-action="open-project" hidden>
     <p class="editor-menu-bar__status" data-editor-status role="status"></p>
 </nav>
