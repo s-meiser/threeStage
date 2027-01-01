@@ -35,8 +35,8 @@
         "nebulaCloud": {
             "coreColor": "#267ec4",
             "edgeColor": "#071738",
-            "opacity": 0.44,
-            "layers": 16,
+            "opacity": 0.2,
+            "layers": 10,
             "spreadX": 112,
             "spreadZ": 88,
             "thickness": 5.5,
@@ -68,8 +68,8 @@
         "nebulaCloud": {
             "coreColor": "#56cfff",
             "edgeColor": "#0d365c",
-            "opacity": 0.36,
-            "layers": 14,
+            "opacity": 0.05,
+            "layers": 9,
             "spreadX": 74,
             "spreadZ": 58,
             "thickness": 4.2,
@@ -101,8 +101,8 @@
         "nebulaCloud": {
             "coreColor": "#f2a44c",
             "edgeColor": "#5c1d0c",
-            "opacity": 0.44,
-            "layers": 12,
+            "opacity": 0.1,
+            "layers": 8,
             "spreadX": 62,
             "spreadZ": 48,
             "thickness": 4.0,
@@ -134,8 +134,8 @@
         "nebulaCloud": {
             "coreColor": "#02040a",
             "edgeColor": "#0d1526",
-            "opacity": 0.78,
-            "layers": 10,
+            "opacity": 0.5,
+            "layers": 6,
             "spreadX": 66,
             "spreadZ": 50,
             "thickness": 3.0,

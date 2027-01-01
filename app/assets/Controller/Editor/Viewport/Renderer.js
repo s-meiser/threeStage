@@ -69,7 +69,7 @@ export class Renderer {
      * @param {boolean} mobile Whether the mobile viewport breakpoint is active.
      */
     resizeRenderer(renderer, width, height, mobile) {
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.45 : 1.3));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.25 : 1.15));
         renderer.setSize(width, height, false);
     }
 

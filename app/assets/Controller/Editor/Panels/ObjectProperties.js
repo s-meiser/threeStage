@@ -388,7 +388,7 @@ export class ObjectProperties {
      * @returns {{label: string, open: boolean, fields: Array<object>}}
      */
     nebulaCloud(object, shared) {
-        const config = NebulaCloud.getOrInitConfig(object);
+        const getConfig = () => NebulaCloud.getOrInitConfig(object);
         const apply = (rebuildGeometry = false) => {
             NebulaCloud.applyConfigToObject(object, shared, {rebuildGeometry});
         };
@@ -398,20 +398,22 @@ export class ObjectProperties {
             min,
             max,
             step,
-            read: () => config[key],
+            read: () => getConfig()[key],
             write: (value) => {
-                config[key] = value;
-                Object.assign(config, NebulaCloud.normalizeConfig(config));
+                const current = getConfig();
+                current[key] = value;
+                Object.assign(current, NebulaCloud.normalizeConfig(current));
                 apply(rebuild);
             }
         });
         const colorField = (key, label) => ({
             label,
             type: 'color',
-            read: () => config[key],
+            read: () => getConfig()[key],
             write: (value) => {
-                config[key] = value;
-                Object.assign(config, NebulaCloud.normalizeConfig(config));
+                const current = getConfig();
+                current[key] = value;
+                Object.assign(current, NebulaCloud.normalizeConfig(current));
                 apply(false);
             }
         });
@@ -424,7 +426,6 @@ export class ObjectProperties {
                     label: 'Stil-Preset',
                     type: 'select',
                     refresh: true,
-                    contextOnly: true,
                     options: () => [
                         {value: '', label: '— Preset anwenden —'},
                         ...[...NebulaCloud.PRESETS].map(([id, preset]) => ({value: id, label: preset.label}))
@@ -435,8 +436,9 @@ export class ObjectProperties {
                         if (!preset) {
                             return;
                         }
+                        const current = getConfig();
                         const {label: _l, ...values} = preset;
-                        Object.assign(config, NebulaCloud.normalizeConfig({...config, ...values}));
+                        Object.assign(current, NebulaCloud.normalizeConfig({...current, ...values}));
                         apply(true);
                     }
                 },
@@ -449,9 +451,9 @@ export class ObjectProperties {
                         {value: 'additive', label: 'Additiv (Leucht-Nebel)'},
                         {value: 'normal', label: 'Normal (Dunkler Staub)'}
                     ],
-                    read: () => config.blending,
+                    read: () => getConfig().blending,
                     write: (value) => {
-                        config.blending = value === 'normal' ? 'normal' : 'additive';
+                        getConfig().blending = value === 'normal' ? 'normal' : 'additive';
                         apply(false);
                     }
                 },

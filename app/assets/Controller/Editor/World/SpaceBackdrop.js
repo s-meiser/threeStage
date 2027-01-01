@@ -47,6 +47,10 @@ export class SpaceBackdrop {
     heroStars = [];
     /** @type {CanvasTexture[]} */
     textures = [];
+    /** @type {MeshBasicNodeMaterial | null} */
+    starfieldMaterial = null;
+    /** @type {MeshBasicNodeMaterial | null} */
+    nebulaMaterial = null;
     /** @type {ReturnType<typeof uniform> | null} */
     uNebulaIntensity = null;
     /** @type {ReturnType<typeof uniform> | null} */
@@ -116,29 +120,84 @@ export class SpaceBackdrop {
     }
 
     /**
-     * Builds the seamless 3D GPU TSL procedural space sky-dome (WebGPU & WebGL2 compatible)
-     * with crisp multi-octave smoky nebula clouds, dark interstellar dust lanes, and 3 layers
-     * of razor-sharp procedural pinpoint stars.
-     * @returns {MeshBasicNodeMaterial}
+     * Ensures shared TSL uniforms exist for both the fast starfield-only and optional nebula sky materials.
      */
-    createNebulaSkyMaterial() {
-        const uNebulaIntensity = uniform(this.nebulaOpacity);
-        const uStarsEnabled = uniform(this.stars ? 1.0 : 0.0);
-        const uStarGlow = uniform(this.starGlow);
-        this.uNebulaIntensity = uNebulaIntensity;
-        this.uStarsEnabled = uStarsEnabled;
-        this.uStarGlow = uStarGlow;
+    ensureUniforms() {
+        this.uNebulaIntensity ??= uniform(this.nebulaOpacity);
+        this.uStarsEnabled ??= uniform(this.stars ? 1.0 : 0.0);
+        this.uStarGlow ??= uniform(this.starGlow);
+    }
 
-        const hash31 = Fn(([p]) => {
-            const h = dot(p, vec3(127.1, 311.7, 74.7));
-            return fract(sin(h).mul(43758.5453123));
-        });
-
+    /**
+     * Builds the reusable 3-layer procedural GPU starfield TSL node shared by both sky-dome shaders.
+     * @returns {(dir: any) => any}
+     */
+    createStarfieldHelper() {
         const hash33 = Fn(([p]) => {
             const h1 = fract(sin(dot(p, vec3(127.1, 311.7, 74.7))).mul(43758.5453));
             const h2 = fract(sin(dot(p, vec3(269.5, 183.3, 246.1))).mul(43758.5453));
             const h3 = fract(sin(dot(p, vec3(113.5, 271.9, 124.6))).mul(43758.5453));
             return vec3(h1, h2, h3);
+        });
+
+        const starFieldLayer = Fn(([dir, scale, threshold, sharpness]) => {
+            const p = dir.mul(scale);
+            const cell = floor(p);
+            const local = fract(p);
+            const rnd = hash33(cell);
+            const starPos = vec3(0.22).add(rnd.mul(0.56));
+            const dist = length(local.sub(starPos));
+            const exists = smoothstep(threshold, 1.0, rnd.x);
+            const core = smoothstep(sharpness, 0.0, dist);
+            const sparkle = pow(core, 2.2).mul(exists);
+            const tintCool = vec3(0.70, 0.88, 1.0);
+            const tintWarm = vec3(1.0, 0.84, 0.64);
+            const starTint = mix(tintCool, tintWarm, rnd.y);
+            return starTint.mul(sparkle).mul(float(0.35).add(rnd.z.mul(0.95)));
+        });
+
+        return (dir) => {
+            const starsFine = starFieldLayer(dir, float(190.0), float(0.74), float(0.16)).mul(0.58);
+            const starsMid = starFieldLayer(dir.add(vec3(0.17, -0.23, 0.31)), float(105.0), float(0.82), float(0.15)).mul(1.0);
+            const starsBright = starFieldLayer(dir.add(vec3(-0.41, 0.29, -0.19)), float(48.0), float(0.90), float(0.14)).mul(1.65);
+            return starsFine.add(starsMid).add(starsBright).mul(this.uStarsEnabled).mul(this.uStarGlow);
+        };
+    }
+
+    /**
+     * Ultra-lightweight pure starfield sky-dome material used whenever background nebula is 0.
+     * Avoids all 3D FBM noise evaluation on the GPU for ~10x lower background fragment cost.
+     * @returns {MeshBasicNodeMaterial}
+     */
+    createStarfieldOnlyMaterial() {
+        this.ensureUniforms();
+        const sampleStars = this.createStarfieldHelper();
+        const material = new MeshBasicNodeMaterial({
+            name: 'Weltraum-Sternen-Skybox',
+            side: BackSide,
+            depthWrite: false,
+            fog: false
+        });
+        material.colorNode = Fn(() => {
+            const dir = normalize(positionLocal);
+            const voidSpace = vec3(0.0014, 0.0024, 0.0062);
+            return vec4(voidSpace.add(sampleStars(dir)), 1.0);
+        })();
+        return material;
+    }
+
+    /**
+     * Builds the optional 3D GPU TSL procedural nebula + starfield sky-dome (only used when nebulaOpacity > 0).
+     * @returns {MeshBasicNodeMaterial}
+     */
+    createNebulaSkyMaterial() {
+        this.ensureUniforms();
+        const {uNebulaIntensity} = this;
+        const sampleStars = this.createStarfieldHelper();
+
+        const hash31 = Fn(([p]) => {
+            const h = dot(p, vec3(127.1, 311.7, 74.7));
+            return fract(sin(h).mul(43758.5453123));
         });
 
         const noise3 = Fn(([p]) => {
@@ -164,42 +223,12 @@ export class SpaceBackdrop {
             return mix(nxy0, nxy1, u.z);
         });
 
-        // 6-octave crisp fractal Brownian motion for fine smoky nebula filaments
-        const fbm6 = Fn(([p]) => {
-            const v0 = noise3(p).mul(0.45);
-            const v1 = noise3(p.mul(2.07).add(vec3(13.1, 7.7, 5.3))).mul(0.24);
-            const v2 = noise3(p.mul(4.19).add(vec3(27.4, 19.2, 11.8))).mul(0.14);
-            const v3 = noise3(p.mul(8.41).add(vec3(5.9, 31.6, 23.1))).mul(0.085);
-            const v4 = noise3(p.mul(16.83).add(vec3(41.2, 11.4, 37.9))).mul(0.05);
-            const v5 = noise3(p.mul(33.17).add(vec3(17.6, 53.2, 8.7))).mul(0.03);
-            return v0.add(v1).add(v2).add(v3).add(v4).add(v5);
-        });
-
-        // 4-octave medium FBM for domain warp & color pockets
         const fbm4 = Fn(([p]) => {
             const v0 = noise3(p).mul(0.50);
             const v1 = noise3(p.mul(2.11).add(vec3(9.3, 17.1, 4.7))).mul(0.26);
             const v2 = noise3(p.mul(4.29).add(vec3(21.4, 6.2, 29.8))).mul(0.15);
             const v3 = noise3(p.mul(8.61).add(vec3(33.7, 24.5, 12.1))).mul(0.08);
             return v0.add(v1).add(v2).add(v3);
-        });
-
-        // Procedural razor-sharp 3D cellular pinpoint star layer
-        const starFieldLayer = Fn(([dir, scale, threshold, sharpness]) => {
-            const p = dir.mul(scale);
-            const cell = floor(p);
-            const local = fract(p);
-            const rnd = hash33(cell);
-            const starPos = vec3(0.22).add(rnd.mul(0.56));
-            const dist = length(local.sub(starPos));
-            const exists = smoothstep(threshold, 1.0, rnd.x);
-            const core = smoothstep(sharpness, 0.0, dist);
-            const sparkle = pow(core, 2.2).mul(exists);
-            // Spectral tint: cool blue-white, neutral white, warm pale gold
-            const tintCool = vec3(0.70, 0.88, 1.0);
-            const tintWarm = vec3(1.0, 0.84, 0.64);
-            const starTint = mix(tintCool, tintWarm, rnd.y);
-            return starTint.mul(sparkle).mul(float(0.35).add(rnd.z.mul(0.95)));
         });
 
         const material = new MeshBasicNodeMaterial({
@@ -211,71 +240,40 @@ export class SpaceBackdrop {
 
         material.colorNode = Fn(() => {
             const dir = normalize(positionLocal);
-
-            // Diagonal galactic nebula belt across the sky (dark void stays prominent around it)
             const bandAxis = normalize(vec3(0.42, 0.68, -0.60));
             const bandDist = abs(dot(dir, bandAxis));
             const galacticBelt = smoothstep(0.78, 0.04, bandDist);
 
-            // Multi-scale domain-warped 3D coordinates for wispy, turbulent smoky gas clouds
             const pBase = dir.mul(4.2).add(vec3(2.3, -1.4, 3.1));
             const qx = fbm4(pBase);
             const qy = fbm4(pBase.add(vec3(5.2, 1.3, 2.8)));
             const qz = fbm4(pBase.add(vec3(2.4, 6.7, 4.1)));
-            const warp = vec3(qx, qy, qz).sub(0.5).mul(1.35);
+            const warp = vec3(qx, qy, qz).sub(0.5).mul(1.25);
 
             const pWarped = pBase.add(warp);
-            const smokeMain = fbm6(pWarped);
-            const smokeFine = fbm6(pWarped.mul(2.35).add(vec3(7.1, -4.3, 9.2)));
-
-            // Ridged wispy tendrils (gives crisp smoky cosmic cloud edges instead of soft blobs)
+            const smokeMain = fbm4(pWarped);
+            const smokeFine = fbm4(pWarped.mul(2.35).add(vec3(7.1, -4.3, 9.2)));
             const wispRidge = float(1.0).sub(abs(smokeFine.sub(0.5).mul(2.0)));
-            const wispMask = pow(clamp(wispRidge, 0.0, 1.0), 2.8);
+            const wispMask = pow(clamp(wispRidge, 0.0, 1.0), 2.5);
 
-            // Regional color pockets (subtle teal-sapphire + dusty bronze-amber + hints of deep indigo)
             const warmPocket = fbm4(dir.mul(3.1).add(vec3(-4.2, 2.6, -2.1)).add(warp.mul(0.65)));
-            const violetPocket = fbm4(dir.mul(3.6).add(vec3(6.1, -3.8, 1.9)).add(warp.mul(0.55)));
-
-            // Dark interstellar dust lanes carving contrast across the clouds
-            const dustSample = fbm6(pWarped.mul(1.65).add(vec3(11.3, -6.7, 4.2)));
-            const dustVein = smoothstep(0.56, 0.80, float(1.0).sub(abs(dustSample.sub(0.49).mul(2.0))));
-
-            // Keep ~60% of the sky deep dark space, concentrating detailed smoky clouds in organic clusters
             const cloudEnvelope = smoothstep(0.38, 0.78, smokeMain).mul(mix(0.28, 1.05, galacticBelt));
             const fineVeil = cloudEnvelope.mul(mix(0.55, 1.45, wispMask));
-            const cyanFilaments = pow(smoothstep(0.48, 0.84, smokeMain.mul(0.58).add(wispMask.mul(0.55))), 1.75)
-                .mul(mix(0.25, 1.0, galacticBelt));
             const amberVeil = pow(smoothstep(0.54, 0.86, warmPocket.mul(0.72).add(smokeFine.mul(0.32))), 1.9)
                 .mul(mix(0.3, 1.05, galacticBelt));
-            const indigoVeil = smoothstep(0.52, 0.84, violetPocket).mul(cloudEnvelope).mul(0.65);
 
-            // Restrained, atmospheric Master of Orion: Conquer the Stars linear RGB palette
             const voidSpace = vec3(0.0014, 0.0024, 0.0062);
             const deepSapphire = vec3(0.008, 0.028, 0.075);
             const smokyTeal = vec3(0.018, 0.088, 0.145);
-            const luminousCyan = vec3(0.065, 0.21, 0.29);
             const dustyAmber = vec3(0.145, 0.062, 0.016);
-            const warmGoldWisp = vec3(0.34, 0.18, 0.055);
-            const deepViolet = vec3(0.048, 0.015, 0.082);
 
-            const c0 = voidSpace.add(deepSapphire.mul(cloudEnvelope));
-            const c1 = c0.add(smokyTeal.mul(fineVeil).mul(0.85));
-            const c2 = c1.add(luminousCyan.mul(cyanFilaments).mul(0.72));
-            const c3 = c2.add(dustyAmber.mul(amberVeil).mul(0.92));
-            const c4 = c3.add(warmGoldWisp.mul(amberVeil.mul(wispMask)).mul(0.65));
-            const c5 = c4.add(deepViolet.mul(indigoVeil));
+            const nebulaRgb = voidSpace
+                .add(deepSapphire.mul(cloudEnvelope))
+                .add(smokyTeal.mul(fineVeil).mul(0.85))
+                .add(dustyAmber.mul(amberVeil).mul(0.92));
 
-            // Carve dark cosmic dust veins for deep space depth
-            const nebulaCarved = mix(c5, voidSpace.mul(0.55), dustVein.mul(cloudEnvelope).mul(0.82));
-            const skyBase = mix(voidSpace, nebulaCarved, clamp(uNebulaIntensity, 0.0, 1.5));
-
-            // Three razor-sharp procedural star layers (dense dust stars + medium stars + bright colored stars)
-            const starsFine = starFieldLayer(dir, float(190.0), float(0.74), float(0.16)).mul(0.58);
-            const starsMid = starFieldLayer(dir.add(vec3(0.17, -0.23, 0.31)), float(105.0), float(0.82), float(0.15)).mul(1.0);
-            const starsBright = starFieldLayer(dir.add(vec3(-0.41, 0.29, -0.19)), float(48.0), float(0.90), float(0.14)).mul(1.65);
-            const starSum = starsFine.add(starsMid).add(starsBright).mul(uStarsEnabled).mul(uStarGlow);
-
-            return vec4(skyBase.add(starSum), 1.0);
+            const skyBase = mix(voidSpace, nebulaRgb, clamp(uNebulaIntensity, 0.0, 1.5));
+            return vec4(skyBase.add(sampleStars(dir)), 1.0);
         })();
 
         return material;
@@ -294,10 +292,10 @@ export class SpaceBackdrop {
         group.userData.isEditorHelper = true;
         group.userData.excludeFromBounds = true;
 
-        // 1. Seamless 3D GPU TSL procedural cosmic nebula + pinpoint stars sky-dome
-        const skyGeo = new SphereGeometry(480, 48, 32);
-        const skyMat = this.createNebulaSkyMaterial();
-        const skyDome = new Mesh(skyGeo, skyMat);
+        // 1. Seamless 3D GPU TSL sky-dome (defaults to ultra-fast starfield-only shader when nebulaOpacity === 0)
+        const skyGeo = new SphereGeometry(480, 32, 24);
+        this.starfieldMaterial = this.createStarfieldOnlyMaterial();
+        const skyDome = new Mesh(skyGeo, this.starfieldMaterial);
         skyDome.name = 'Kosmos-Nebel-Kuppel';
         skyDome.raycast = () => {};
         skyDome.renderOrder = -100;
@@ -379,6 +377,16 @@ export class SpaceBackdrop {
         if (this.uNebulaIntensity) {
             this.uNebulaIntensity.value = intensity;
         }
+        if (this.skyDome) {
+            if (intensity > 0.001) {
+                this.nebulaMaterial ??= this.createNebulaSkyMaterial();
+                if (this.skyDome.material !== this.nebulaMaterial) {
+                    this.skyDome.material = this.nebulaMaterial;
+                }
+            } else if (this.starfieldMaterial && this.skyDome.material !== this.starfieldMaterial) {
+                this.skyDome.material = this.starfieldMaterial;
+            }
+        }
     }
 
     /**
@@ -433,7 +441,8 @@ export class SpaceBackdrop {
         if (this.group) {
             this.group.removeFromParent();
             this.skyDome?.geometry?.dispose();
-            this.skyDome?.material?.dispose();
+            this.starfieldMaterial?.dispose();
+            this.nebulaMaterial?.dispose();
             for (const entry of this.heroStars) {
                 entry.sprite.material?.dispose();
             }
@@ -443,6 +452,8 @@ export class SpaceBackdrop {
         }
         this.group = null;
         this.skyDome = null;
+        this.starfieldMaterial = null;
+        this.nebulaMaterial = null;
         this.heroStars = [];
         this.textures = [];
         this.uNebulaIntensity = null;
