@@ -31,7 +31,8 @@
 - **Familiar Studio Workflow** — Dedicated **Layout**, **Modeling**, **Scripting**, **Animation**, and inline **Runtime-Player** workspaces with a hierarchical layer outliner, custom groups & subgroups, drag-and-drop reordering, visibility & viewport lock toggles (with inheritance), undo/redo (`Ctrl+Z` / `Ctrl+Y`), and real-time property inspectors.
 - **After-Effects-Style Animation Workspace (`Animation`)** — Docked, resizable keyframe timeline below the live 3D viewport with multi-clip support, Play/Pause (`Space`), Loop, Autoplay, FPS (`24/30/60`), draggable diamond keyframes (`K`), and **Linear / Ease In / Ease Out / Ease In-Out / Cubic Bezier (with curve preview) / Step** interpolation for **Objects** (Position, Rotation, Scale, Visibility), **Camera** (Position, Target, FOV), **Lights** (Intensity, Visibility), and **Global Wind** (Strength) — exported as `Scenes/animation.json` and played live in `ThreeStagePlayer` & native APKs.
 - **JavaScript Scripting Workspace & In-Game HUD API (`Scripting`)** — Side-by-side dark code editor with line numbers, live syntax highlighting, multi-script management, target binding (`Scene` or 3D object/marker), game snippets (including a ready-to-run **Nova Celestial 4X-HUD Demo**), live console, and non-destructive **`Testen` (`Ctrl+Enter`)** mode. Lifecycle hooks (`onStart`, `onUpdate`, `onClick`, `onStop`) control objects, camera, wind, `playAnimation()`, `switchScene()`, and a lightweight safe-area-aware **`ctx.ui`** HUD overlay API (`bar`, `button`, `card`, `toast`) that runs directly in the **Runtime-Player**, Offline-PWAs, and Android APKs.
-- **Multi-Scene Projects & Terrain-Free Space Worlds** — Manage multiple independent scenes inside one project (`project.json`) via the **`Projekt`** sidebar tab (create, rename, duplicate, delete, set start scene, and wire declarative `Szene wechseln` click interactions). Includes the terrain-free **`Weltraum (Ohne Terrain)`** template with a camera-locked GPU starfield (`SpaceBackdrop`), modulable layered 3D nebula clouds (`NebulaCloud`), and a procedural **`Sonnensystem`** asset (`StarSystem`).
+- **Multi-Scene Projects & Terrain-Free Space Worlds** — Manage multiple independent scenes inside one project (`project.json`) via the **`Projekt`** sidebar tab (create, rename, duplicate, delete, set start scene, and wire declarative `Szene wechseln` click interactions). Includes the terrain-free **`Weltraum (Ohne Terrain)`** template with a camera-locked GPU starfield (`SpaceBackdrop`), modulable layered 3D nebula clouds (`NebulaCloud`) with GPU UV drift & per-layer counter-rotation, and a procedural **`Sonnensystem`** asset (`StarSystem`).
+- **External Game Project Bridge (`Datei → Externes Projekt verbinden…`)** — Adobe-Dynamic-Link-/Godot-style bridge to connect local game repositories (e.g. `nova-celestial`) directly from disk: save ThreeStage scenes into `<project>/scenes/project.json`, develop complex game logic, AI opponents & HUDs in your IDE under `<project>/src/`, test live inside the **`Runtime-Player`** with zero browser cache, and automatically bundle `src/` + `assets/` into Offline-PWAs & 1-click Android APKs.
 - **WebGPU / WebGL2 TSL PBR Terrain & 3D Splat-Painting Brush** — Powered by Three.js `WebGPURenderer` (with automatic WebGL2 fallback) and custom TSL shaders: switch any terrain between global 3-layer PBR material templates (`Waldboden & Pfad (PBR)` and `Neutral / Mal-Leinwand (PBR)`) with height-blending, rotated anti-tiling, and live inspector tuning. Paint PBR layers (`Waldweg`, `Waldboden`, `Herbstlaub`) or softly erase back to neutral ground (`Neutral / Radieren`) directly in 3D via the **Terrain Brush (`B`)** with persistent splat-map saving, `Ctrl+Z`/`Ctrl+Y` undo/redo, sculpted non-destructive Gaussian hills/valleys, and instanced scatter systems.
 - **Photoshop-Style 3D Brush Ring, Live Placement Bounding Box & `Shift / Alt + Right-Click` Gesture** — Preview brush radius & feathered hardness cores conformed directly to sloped terrain and inspect 1:1 normalized 3D bounding-box + footprint previews before placing models, procedural grass, or waypoints. Hold **`Shift + Right-Click`** (Linux/Ubuntu-safe) or **`Alt + Right-Click`** and drag horizontally for **Radius / Scale** and vertically for **Hardness / Strength** directly on the canvas.
 - **Global Asset Browser, Procedural Models & Terrain-Conforming Grass** — Browse categorized, searchable `.glb` and procedural 3D assets (`Basis`, `Natur`, `Objekte`, `Weltraum`: 3D waypoint pins, lightweight `TreeA` curve-and-leaf reconstruction, botanical procedural grass blades/patches/HQ presets that conform automatically to slopes, 3D nebula clouds, and procedural star systems) with lazy loading and shared resource caching.
@@ -122,6 +123,7 @@ docker compose --env-file ./app/.env up -d --build
 - **Editor:** **`http://localhost:5547/`** *(configurable via `HTTP_PORT`)*
 - **Standalone Runtime-Player:** **`http://localhost:5547/player`**
 - **1-Click APK / App Builder:** automatically active inside the Editor under **`Datei → Exportieren → App / Spiel exportieren…`** (no Android Studio required on the host).
+- **External Project Bridge (optional):** Set `THREESTAGE_PROJECTS_HOST_DIR=..` (plus `HOST_UID`/`HOST_GID`) in `app/.env` to connect sibling game folders directly via **`Datei → Externes Projekt verbinden…`**.
 
 ### Local Development (`app/`)
 
@@ -170,11 +172,12 @@ ThreeStage/
 └── app/
     ├── src/Controller/
     │   ├── EditorController.php          # Editor (/), Player (/player) & HQ model streaming
-    │   └── AppExportController.php       # Async build proxy (/editor/export/app/*)
+    │   ├── AppExportController.php       # Async build proxy (/editor/export/app/*)
+    │   └── ProjectBridgeController.php   # Local external game folder Bridge (/editor/bridge/*)
     ├── templates/
     │   ├── editor.html.twig              # Editor shell
     │   ├── player.html.twig              # Standalone Runtime-Player page (/player)
-    │   └── editor/                       # Menu bar, sidebar, tools, panels & app_export_dialog
+    │   └── editor/                       # Menu bar, sidebar, tools, panels, timeline, scripting, bridge & export dialogs
     └── assets/
         ├── player-runtime.js             # Dedicated Encore entry for standalone runtime exports
         ├── materials/terrain/            # Global PBR terrain templates (catalog.json, neutral-pbr, waldweg-pbr)
@@ -186,7 +189,7 @@ ThreeStage/
         │       ├── SceneEditor.js        # Core orchestrator
         │       ├── Animation/            # AnimationStore & AnimationEvaluator (Linear/Ease/Cubic-Bezier/Step)
         │       ├── Assets/               # Asset catalog, manifest, SceneModelStore & shared resources
-        │       ├── Data/                 # Constants, ProjectSession, ProjectWorkspace, history, state & groups
+        │       ├── Data/                 # Constants, ProjectSession, ProjectWorkspace, ProjectBridgeClient, history, state & groups
         │       ├── Scenes/               # Base scene setup (terrain & terrain-free space scenes)
         │       ├── Scripting/            # ScriptStore, ScriptRuntime (lifecycle & ctx API) & ScriptHudOverlay (ctx.ui)
         │       ├── Procedural/           # WaypointPin, TreeA, MeadowGrass/HighQualityGrass, NebulaCloud & StarSystem
@@ -195,7 +198,7 @@ ThreeStage/
         │       ├── Viewport/             # WebGPURenderer/WebGL2, PlacementPreview (3D rings & boxes), visibility & outlines
         │       ├── Controls/             # Orbit, WASD/QE, placement, BrushInteraction & ObjectDragController
         │       ├── Panels/               # Camera, object, material, marker, ScenePropertiesPanel, ProjectPanel & terrain UI
-        │       ├── UI/                   # Menu bar, AppExportDialog, AnimationWorkspace, ScriptingWorkspace, RuntimePlayerWorkspace, PlacementOptionsBar, KeyboardOverlay & Asset Browser
+        │       ├── UI/                   # Menu bar, AppExportDialog, ProjectBridgeDialog, AnimationWorkspace, ScriptingWorkspace, RuntimePlayerWorkspace, PlacementOptionsBar, KeyboardOverlay & Asset Browser
         │       ├── Files/                # Local snapshots, TemplateExporter & WebAppBundleBuilder (Offline-PWA)
         │       └── Templates/            # Empty, Space & Waldweg scene templates
         └── scss/                         # Editor & Runtime-Player theme styles

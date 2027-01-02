@@ -78,17 +78,13 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 - [x] **Szenentyp „Weltraum (Ohne Terrain)“ (`terrainType: 'none'`):** Neue Vorlage `Space` mit kamera-gekoppeltem GPU-Sternenfeld (`SpaceBackdrop.js`), 4 flach unter `Y = 0` gestapelten, im Inspector frei modulierbaren 3D-Nebelwolken (`Procedural/SpaceCloud/NebulaCloud.js`) sowie optionalem `Sonnensystem (Prozedural)`-Asset (`Procedural/SpaceSystem/StarSystem.js`) im Asset-Browser (`Weltraum`), komplett ohne Terrain-Zwang (Platzierung & Dragging fallen sauber auf die Y=0-Ebene zurück).
 - [x] **Multi-Szenen-Persistenz & ZIP-Export:** Vollständiges Speichern/Laden im Temporärspeicher (`localStorage`) & Projekt-JSON sowie Multi-Szenen-ZIP-Export (`project.json` + `Scenes/<id>/template.json` + gemeinsam genutzte `Models/`) als direkte Übergabe an den **Standalone Runtime-Player** (`1.2`).
 
-### 2.11 Externes Spielprojekt verbinden („ThreeStage Project Bridge“)
-- **Ziel (Adobe-Dynamic-Link- / Godot-Prinzip):** Einen lokalen Spiel-Projektordner (z. B. `/home/smeiser/htdocs/nova-celestial`) direkt in ThreeStage öffnen und live mit dem Editor verbinden, sodass komplexe Spiellogik, Computergegner-KI und UI sauber im eigenen Git-Repo/IDE gepflegt werden, während ThreeStage die visuelle 3D-Werkbank, den Runtime-Player und den 1-Klick-APK-Export liefert.
-- **Umfang:**
-  - Konfigurierbares Projekt-Verzeichnis im Docker-Stack + Symfony-Bridge-API (Lesen/Schreiben von Szenen & Ausliefern von Projekt-Assets/ES6-Modulen).
-  - **Szenen direkt im Zielprojekt speichern:** `Datei → Speichern` schreibt Szenen-JSONs, Animationen und Splat-Maps direkt in `<projekt>/scenes/` statt nur in `localStorage`.
-  - **Live-Test im `Runtime-Player`:** Der Inline-`Runtime-Player` lädt die visuellen ThreeStage-Szenen live zusammen mit dem externen ES6-Code (`<projekt>/src/main.js`, KI, UI-Module) und erlaubt sofortiges **Neu laden** nach Code-Änderungen in der IDE.
-  - **1-Klick-App-/APK-Export aus dem verbundenen Projekt:** Verpackt automatisch alle Szenen, Projekt-GLBs und den externen Spielcode in die Offline-PWA / Android-`.apk` / iOS-Xcode-ZIP.
+### 2.11 Externes Spielprojekt verbinden („ThreeStage Project Bridge“) ✅
+- [x] **Docker-Mount & Symfony Bridge-API (`compose.yaml`, `ProjectBridgeController.php`, `routes.yaml`):** Bindet lokale Spielordner (z. B. `THREESTAGE_PROJECTS_HOST_DIR=..` → `/projects/nova-celestial`) sicher per Path-Jail an (`GET /editor/bridge/projects`, `POST /init`, `GET/PUT /project`, `GET /files/{path}` mit `Cache-Control: no-store`).
+- [x] **Editor-Dialog & direktes Speichern (`ProjectBridgeDialog.js`, `ProjectBridgeClient.js`):** Über **`Datei → Externes Projekt verbinden…`** bestehende Spielordner verbinden oder neue Vite-freie ES6-Starterprojekte anlegen; **`Datei → Speichern`** schreibt direkt nach `<projekt>/scenes/project.json`.
+- [x] **Live-Ausführung im `Runtime-Player` & 1-Klick-APK-Export (`ScriptRuntime.startExternalModule`, `ThreeStagePlayer`, `TemplateExporter`):** Lädt `<projekt>/src/main.js` (inkl. eigener ES6-Importe für KI/Engine/UI) live ohne Browser-Cache im `Runtime-Player` und bündelt `src/` + `assets/` beim Export automatisch unter `bridge/` in Offline-PWAs & Android-APKs.
 
-### 2.12 Sanfte Weltraum-Nebel-Bewegung (`NebulaCloud` Drift & Rotation)
-- Optionale, sehr dezente Eigenbewegung für 3D-Nebelwolken direkt im `NebulaCloud`-Inspektor (z. B. langsame Rotation `0,1°–1,0°/s` pro Schicht gegenläufig und/oder sanfte Wind-/UV-Drift).
-- Kostenfrei bei der Geometrie (0 zusätzliche Draw-Calls) und abgestimmt auf das adaptive 30-FPS-Idle-Cap im `ThreeStagePlayer`, damit Mobilgeräte kühl und akkuschonend bleiben.
+### 2.12 Sanfte Weltraum-Nebel-Bewegung (`NebulaCloud` Drift & Rotation) ✅
+- [x] Neue Live-Inspektor-Parameter **`Nebel-Drift`** (`driftSpeed`, GPU-UV-Strömung in `NebulaCloud.js`) und **`Drehung (°/s)`** (`rotationSpeed`, sanfte Rotation der inneren Wolken-Schichten ohne Veränderung der Objekt-Transformation), direkt vorbelegt mit gegenläufiger Bewegung in der `Space`-Vorlage (`EmptyScene.js`, `ObjectProperties.js`).
 
 ---
 
