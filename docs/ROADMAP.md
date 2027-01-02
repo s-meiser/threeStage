@@ -18,20 +18,17 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
   - einheitlichem `InteractionController` (`section`, `url`, `scene`, `event` → cancelbares `threestage:interact` + Hover-Tooltip), Touch-Steuerung mit konfigurierbaren Kamera-Grenzen (`minDistance`, `maxDistance`, `maxPolarAngle`) und automatischem WebGL2-Fallback für Mobile/iOS.
 - [x] Direkt im Browser testbar über die neue Route `/player`, den neuen Editor-Tab **`Runtime-Player`** (Inline-Vorschau direkt im Viewport mit pausiertem Editor-Renderer) sowie **Datei → Im Player testen** (neues Tab), ergänzt durch Minimal-Beispiele unter `examples/basic-embed/`, `examples/interactive-hotspots/` und `examples/README.md`.
 
-### 1.3 Zero-Code Web-Demo im ZIP (optional)
-- Option beim Export, eine fertige `index.html` + gebündelte `player.js` direkt mit ins ZIP zu packen.
-- Nutzer entpackt das ZIP auf Webspace / GitHub Pages / Netlify → sofort lauffähig ohne eigenen Code.
+### 1.3 Zero-Code Web-Demo & Offline-PWA im ZIP ✅
+- [x] Neue Export-Option **Datei → Exportieren → Als Web-App / Offline-PWA (ZIP)** (`WebAppBundleBuilder.js` + `TemplateExporter.js`).
+- [x] Packt fertige `index.html`, die gebauten `player`-Runtime-Chunks (mit relativem `publicPath`-Patch für Domain-Root, Unterordner und Capacitor WebView), `manifest.webmanifest`, generierte PNG/SVG-App-Icons sowie einen Pre-Cache-Service-Worker (`sw.js`) direkt ins ZIP — sofort lauffähig auf Webspace, GitHub Pages oder im Flugmodus auf iOS/Android.
 
 ### 1.4 ZIP-Vorlagen direkt im Editor importieren (`Datei → ZIP importieren`)
 - Import eines zuvor exportierten ThreeStage-ZIP-Archivs direkt im Browser, ohne manuelles Entpacken und Registrieren in `TemplateRegistry.js`.
 
-### 1.5 Nativer App- & Spiel-Export (`.apk`, `.ipa`, `.deb`, `.exe`, PWA)
-- Aufbauend auf dem **Standalone Runtime-Player** (1.2), der **Projekt- & Szenenverwaltung** (2.10), dem **Animation-Workspace** (2.8) und dem **Script-Editor** (2.4): Verpacken eines exportierten Web-Bundles als eigenständige, offline lauffähige Anwendung bzw. Spiel – komplett ohne Docker/PHP-Unterbau:
-  - **Desktop (`.exe`/`.msi` für Windows, `.deb`/`.AppImage` für Ubuntu):** Packaging über **Tauri** oder **Electron**.
-  - **Android (`.apk`/`.aab`):** Packaging über **Capacitor** oder **Tauri 2 Mobile** (WebView mit WebGL2/WebGPU).
-  - **iOS (`.ipa` für iPhone/iPad):** Packaging aus derselben Web-Codebasis über **Capacitor** (oder Tauri 2 Mobile) via macOS/Xcode bzw. macOS-CI-Runner (z. B. GitHub Actions `macos-latest` für TestFlight / App Store), inkl. sauberem WebGL2-Fallback für ältere iOS-Versionen.
-  - **Offline-PWA (Sofort-Option ohne App-Store):** Optionales Web-App-Manifest + Service Worker im Export-Bundle für sofortige 100-%-Offline-Nutzung im Flugmodus auf iOS & Android („Zum Home-Bildschirm hinzufügen“).
-  - **Build-Pipeline:** Lokales CLI-Build-Skript bzw. CI-/Build-Container, der aus dem exportierten Projekt-ZIP automatisiert die Zielpakete erzeugt (perspektivisch ergänzbar um Eingabesteuerung, Audio und Physik wie Rapier WASM).
+### 1.5 Nativer App- & Spiel-Export (`.apk`, `.ipa`, `.deb`, `.exe`, PWA) *(Mobile & PWA ✅, Desktop offen)*
+- [x] **Offline-PWA (iOS & Android):** Direkt über **Datei → Exportieren → Als Web-App / Offline-PWA (ZIP)** (`manifest.webmanifest`, `sw.js`, App-Icons, Safe-Area-Support, WebGPU + WebGL2-Fallback).
+- [x] **Android (`.apk`) & iOS (`.xcodeproj` / CI):** Isolierte Capacitor-7-Pipeline unter `native/` (`native/build-app.mjs`, `native/Dockerfile.android` für reproduzierbare lokale APK-Builds ohne Android Studio, `adb install`-Support) sowie vorbereiteter GitHub-Actions-Workflow `.github/workflows/build-mobile.yml` (`ubuntu-latest` + `macos-latest`).
+- [ ] **Desktop (`.exe`/`.msi`, `.deb`/`.AppImage`):** Optionales Packaging desselben `native/www/`-Bundles über **Tauri** oder **Electron** (inkl. perspektivischer Erweiterung um Audio & Physik).
 
 ---
 

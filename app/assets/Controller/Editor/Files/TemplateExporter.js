@@ -1,12 +1,14 @@
 import {MULTI_SCENE_PROJECT_FORMAT, DOCUMENT_VERSION} from '../Data/Constants.js';
 import {ProjectDocument} from '../Data/ProjectDocument.js';
 import {TerrainMaterialCatalog} from '../Terrain/TerrainMaterialCatalog.js';
+import {WebAppBundleBuilder} from './WebAppBundleBuilder.js';
 import {ZipArchive} from './ZipArchive.js';
 
 export class TemplateExporter {
 
     constructor() {
         this.projectDocument = new ProjectDocument();
+        this.webAppBuilder = new WebAppBundleBuilder();
     }
 
     /**
@@ -69,6 +71,7 @@ export class TemplateExporter {
             }
         }
 
+        const isWebApp = quality === 'webapp';
         const workspaceScenes = projectWorkspace?.listScenes() ?? [];
         if (workspaceScenes.length > 1) {
             return this.exportMultiSceneZip({
@@ -151,6 +154,16 @@ export class TemplateExporter {
                 terrainType: scene.terrainType ?? 'flat'
             }]
         });
+
+        if (isWebApp) {
+            await this.webAppBuilder.appendToZip({
+                zip,
+                appName: projectWorkspace?.name ?? sceneName,
+                appId: projectWorkspace?.id ?? sceneId,
+                includePbrTerrain: Boolean(scenesManifest.terrainMaterial),
+                signal
+            });
+        }
 
         return zip.toBlob();
     }
@@ -283,6 +296,17 @@ export class TemplateExporter {
             startSceneId: projectWorkspace.startSceneId,
             scenes: projectScenesManifest
         });
+
+        if (quality === 'webapp') {
+            const hasPbr = zip.entries.some((entry) => entry.path.endsWith('terrainMaterial.json'));
+            await this.webAppBuilder.appendToZip({
+                zip,
+                appName: projectWorkspace.name,
+                appId: projectWorkspace.id,
+                includePbrTerrain: hasPbr,
+                signal
+            });
+        }
 
         return zip.toBlob();
     }

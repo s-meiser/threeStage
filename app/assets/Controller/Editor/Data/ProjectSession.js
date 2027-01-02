@@ -194,11 +194,17 @@ export class ProjectSession {
             const slug = (this.projectWorkspace.id || scene.templateId || 'projekt')
                 .replace(/[^a-z0-9_-]+/gi, '-')
                 .toLowerCase();
-            const suffix = quality === 'hq' ? 'hq-archiv' : 'web-vorlage';
+            const suffix = quality === 'hq'
+                ? 'hq-archiv'
+                : (quality === 'webapp' ? 'webapp-pwa' : 'web-vorlage');
             this.projectFiles.downloadBlob(zipBlob, `${slug}-${suffix}.zip`);
-            return quality === 'hq'
-                ? 'Projekt als HQ-Archiv (ZIP) exportiert.'
-                : 'Projekt als Web-Vorlage (ZIP) exportiert.';
+            if (quality === 'hq') {
+                return 'Projekt als HQ-Archiv (ZIP) exportiert.';
+            }
+            if (quality === 'webapp') {
+                return 'Eigenständige Web-App / Offline-PWA (ZIP) exportiert.';
+            }
+            return 'Projekt als Web-Vorlage (ZIP) exportiert.';
         } finally {
             button.disabled = false;
         }

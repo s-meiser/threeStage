@@ -174,7 +174,9 @@ export class EmptyScene {
     async installLoadedTemplate(payload, fallbackId, isCurrent = () => !this.loading.signal.aborted) {
         const {signal} = this.loading;
         const {manifest, terrainType, modelUrls, proceduralModels, projectDocument, editorData} = payload;
-        void this.terrainMaterialCatalog.loadCatalog(signal).catch(() => {});
+        if (terrainType !== 'none') {
+            void this.terrainMaterialCatalog.loadCatalog(signal).catch(() => {});
+        }
         this.projectDocument.registerModelKeys([
             ...Object.keys(modelUrls),
             ...Object.keys(proceduralModels)

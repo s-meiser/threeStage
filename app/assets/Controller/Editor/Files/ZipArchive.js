@@ -33,6 +33,15 @@ export class ZipArchive {
     }
 
     /**
+     * Adds a UTF-8 text file (HTML, JS, CSS, SVG, JSON) to the archive.
+     * @param {string} path Relative path inside the ZIP archive.
+     * @param {string} text UTF-8 file contents.
+     */
+    addText(path, text) {
+        this.entries.push({path, bytes: this.encoder.encode(text)});
+    }
+
+    /**
      * Adds a formatted JSON file to the archive.
      */
     addJson(path, data) {

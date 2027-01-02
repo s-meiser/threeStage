@@ -307,6 +307,7 @@ export class SceneEditor {
                 return status;
             },
             'export-project': (button) => this.session.exportProjectZip(button, signal, 'web'),
+            'export-project-webapp': (button) => this.session.exportProjectZip(button, signal, 'webapp'),
             'export-project-web': (button) => this.session.exportProjectZip(button, signal, 'web'),
             'export-project-hq': (button) => this.session.exportProjectZip(button, signal, 'hq'),
             'save-project': () => this.session.saveProject(),

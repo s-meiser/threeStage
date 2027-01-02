@@ -1,0 +1,18 @@
+{
+    "name": "threestage-native-export",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "description": "Standalone Capacitor build pipeline to package exported ThreeStage Web-App ZIPs into native Android (.apk) and iOS (.ipa) apps.",
+    "scripts": {
+        "build:app": "node build-app.mjs",
+        "build:apk:space": "node build-app.mjs --template space --name \"ThreeStage Space\" --id de.threestage.space --platform android --docker",
+        "build:apk:waldweg": "node build-app.mjs --template waldweg --name \"ThreeStage Waldweg\" --id de.threestage.waldweg --platform android --docker"
+    },
+    "dependencies": {
+        "@capacitor/android": "^7.2.0",
+        "@capacitor/cli": "^7.2.0",
+        "@capacitor/core": "^7.2.0",
+        "@capacitor/ios": "^7.2.0"
+    }
+}

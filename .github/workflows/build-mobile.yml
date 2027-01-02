@@ -1,0 +1,101 @@
+name: Build Native Mobile Apps (Android APK & iOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      template:
+        description: 'Eingebaute Vorlage (space, waldweg, empty)'
+        required: true
+        default: 'space'
+        type: choice
+        options:
+          - space
+          - waldweg
+          - empty
+      app_name:
+        description: 'App-Anzeigename'
+        required: true
+        default: 'ThreeStage App'
+      app_id:
+        description: 'Reverse-DNS App-ID (z. B. de.smeiser.novacelestial)'
+        required: true
+        default: 'de.threestage.app'
+
+jobs:
+  build-android:
+    name: Android Debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Build ThreeStage Web Runtime
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Sync Capacitor & Assemble Android APK
+        working-directory: native
+        run: |
+          npm install
+          node build-app.mjs \
+            --template "${{ inputs.template }}" \
+            --name "${{ inputs.app_name }}" \
+            --id "${{ inputs.app_id }}" \
+            --platform android \
+            --local-gradle
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: native/dist/*.apk
+
+  build-ios:
+    name: iOS Unsigned Simulator / Xcode Project
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build ThreeStage Web Runtime
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Sync Capacitor iOS & Build Simulator App
+        working-directory: native
+        run: |
+          npm install
+          node build-app.mjs \
+            --template "${{ inputs.template }}" \
+            --name "${{ inputs.app_name }}" \
+            --id "${{ inputs.app_id }}" \
+            --platform ios
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -derivedDataPath dist/ios-build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Upload iOS App Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-app
+          path: native/dist/ios-build/Build/Products/Debug-iphonesimulator/*.app
