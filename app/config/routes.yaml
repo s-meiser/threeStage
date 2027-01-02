@@ -22,3 +22,27 @@ editor_hq_model:
     methods: [GET]
     requirements:
         filename: '[A-Za-z0-9._-]+\.glb'
+
+editor_app_export_capabilities:
+    path: /editor/export/app/capabilities
+    controller: App\Controller\AppExportController::capabilities
+    methods: [GET]
+
+editor_app_export_start:
+    path: /editor/export/app
+    controller: App\Controller\AppExportController::startBuild
+    methods: [POST]
+
+editor_app_export_status:
+    path: /editor/export/app/{jobId}
+    controller: App\Controller\AppExportController::status
+    methods: [GET]
+    requirements:
+        jobId: '[0-9a-fA-F-]{36}'
+
+editor_app_export_download:
+    path: /editor/export/app/{jobId}/download
+    controller: App\Controller\AppExportController::download
+    methods: [GET]
+    requirements:
+        jobId: '[0-9a-fA-F-]{36}'

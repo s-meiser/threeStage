@@ -10,6 +10,7 @@ import {EmptyScene} from './Scenes/EmptyScene.js';
 import {TemplateRegistry} from './Templates/TemplateRegistry.js';
 import {Terrain} from './Terrain/Terrain.js';
 import {TerrainOperations} from './Terrain/TerrainOperations.js';
+import {AppExportDialog} from './UI/AppExportDialog.js';
 import {KeyboardOverlay} from './UI/KeyboardOverlay.js';
 import {MenuBar} from './UI/MenuBar.js';
 import {ProjectPanel} from './UI/ProjectPanel.js';
@@ -273,6 +274,11 @@ export class SceneEditor {
             dialog: this.host.querySelector('[data-keyboard-overlay]'),
             signal
         });
+        this.appExportDialog = new AppExportDialog({
+            dialog: this.host.querySelector('[data-app-export-dialog]'),
+            session: this.session,
+            signal
+        });
         this.menuBar = new MenuBar(menu, {
             'new-project': async () => {
                 this.session.clearTemporaryProject();
@@ -306,6 +312,7 @@ export class SceneEditor {
                 window.open('/player?temp=1', '_blank', 'noopener,noreferrer');
                 return status;
             },
+            'open-app-export': () => { void this.appExportDialog?.open(); },
             'export-project': (button) => this.session.exportProjectZip(button, signal, 'web'),
             'export-project-webapp': (button) => this.session.exportProjectZip(button, signal, 'webapp'),
             'export-project-web': (button) => this.session.exportProjectZip(button, signal, 'web'),

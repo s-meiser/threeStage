@@ -1,0 +1,73 @@
+<dialog class="editor-app-export" data-app-export-dialog aria-labelledby="app-export-title">
+    <form class="editor-app-export__card" data-app-export-form method="dialog">
+        <header class="editor-app-export__header">
+            <div class="editor-app-export__heading">
+                <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+                <h2 id="app-export-title">App / Spiel exportieren</h2>
+            </div>
+            <button type="button" class="editor-app-export__close" data-app-export-close
+                    aria-label="Dialog schließen" title="Schließen">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+
+        <div class="editor-app-export__body">
+            <p class="editor-app-export__builder-status" data-app-export-builder-status>
+                Prüfe App-Builder-Status…
+            </p>
+
+            <label class="editor-app-export__field" for="app-export-platform">
+                <span>Zielplattform</span>
+                <select id="app-export-platform" name="platform" data-app-export-platform>
+                    <option value="android">Android App (.apk) — 1-Klick-Build via Docker</option>
+                    <option value="webapp">Web-App / Offline-PWA (.zip) — Sofort im Browser (Android &amp; iOS)</option>
+                    <option value="ios-project">iOS App (Xcode-Projekt .zip) — Für macOS / GitHub Actions</option>
+                    <option value="linux-deb" disabled>Linux Desktop (.deb / .AppImage) — Geplant</option>
+                    <option value="windows-exe" disabled>Windows Desktop (.exe) — Geplant</option>
+                </select>
+            </label>
+
+            <p class="editor-app-export__hint" data-app-export-platform-hint></p>
+
+            <label class="editor-app-export__field" for="app-export-name">
+                <span>App-Name</span>
+                <input id="app-export-name" name="appName" type="text" maxlength="64" required
+                       placeholder="z. B. Nova Celestial" data-app-export-name />
+            </label>
+
+            <label class="editor-app-export__field" for="app-export-id" data-app-export-id-row>
+                <span>App-ID (Reverse-DNS)</span>
+                <input id="app-export-id" name="appId" type="text" maxlength="100" required
+                       pattern="[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+"
+                       placeholder="z. B. de.smeiser.novacelestial" data-app-export-id />
+            </label>
+
+            <div class="editor-app-export__progress" data-app-export-progress-box hidden>
+                <div class="editor-app-export__progress-top">
+                    <span data-app-export-stage>Vorbereitung…</span>
+                    <span class="editor-app-export__percent" data-app-export-percent>0 %</span>
+                </div>
+                <div class="editor-app-export__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+                     data-app-export-bar>
+                    <div class="editor-app-export__bar-fill" data-app-export-bar-fill style="width: 0%"></div>
+                </div>
+            </div>
+
+            <p class="editor-app-export__result" data-app-export-result role="status" aria-live="polite" hidden></p>
+            <a class="editor-app-export__download-link" data-app-export-download-link hidden>
+                <i class="fa-solid fa-download" aria-hidden="true"></i>
+                <span data-app-export-download-label>Datei erneut herunterladen</span>
+            </a>
+        </div>
+
+        <footer class="editor-app-export__footer">
+            <button type="button" class="editor-app-export__btn editor-app-export__btn--secondary" data-app-export-close>
+                Schließen
+            </button>
+            <button type="submit" class="editor-app-export__btn editor-app-export__btn--primary" data-app-export-submit>
+                <i class="fa-solid fa-hammer" aria-hidden="true"></i>
+                <span data-app-export-submit-label>Android-APK bauen</span>
+            </button>
+        </footer>
+    </form>
+</dialog>

@@ -164,32 +164,45 @@ export class ProjectSession {
     }
 
     /**
+     * Builds an exportable ZIP Blob for the current project (single- or multi-scene) without downloading it yet.
+     * @param {'web' | 'hq' | 'webapp'} quality Export quality/target preset.
+     * @param {AbortSignal} signal Cancels packaging if aborted.
+     * @param {{appName?: string}} [overrides] Optional export metadata overrides.
+     * @returns {Promise<Blob>}
+     */
+    async buildExportZipBlob(quality, signal, overrides = {}) {
+        this.syncActiveSceneSnapshot();
+        const scene = this.getScene();
+        const controls = this.getControls();
+        const cameraPanel = this.getCameraPanel();
+        const {TemplateExporter} = await import('../Files/TemplateExporter.js');
+        signal.throwIfAborted();
+        return new TemplateExporter().exportZip({
+            scene,
+            target: controls.target,
+            projectionOverrides: cameraPanel.projectionOverrides,
+            groups: this.getGroups(),
+            objects: this.objects,
+            terrainOperations: this.terrainOperations,
+            projectWorkspace: this.projectWorkspace,
+            signal,
+            quality,
+            ...(overrides.appName ? {appNameOverride: overrides.appName} : {})
+        });
+    }
+
+    /**
      * Exports the current project (single- or multi-scene), modular JSONs, used GLB models, and optional splat masks as ZIP.
      * @param {HTMLButtonElement} button Trigger button disabled while packaging.
      * @param {AbortSignal} signal Cancels the export if the editor closes.
-     * @param {'web' | 'hq'} [quality='web'] Export quality preset ('web' or 'hq').
+     * @param {'web' | 'hq' | 'webapp'} [quality='web'] Export quality preset.
      * @returns {Promise<string>}
      */
     async exportProjectZip(button, signal, quality = 'web') {
         button.disabled = true;
         try {
-            this.syncActiveSceneSnapshot();
             const scene = this.getScene();
-            const controls = this.getControls();
-            const cameraPanel = this.getCameraPanel();
-            const {TemplateExporter} = await import('../Files/TemplateExporter.js');
-            signal.throwIfAborted();
-            const zipBlob = await new TemplateExporter().exportZip({
-                scene,
-                target: controls.target,
-                projectionOverrides: cameraPanel.projectionOverrides,
-                groups: this.getGroups(),
-                objects: this.objects,
-                terrainOperations: this.terrainOperations,
-                projectWorkspace: this.projectWorkspace,
-                signal,
-                quality
-            });
+            const zipBlob = await this.buildExportZipBlob(quality, signal);
             signal.throwIfAborted();
             const slug = (this.projectWorkspace.id || scene.templateId || 'projekt')
                 .replace(/[^a-z0-9_-]+/gi, '-')

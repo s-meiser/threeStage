@@ -58,7 +58,8 @@ export class TemplateExporter {
         terrainOperations,
         projectWorkspace = null,
         signal,
-        quality = 'web'
+        quality = 'web',
+        appNameOverride = null
     }) {
         const zip = new ZipArchive();
         if (scene.assetCatalog && !scene.assetCatalog.loaded) {
@@ -84,7 +85,8 @@ export class TemplateExporter {
                 terrainOperations,
                 projectWorkspace,
                 signal,
-                quality
+                quality,
+                appNameOverride
             });
         }
 
@@ -158,7 +160,7 @@ export class TemplateExporter {
         if (isWebApp) {
             await this.webAppBuilder.appendToZip({
                 zip,
-                appName: projectWorkspace?.name ?? sceneName,
+                appName: appNameOverride || projectWorkspace?.name || sceneName,
                 appId: projectWorkspace?.id ?? sceneId,
                 includePbrTerrain: Boolean(scenesManifest.terrainMaterial),
                 signal
@@ -184,7 +186,8 @@ export class TemplateExporter {
         terrainOperations,
         projectWorkspace,
         signal,
-        quality
+        quality,
+        appNameOverride = null
     }) {
         const isHq = quality === 'hq';
         const activeEntry = projectWorkspace.getActiveScene();
@@ -301,7 +304,7 @@ export class TemplateExporter {
             const hasPbr = zip.entries.some((entry) => entry.path.endsWith('terrainMaterial.json'));
             await this.webAppBuilder.appendToZip({
                 zip,
-                appName: projectWorkspace.name,
+                appName: appNameOverride || projectWorkspace.name,
                 appId: projectWorkspace.id,
                 includePbrTerrain: hasPbr,
                 signal
