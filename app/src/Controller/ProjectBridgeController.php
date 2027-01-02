@@ -206,8 +206,9 @@ class ProjectBridgeController extends AbstractController
         $document = null;
         if ($scenesPath !== null && is_file($scenesPath)) {
             $raw = @file_get_contents($scenesPath);
-            $decoded = is_string($raw) ? json_decode($raw, true) : null;
-            if (is_array($decoded)) {
+            // Decode as stdClass (associative: false) so empty JSON objects (`{}`) are preserved instead of becoming `[]`.
+            $decoded = is_string($raw) ? json_decode($raw, false) : null;
+            if ($decoded instanceof \stdClass) {
                 $document = $decoded;
             }
         }
@@ -242,15 +243,17 @@ class ProjectBridgeController extends AbstractController
             return new JsonResponse(['error' => 'Projektdokument überschreitet das 64-MB-Limit.'], Response::HTTP_REQUEST_ENTITY_TOO_LARGE);
         }
 
-        $decoded = json_decode($rawBody, true);
-        if (!is_array($decoded)) {
+        // Decode as stdClass (associative: false) so empty JSON objects (`{}`) survive round-trips intact.
+        $decoded = json_decode($rawBody, false);
+        if (!$decoded instanceof \stdClass) {
             return new JsonResponse(['error' => 'Ungültiges JSON-Projektdokument.'], Response::HTTP_BAD_REQUEST);
         }
 
+        $docName = (isset($decoded->name) && is_string($decoded->name)) ? trim($decoded->name) : '';
         $manifest = $this->readManifest($projectDir) ?? [
             'format' => 'threestage-bridge',
             'version' => 1,
-            'name' => trim((string) ($decoded['name'] ?? $slug)) ?: $slug,
+            'name' => $docName !== '' ? $docName : $slug,
             'scenesFile' => self::DEFAULT_SCENES_FILE,
             'entryModule' => self::DEFAULT_ENTRY_MODULE,
             'assetsDir' => 'assets',
@@ -271,8 +274,8 @@ class ProjectBridgeController extends AbstractController
             return new JsonResponse(['error' => 'Projektdatei konnte nicht geschrieben werden.'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
-        if (isset($decoded['name']) && is_string($decoded['name']) && trim($decoded['name']) !== '') {
-            $manifest['name'] = trim($decoded['name']);
+        if ($docName !== '') {
+            $manifest['name'] = $docName;
         }
         @file_put_contents(
             $projectDir . DIRECTORY_SEPARATOR . self::MANIFEST_FILE,
