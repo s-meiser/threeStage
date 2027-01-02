@@ -401,6 +401,10 @@ export class ThreeStagePlayer {
         this.applyProjectCamera();
         this.startAutoplayAnimation();
         this.startSceneScripts();
+        await this.startBridgeModule(isCurrent);
+        if (!isCurrent()) {
+            return;
+        }
         this.activeSceneId = entry.id;
         this.host.dataset.threestageScene = entry.id;
         this.applyScrollFade();
@@ -458,6 +462,28 @@ export class ThreeStagePlayer {
         }
         this.scriptRuntime.start(this.scriptStore.listScripts());
         if (this.scriptRuntime.hasUpdateLoop) {
+            this.lastScriptTick = performance.now();
+            this.schedule();
+        }
+    }
+
+    /**
+     * Loads and starts the external ES6 entry module when the project is connected via Project Bridge
+     * (live from `/editor/bridge/projects/...` or offline from `bridge/src/main.js` inside exported APKs).
+     * @param {() => boolean} isCurrent Cancellation guard.
+     * @returns {Promise<void>}
+     */
+    async startBridgeModule(isCurrent) {
+        const bridge = this.project?.bridge;
+        if (!bridge?.entryModuleUrl || !this.scriptRuntime) {
+            return;
+        }
+        await this.scriptRuntime.startExternalModule(
+            bridge.entryModuleUrl,
+            bridge.name || bridge.slug || 'Bridge',
+            isCurrent
+        );
+        if (isCurrent() && this.scriptRuntime.hasUpdateLoop) {
             this.lastScriptTick = performance.now();
             this.schedule();
         }

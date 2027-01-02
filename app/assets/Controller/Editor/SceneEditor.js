@@ -15,6 +15,7 @@ import {TerrainOperations} from './Terrain/TerrainOperations.js';
 import {AppExportDialog} from './UI/AppExportDialog.js';
 import {KeyboardOverlay} from './UI/KeyboardOverlay.js';
 import {MenuBar} from './UI/MenuBar.js';
+import {ProjectBridgeDialog} from './UI/ProjectBridgeDialog.js';
 import {ProjectPanel} from './UI/ProjectPanel.js';
 import {Sidebar} from './UI/Sidebar.js';
 import {WorkspaceManager} from './UI/WorkspaceManager.js';
@@ -254,8 +255,9 @@ export class SceneEditor {
                 return this.session.projectWorkspace.toDocument();
             },
             onOpenExternalPlayer: () => {
-                this.session.saveTemporaryProject();
-                window.open('/player?temp=1', '_blank', 'noopener,noreferrer');
+                void this.session.saveTemporaryProject(signal).finally(() => {
+                    window.open('/player?temp=1', '_blank', 'noopener,noreferrer');
+                });
             },
             onWorkspaceChange: (workspace) => {
                 if (workspace !== 'runtime-player') {
@@ -313,6 +315,28 @@ export class SceneEditor {
             session: this.session,
             signal
         });
+        this.projectBridgeDialog = new ProjectBridgeDialog({
+            host: this.host,
+            getActiveBridge: () => this.session.projectWorkspace.bridge,
+            onConnect: async (slug, options = {}) => {
+                const {entry, manifest, createdInitialScene} = await this.session.connectBridgeProject(slug, options, signal);
+                if (entry && !signal.aborted) {
+                    await this.loadSceneEntry(entry, signal);
+                }
+                this.projectPanel?.refresh();
+                this.menuBar?.showStatus(
+                    createdInitialScene
+                        ? `Bridge-Projekt „${manifest?.name || slug}“ verbunden & scenes/project.json angelegt.`
+                        : `Bridge-Projekt „${manifest?.name || slug}“ geladen.`
+                );
+            },
+            onDisconnect: () => {
+                this.session.disconnectBridgeProject();
+                this.projectPanel?.refresh();
+                this.menuBar?.showStatus('Bridge-Verbindung getrennt.');
+            },
+            signal
+        });
         this.menuBar = new MenuBar(menu, {
             'new-project': async () => {
                 this.session.clearTemporaryProject();
@@ -340,9 +364,10 @@ export class SceneEditor {
                 this.projectPanel?.refresh();
                 return label ? `Vorlage „${label}“ geladen.` : undefined;
             },
-            'save-temp-project': () => this.session.saveTemporaryProject(),
-            'preview-player': () => {
-                const status = this.session.saveTemporaryProject();
+            'open-project-bridge': () => { this.projectBridgeDialog?.open(); },
+            'save-temp-project': () => this.session.saveTemporaryProject(signal),
+            'preview-player': async () => {
+                const status = await this.session.saveTemporaryProject(signal);
                 window.open('/player?temp=1', '_blank', 'noopener,noreferrer');
                 return status;
             },

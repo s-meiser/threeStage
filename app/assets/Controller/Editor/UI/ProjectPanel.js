@@ -150,9 +150,10 @@ export class ProjectPanel {
             this.sceneCountLabel.textContent = scenes.length === 1 ? '1 Szene' : `${scenes.length} Szenen`;
         }
         if (this.menuChipLabel) {
+            const prefix = this.projectWorkspace.bridge?.slug ? '[Bridge] ' : '';
             this.menuChipLabel.textContent = active
-                ? `${this.projectWorkspace.name} · ${active.name}`
-                : this.projectWorkspace.name;
+                ? `${prefix}${this.projectWorkspace.name} · ${active.name}`
+                : `${prefix}${this.projectWorkspace.name}`;
         }
 
         if (!this.sceneList || !this.sceneRowTemplate) {

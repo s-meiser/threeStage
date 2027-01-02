@@ -63,11 +63,18 @@ export class PlayerManifestLoader {
             const startSceneId = scenes.some((scene) => scene.id === manifest.startSceneId)
                 ? manifest.startSceneId
                 : scenes[0].id;
+            const bridge = manifest.bridge && typeof manifest.bridge === 'object' && manifest.bridge.entryModule
+                ? {
+                    ...manifest.bridge,
+                    entryModuleUrl: new URL(manifest.bridge.entryModule, resolvedUrl).href
+                }
+                : null;
             return {
                 kind: 'project',
                 id: String(manifest.id || 'threestage-project'),
                 name: String(manifest.name || 'ThreeStage-Projekt'),
                 startSceneId,
+                ...(bridge ? {bridge} : {}),
                 scenes
             };
         }
@@ -146,11 +153,19 @@ export class PlayerManifestLoader {
             const startSceneId = scenes.some((scene) => scene.id === parsed.activeSceneId)
                 ? parsed.activeSceneId
                 : (scenes.some((scene) => scene.id === parsed.startSceneId) ? parsed.startSceneId : scenes[0].id);
+            const bridge = parsed.bridge && typeof parsed.bridge === 'object' && parsed.bridge.slug
+                ? {
+                    ...parsed.bridge,
+                    entryModuleUrl: parsed.bridge.entryModuleUrl
+                        || `/editor/bridge/projects/${encodeURIComponent(parsed.bridge.slug)}/files/${String(parsed.bridge.entryModule || 'src/main.js').replace(/^\/+/, '')}`
+                }
+                : null;
             return {
                 kind: 'temp',
                 id: String(parsed.id || 'temp-project'),
                 name: String(parsed.name || 'Gespeichertes Projekt'),
                 startSceneId,
+                ...(bridge ? {bridge} : {}),
                 scenes
             };
         }

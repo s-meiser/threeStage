@@ -24,6 +24,8 @@ Thumbs.db
 .deploy/
 __pycache__/
 /output/
+/projects/*
+!/projects/.gitkeep
 
 # Symfony & Frontend Build Artifacts
 /app/var/

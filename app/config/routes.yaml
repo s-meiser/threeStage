@@ -46,3 +46,37 @@ editor_app_export_download:
     methods: [GET]
     requirements:
         jobId: '[0-9a-fA-F-]{36}'
+
+editor_bridge_list:
+    path: /editor/bridge/projects
+    controller: App\Controller\ProjectBridgeController::listProjects
+    methods: [GET]
+
+editor_bridge_init:
+    path: /editor/bridge/projects/{slug}/init
+    controller: App\Controller\ProjectBridgeController::initProject
+    methods: [POST]
+    requirements:
+        slug: '[A-Za-z0-9._-]{1,80}'
+
+editor_bridge_load:
+    path: /editor/bridge/projects/{slug}/project
+    controller: App\Controller\ProjectBridgeController::loadProject
+    methods: [GET]
+    requirements:
+        slug: '[A-Za-z0-9._-]{1,80}'
+
+editor_bridge_save:
+    path: /editor/bridge/projects/{slug}/project
+    controller: App\Controller\ProjectBridgeController::saveProject
+    methods: [PUT]
+    requirements:
+        slug: '[A-Za-z0-9._-]{1,80}'
+
+editor_bridge_file:
+    path: /editor/bridge/projects/{slug}/files/{path}
+    controller: App\Controller\ProjectBridgeController::serveFile
+    methods: [GET]
+    requirements:
+        slug: '[A-Za-z0-9._-]{1,80}'
+        path: '.+'

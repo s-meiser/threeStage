@@ -1,0 +1,63 @@
+<dialog class="editor-bridge-dialog" data-project-bridge-dialog aria-labelledby="project-bridge-title">
+    <div class="editor-bridge-dialog__shell">
+        <header class="editor-bridge-dialog__header">
+            <h2 id="project-bridge-title">
+                <i class="fa-solid fa-link" aria-hidden="true"></i>
+                Externes Spielprojekt (Project Bridge)
+            </h2>
+            <button type="button" class="editor-bridge-dialog__close" data-bridge-close aria-label="Dialog schließen" title="Schließen">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+
+        <div class="editor-bridge-dialog__body">
+            <p class="editor-bridge-dialog__intro">
+                Verbinde einen lokalen Spiel-Ordner (z. B. <code>nova-celestial</code>): Szenen werden direkt in
+                <code>scenes/project.json</code> gespeichert, dein ES6-Code aus <code>src/main.js</code> läuft live im
+                <strong>Runtime-Player</strong> und wird beim <strong>1-Klick-APK-Export</strong> automatisch mitverpackt.
+            </p>
+
+            <div class="editor-bridge-dialog__active" data-bridge-active-banner hidden>
+                <div>
+                    <strong>Aktiv verbunden:</strong>
+                    <span data-bridge-active-label></span>
+                </div>
+                <button type="button" class="editor-bridge-dialog__btn editor-bridge-dialog__btn--secondary" data-bridge-disconnect>
+                    Trennen
+                </button>
+            </div>
+
+            <div class="editor-bridge-dialog__status" data-bridge-status role="status" aria-live="polite" hidden></div>
+
+            <div class="editor-bridge-dialog__section">
+                <div class="editor-bridge-dialog__section-head">
+                    <h3>Gefundene Projektordner</h3>
+                    <button type="button" class="editor-bridge-dialog__btn editor-bridge-dialog__btn--ghost" data-bridge-refresh title="Ordnerliste neu laden">
+                        <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                        Aktualisieren
+                    </button>
+                </div>
+                <input type="search" class="editor-bridge-dialog__input editor-bridge-dialog__filter" data-bridge-filter placeholder="Ordner filtern (z. B. nova-celestial)…" aria-label="Projektordner filtern">
+                <ul class="editor-bridge-dialog__list" data-bridge-list></ul>
+            </div>
+
+            <form class="editor-bridge-dialog__create" data-bridge-create-form>
+                <h3>Neues Bridge-Spielprojekt anlegen</h3>
+                <div class="editor-bridge-dialog__create-row">
+                    <input type="text" class="editor-bridge-dialog__input" data-bridge-new-slug placeholder="Ordnername (z. B. nova-celestial-v2)" pattern="[A-Za-z0-9._\-]{1,80}" required>
+                    <input type="text" class="editor-bridge-dialog__input" data-bridge-new-name placeholder="Anzeigename (optional)">
+                    <button type="submit" class="editor-bridge-dialog__btn editor-bridge-dialog__btn--primary" data-bridge-create-submit>
+                        <i class="fa-solid fa-folder-plus" aria-hidden="true"></i>
+                        Anlegen &amp; verbinden
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <footer class="editor-bridge-dialog__footer">
+            <button type="button" class="editor-bridge-dialog__btn editor-bridge-dialog__btn--secondary" data-bridge-close>
+                Schließen
+            </button>
+        </footer>
+    </div>
+</dialog>

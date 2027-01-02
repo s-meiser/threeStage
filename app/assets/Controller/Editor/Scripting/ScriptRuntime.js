@@ -122,6 +122,63 @@ export class ScriptRuntime {
     }
 
     /**
+     * Dynamically imports and runs an external ES6 module from a connected ThreeStage Project Bridge
+     * folder (or bundled `bridge/src/main.js` inside an exported Offline-PWA / Android APK).
+     * Cache-busts live `/editor/bridge/` URLs so IDE edits execute immediately upon reload.
+     * @param {string} moduleUrl Resolved ES6 module URL.
+     * @param {string} [moduleName='Bridge'] Display name used in console logs/errors.
+     * @param {() => boolean} [isCurrent] Cancellation guard for async module loading.
+     * @returns {Promise<{started: boolean, error?: string}>}
+     */
+    async startExternalModule(moduleUrl, moduleName = 'Bridge', isCurrent = () => true) {
+        if (!moduleUrl) {
+            return {started: false};
+        }
+        const isLiveBridge = moduleUrl.includes('/editor/bridge/projects/');
+        const importUrl = isLiveBridge
+            ? `${moduleUrl}${moduleUrl.includes('?') ? '&' : '?'}ts=${Date.now()}`
+            : moduleUrl;
+
+        try {
+            const loaded = await import(/* webpackIgnore: true */ importUrl);
+            if (!isCurrent()) {
+                return {started: false};
+            }
+            const source = (loaded?.default && typeof loaded.default === 'object') ? loaded.default : loaded;
+            const hooks = {
+                onStart: typeof source?.onStart === 'function' ? source.onStart : undefined,
+                onUpdate: typeof source?.onUpdate === 'function' ? source.onUpdate : undefined,
+                onClick: typeof source?.onClick === 'function' ? source.onClick : undefined,
+                onStop: typeof source?.onStop === 'function' ? source.onStop : undefined
+            };
+            const record = {
+                id: `bridge:${moduleName}`,
+                name: moduleName,
+                enabled: true,
+                targetType: 'scene',
+                targetId: '',
+                targetLabel: 'Aktive Szene'
+            };
+            const ctx = this.buildContext(record);
+            const entry = {record, hooks, ctx, failedUpdate: false};
+            this.instances.push(entry);
+            this.running = true;
+
+            if (typeof hooks.onStart === 'function') {
+                ctx.time = this.elapsedTime;
+                ctx.dt = 0;
+                await hooks.onStart(ctx);
+            }
+            this.onSceneMutated();
+            return {started: true};
+        } catch (error) {
+            const message = this.formatError(error);
+            this.emitConsole('error', moduleName, `Bridge-Modul konnte nicht geladen werden (${moduleUrl}): ${message}`);
+            return {started: false, error: message};
+        }
+    }
+
+    /**
      * Executes `onUpdate(ctx, dt)` across all running scripts.
      * @param {number} dt Elapsed delta seconds since previous frame.
      * @returns {boolean} True while at least one update loop remains active.

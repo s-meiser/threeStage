@@ -7,6 +7,7 @@ import {
     TEMP_PROJECT_STORAGE_KEY
 } from './Constants.js';
 import {HistoryManager} from './HistoryManager.js';
+import {ProjectBridgeClient} from './ProjectBridgeClient.js';
 import {ProjectDocument} from './ProjectDocument.js';
 import {ProjectWorkspace} from './ProjectWorkspace.js';
 import {SceneState} from './SceneState.js';
@@ -21,6 +22,7 @@ import {TerrainMaterialCatalog} from '../Terrain/TerrainMaterialCatalog.js';
 export class ProjectSession {
     projectDocument = new ProjectDocument();
     projectWorkspace = new ProjectWorkspace();
+    bridgeClient = new ProjectBridgeClient();
     sceneState = new SceneState();
     projectFiles = new ProjectFiles();
     terrainManager = new Terrain();
@@ -153,13 +155,66 @@ export class ProjectSession {
     }
 
     /**
-     * Saves the complete multi-scene project (including any hand-painted splat masks) temporarily in localStorage.
-     * @returns {string}
+     * Saves the complete multi-scene project in localStorage, and when linked via Project Bridge,
+     * writes it directly to `<project>/scenes/project.json`.
+     * @param {AbortSignal} [signal] Optional abort signal.
+     * @returns {Promise<string>}
      */
-    saveTemporaryProject() {
+    async saveTemporaryProject(signal = undefined) {
+        this.syncActiveSceneSnapshot();
+        const doc = this.projectWorkspace.toDocument();
+        localStorage.setItem(TEMP_PROJECT_STORAGE_KEY, JSON.stringify(doc));
+
+        const bridge = this.projectWorkspace.bridge;
+        if (bridge?.slug) {
+            const saved = await this.bridgeClient.saveProject(bridge.slug, doc, signal);
+            return `Projekt in „${bridge.slug}/${saved.path}“ gespeichert.`;
+        }
+        return 'Projekt temporär gespeichert.';
+    }
+
+    /**
+     * Initializes/links a local Project Bridge folder and loads its `scenes/project.json` when present.
+     * @param {string} slug Folder slug inside the mounted projects directory.
+     * @param {{createName?: string}} [options] Optional display name when creating a new folder.
+     * @param {AbortSignal} [signal] Optional abort signal.
+     * @returns {Promise<{entry: object | null, manifest: object, createdInitialScene: boolean}>}
+     */
+    async connectBridgeProject(slug, options = {}, signal = undefined) {
+        await this.bridgeClient.initProject(slug, options.createName ? {name: options.createName} : {}, signal);
+        const loaded = await this.bridgeClient.loadProject(slug, signal);
+        const bridgeMeta = {
+            slug: loaded.slug,
+            name: loaded.manifest?.name || loaded.slug,
+            scenesFile: loaded.manifest?.scenesFile || 'scenes/project.json',
+            entryModule: loaded.manifest?.entryModule || 'src/main.js',
+            entryModuleUrl: loaded.entryModuleUrl || ProjectBridgeClient.buildFileUrl(loaded.slug, loaded.manifest?.entryModule || 'src/main.js'),
+            assetsDir: loaded.manifest?.assetsDir || 'assets'
+        };
+
+        let entry = null;
+        let createdInitialScene = false;
+        if (loaded.document) {
+            entry = this.projectWorkspace.loadFromDocument(loaded.document);
+            this.projectWorkspace.setBridge(bridgeMeta);
+        } else {
+            this.projectWorkspace.setProjectName(bridgeMeta.name);
+            this.projectWorkspace.setBridge(bridgeMeta);
+            this.syncActiveSceneSnapshot();
+            await this.bridgeClient.saveProject(bridgeMeta.slug, this.projectWorkspace.toDocument(), signal);
+            createdInitialScene = true;
+        }
+        localStorage.setItem(TEMP_PROJECT_STORAGE_KEY, JSON.stringify(this.projectWorkspace.toDocument()));
+        return {entry, manifest: loaded.manifest, createdInitialScene};
+    }
+
+    /**
+     * Detaches the active external Project Bridge link while keeping the loaded project in browser memory.
+     */
+    disconnectBridgeProject() {
+        this.projectWorkspace.clearBridge();
         this.syncActiveSceneSnapshot();
         localStorage.setItem(TEMP_PROJECT_STORAGE_KEY, JSON.stringify(this.projectWorkspace.toDocument()));
-        return 'Projekt temporär gespeichert.';
     }
 
     /**

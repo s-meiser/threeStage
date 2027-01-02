@@ -9,6 +9,8 @@ export class ProjectWorkspace {
     name = 'Neues Projekt';
     startSceneId = 'hauptszene';
     activeSceneId = 'hauptszene';
+    /** @type {{slug: string, name?: string, scenesFile?: string, entryModule?: string, entryModuleUrl?: string | null, assetsDir?: string} | null} */
+    bridge = null;
     /** @type {Array<{id: string, name: string, templateId: string, terrainType: string, snapshot: object | null}>} */
     scenes = [];
 
@@ -79,6 +81,31 @@ export class ProjectWorkspace {
         }];
         this.startSceneId = sceneId;
         this.activeSceneId = sceneId;
+        this.bridge = null;
+    }
+
+    /**
+     * Links this workspace to a local Project Bridge folder.
+     * @param {{slug: string, name?: string, scenesFile?: string, entryModule?: string, entryModuleUrl?: string | null, assetsDir?: string} | null} meta Bridge metadata.
+     */
+    setBridge(meta) {
+        this.bridge = meta && typeof meta === 'object' && meta.slug
+            ? {
+                slug: String(meta.slug),
+                name: String(meta.name || meta.slug),
+                scenesFile: String(meta.scenesFile || 'scenes/project.json'),
+                entryModule: String(meta.entryModule || 'src/main.js'),
+                entryModuleUrl: meta.entryModuleUrl ? String(meta.entryModuleUrl) : null,
+                assetsDir: String(meta.assetsDir || 'assets')
+            }
+            : null;
+    }
+
+    /**
+     * Disconnects any active external Project Bridge link.
+     */
+    clearBridge() {
+        this.bridge = null;
     }
 
     /**
@@ -126,6 +153,7 @@ export class ProjectWorkspace {
             const hasActive = this.scenes.some((s) => s.id === doc.activeSceneId);
             this.startSceneId = hasStart ? doc.startSceneId : this.scenes[0].id;
             this.activeSceneId = hasActive ? doc.activeSceneId : this.startSceneId;
+            this.setBridge(doc.bridge ?? null);
             return this.getActiveScene();
         }
 
@@ -317,6 +345,7 @@ export class ProjectWorkspace {
             name: this.name,
             startSceneId: this.startSceneId,
             activeSceneId: this.activeSceneId,
+            ...(this.bridge ? {bridge: {...this.bridge}} : {}),
             scenes: this.scenes.map((scene) => ({
                 id: scene.id,
                 name: scene.name,

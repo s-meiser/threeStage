@@ -1,4 +1,5 @@
 import {MULTI_SCENE_PROJECT_FORMAT, DOCUMENT_VERSION} from '../Data/Constants.js';
+import {ProjectBridgeClient} from '../Data/ProjectBridgeClient.js';
 import {ProjectDocument} from '../Data/ProjectDocument.js';
 import {TerrainMaterialCatalog} from '../Terrain/TerrainMaterialCatalog.js';
 import {WebAppBundleBuilder} from './WebAppBundleBuilder.js';
@@ -148,6 +149,12 @@ export class TemplateExporter {
             ...(Object.keys(proceduralModelsManifest).length > 0 ? {proceduralModels: proceduralModelsManifest} : {})
         });
 
+        const bridgeManifest = await this.bundleBridgeFiles({
+            zip,
+            bridge: projectWorkspace?.bridge ?? null,
+            signal
+        });
+
         zip.addJson('project.json', {
             format: MULTI_SCENE_PROJECT_FORMAT,
             version: DOCUMENT_VERSION,
@@ -155,6 +162,7 @@ export class TemplateExporter {
             name: projectWorkspace?.name ?? sceneName,
             exportQuality: isHq ? 'hq' : 'web',
             startSceneId: sceneId,
+            ...(bridgeManifest ? {bridge: bridgeManifest} : {}),
             scenes: [{
                 id: sceneId,
                 name: sceneName,
@@ -304,6 +312,12 @@ export class TemplateExporter {
             });
         }
 
+        const bridgeManifest = await this.bundleBridgeFiles({
+            zip,
+            bridge: projectWorkspace?.bridge ?? null,
+            signal
+        });
+
         zip.addJson('project.json', {
             format: MULTI_SCENE_PROJECT_FORMAT,
             version: DOCUMENT_VERSION,
@@ -311,6 +325,7 @@ export class TemplateExporter {
             name: projectWorkspace.name,
             exportQuality: isHq ? 'hq' : 'web',
             startSceneId: projectWorkspace.startSceneId,
+            ...(bridgeManifest ? {bridge: bridgeManifest} : {}),
             scenes: projectScenesManifest
         });
 
@@ -419,6 +434,48 @@ export class TemplateExporter {
         }
 
         return scenesManifest;
+    }
+
+    /**
+     * Fetches and bundles all `src/` and `assets/` files from a connected Project Bridge folder
+     * into `bridge/` inside the ZIP archive so exported PWAs and Android APKs run 100% offline.
+     * @param {{zip: ZipArchive, bridge: object | null, signal: AbortSignal}} options Bridge export options.
+     * @returns {Promise<{slug: string, name: string, entryModule: string, assetsDir: string} | null>}
+     */
+    async bundleBridgeFiles({zip, bridge, signal}) {
+        if (!bridge?.slug) {
+            return null;
+        }
+        const client = new ProjectBridgeClient();
+        let loaded = null;
+        try {
+            loaded = await client.loadProject(bridge.slug, signal);
+        } catch (error) {
+            if (signal.aborted) {
+                throw error;
+            }
+            return null;
+        }
+        const files = Array.isArray(loaded?.bundleFiles) ? loaded.bundleFiles : [];
+        for (const relPath of files) {
+            signal.throwIfAborted();
+            const url = ProjectBridgeClient.buildFileUrl(bridge.slug, relPath);
+            const res = await fetch(url, {cache: 'no-store', signal});
+            if (!res.ok) {
+                continue;
+            }
+            const buffer = await res.arrayBuffer();
+            await zip.addBinary(`bridge/${relPath}`, new Uint8Array(buffer));
+        }
+
+        const entryRel = String(loaded?.manifest?.entryModule || bridge.entryModule || 'src/main.js').replace(/^\/+/, '');
+        const assetsRel = String(loaded?.manifest?.assetsDir || bridge.assetsDir || 'assets').replace(/^\/+/, '');
+        return {
+            slug: bridge.slug,
+            name: loaded?.manifest?.name || bridge.name || bridge.slug,
+            entryModule: `bridge/${entryRel}`,
+            assetsDir: `bridge/${assetsRel}`
+        };
     }
 
     /**
