@@ -306,6 +306,18 @@ class ProjectBridgeController extends AbstractController
         $extension = strtolower(pathinfo($resolvedFile, PATHINFO_EXTENSION));
         $contentType = self::MIME_BY_EXTENSION[$extension] ?? 'application/octet-stream';
 
+        // Serve HTML files via regular Response (BinaryFileResponse throws when Symfony dev listeners touch text/html).
+        if ($extension === 'html') {
+            $body = @file_get_contents($resolvedFile);
+            if ($body === false) {
+                return new Response('Datei konnte nicht gelesen werden.', Response::HTTP_INTERNAL_SERVER_ERROR);
+            }
+            return new Response($body, Response::HTTP_OK, [
+                'Content-Type' => $contentType,
+                'Cache-Control' => 'no-store, no-cache, must-revalidate',
+            ]);
+        }
+
         $response = new BinaryFileResponse($resolvedFile);
         $response->headers->set('Content-Type', $contentType);
         $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate');
