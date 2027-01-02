@@ -1,12 +1,78 @@
-import {Color, Euler, MathUtils, Quaternion, Vector3} from 'three';
+import {
+    AdditiveBlending,
+    AmbientLight,
+    BufferGeometry,
+    CanvasTexture,
+    CircleGeometry,
+    Color,
+    CylinderGeometry,
+    DirectionalLight,
+    DoubleSide,
+    Euler,
+    Float32BufferAttribute,
+    FrontSide,
+    Group,
+    Line,
+    LineBasicMaterial,
+    LineLoop,
+    LineSegments,
+    MathUtils,
+    Mesh,
+    MeshBasicMaterial,
+    MeshStandardMaterial,
+    NormalBlending,
+    Object3D,
+    PlaneGeometry,
+    PointLight,
+    Quaternion,
+    Raycaster,
+    RingGeometry,
+    SphereGeometry,
+    Sprite,
+    SpriteMaterial,
+    SRGBColorSpace,
+    TorusGeometry,
+    Vector2,
+    Vector3
+} from 'three';
 import {AnimationEvaluator} from '../Animation/AnimationEvaluator.js';
 import {ScriptHudOverlay} from './ScriptHudOverlay.js';
 
 const SCRIPT_THREE_HELPERS = Object.freeze({
+    AdditiveBlending,
+    AmbientLight,
+    BufferGeometry,
+    CanvasTexture,
+    CircleGeometry,
     Color,
+    CylinderGeometry,
+    DirectionalLight,
+    DoubleSide,
     Euler,
+    Float32BufferAttribute,
+    FrontSide,
+    Group,
+    Line,
+    LineBasicMaterial,
+    LineLoop,
+    LineSegments,
     MathUtils,
+    Mesh,
+    MeshBasicMaterial,
+    MeshStandardMaterial,
+    NormalBlending,
+    Object3D,
+    PlaneGeometry,
+    PointLight,
     Quaternion,
+    Raycaster,
+    RingGeometry,
+    SphereGeometry,
+    Sprite,
+    SpriteMaterial,
+    SRGBColorSpace,
+    TorusGeometry,
+    Vector2,
     Vector3
 });
 
@@ -326,14 +392,36 @@ return (__result && typeof __result === 'object') ? __result : {};`;
             time: 0,
             dt: 0,
             ui: this.hudApi,
+            get sceneId() {
+                return sceneCtx.sceneId ?? null;
+            },
             get scene() {
                 return sceneCtx.scene?.scene ?? null;
+            },
+            get props() {
+                return sceneCtx.scene?.props ?? null;
             },
             get camera() {
                 return sceneCtx.scene?.camera?.object ?? null;
             },
+            get controls() {
+                return sceneCtx.controls ?? null;
+            },
             getObject: (nameOrId) => this.findSceneObject(nameOrId),
             listObjects: () => this.listSceneObjects(),
+            requestRender: () => this.onSceneMutated(),
+            getCameraPose: () => {
+                const live = this.getSceneContext();
+                const cam = live?.scene?.camera?.object;
+                if (!cam) {
+                    return null;
+                }
+                const targetVec = live?.controls?.target ?? live?.scene?.camera?.target ?? new Vector3();
+                return {
+                    position: cam.position.toArray(),
+                    target: targetVec.toArray()
+                };
+            },
             setCameraPose: (position, target = null) => {
                 if (this.onSetCameraPose) {
                     this.onSetCameraPose(position, target);

@@ -130,6 +130,7 @@ export class ThreeStagePlayer {
         this.scriptRuntime = new ScriptRuntime({
             host: this.host,
             getSceneContext: () => ({
+                sceneId: this.activeSceneId,
                 scene: this.scene,
                 controls: this.controls,
                 groups: this.groups,
@@ -398,6 +399,8 @@ export class ThreeStagePlayer {
             return;
         }
 
+        this.activeSceneId = entry.id;
+        this.host.dataset.threestageScene = entry.id;
         this.applyProjectCamera();
         this.startAutoplayAnimation();
         this.startSceneScripts();
@@ -405,8 +408,6 @@ export class ThreeStagePlayer {
         if (!isCurrent()) {
             return;
         }
-        this.activeSceneId = entry.id;
-        this.host.dataset.threestageScene = entry.id;
         this.applyScrollFade();
         this.schedule();
 
