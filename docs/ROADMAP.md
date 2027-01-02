@@ -27,7 +27,7 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 
 ### 1.5 Nativer App- & Spiel-Export (`.apk`, `.ipa`, `.deb`, `.exe`, PWA) *(Mobile & PWA ✅, Desktop offen)*
 - [x] **Offline-PWA (iOS & Android):** Direkt über **Datei → Exportieren → Als Web-App / Offline-PWA (ZIP)** (`manifest.webmanifest`, `sw.js`, App-Icons, Safe-Area-Support, WebGPU + WebGL2-Fallback).
-- [x] **Android (`.apk`) & iOS (`.xcodeproj` / CI):** Isolierte Capacitor-7-Pipeline unter `native/` (`native/build-app.mjs`, `native/Dockerfile.android` für reproduzierbare lokale APK-Builds ohne Android Studio, `adb install`-Support) sowie vorbereiteter GitHub-Actions-Workflow `.github/workflows/build-mobile.yml` (`ubuntu-latest` + `macos-latest`).
+- [x] **Android (`.apk`) & iOS (`.xcodeproj` / CI):** 1-Klick-Export-Dialog direkt im Editor (**Datei → Exportieren → App / Spiel exportieren…** mit Zielplattform-Auswahl, App-Name, App-ID & Live-Fortschritt), angetrieben durch den internen Docker-Service `app-builder` (`native/Dockerfile.builder`, `native/builder-server.mjs`, `AppExportController.php` — ohne Docker-Socket im PHP-Container), plus CLI `native/build-app.mjs` und GitHub-Actions-Workflow `.github/workflows/build-mobile.yml`.
 - [ ] **Desktop (`.exe`/`.msi`, `.deb`/`.AppImage`):** Optionales Packaging desselben `native/www/`-Bundles über **Tauri** oder **Electron** (inkl. perspektivischer Erweiterung um Audio & Physik).
 
 ---
