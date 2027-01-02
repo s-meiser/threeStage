@@ -60,11 +60,11 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 - Überarbeitung der prozeduralen/instanziierten **Streusteine** (`scatter-stone`), die im Vergleich zum neuen 2K-PBR-Waldboden zu simpel/plump wirken – Ersatz durch realistischere, detailreiche Stein-Varianten (z. B. mehrteilige Poly-Haven-Rocks oder prozedurale Felsen mit echten PBR-Normal-/Roughness-Maps).
 - Aufwertung der **großen Felsen** (`granite_stone_brown_scale_10.webp.glb`) für deutlich mehr Mikro-Texturtiefe (z. B. gekachelter TSL-Triplanar-Detail-Normal-/Roughness-Overlay, Moos-Blending auf Oberseiten über `normalWorld.y` oder höher aufgelöste PBR-Fels-Assets).
 
-### 2.8 Animation-Workspace im After-Effects-Stil (Timeline, Ebenen & Keyframes)
-- Ausbau des **Animation**-Workspaces mit einer unteren **Zeitleiste (Timeline)** nach Adobe-After-Effects-Vorbild:
-  - Zeitsteuerung mit Playhead/Scrubber, Play/Pause, Loop, Dauer & FPS sowie Timeline-Zoom.
-  - Ebenen- und Eigenschafts-Spuren für Szenenobjekte, Kamera, Lichter, Wind und Effekte (Position, Drehung, Skalierung, Kamera-Ziel/FOV, Windstärke, Lichtintensität, Sichtbarkeit).
-  - Keyframes mit wählbarer Interpolation/Easing (Linear, Ease In/Out, Bezier) sowie Serialisierung & Export im Template-ZIP (`animation.json`) für den `ThreeStagePlayer`.
+### 2.8 Animation-Workspace im After-Effects-Stil (Timeline, Ebenen & Keyframes) ✅
+- [x] Ausbau des **Animation**-Workspaces (`AnimationWorkspace.js`, `animation_timeline.html.twig`) mit unterer, größenverstellbarer **Zeitleiste (Timeline)** nach Adobe-After-Effects-Vorbild:
+  - Zeitsteuerung mit Scrubber/Playhead, Play/Pause (`Leertaste`), Stop, Loop, Autoplay-Flag, Dauer & FPS (`24/30/60`), Timeline-Zoom sowie Multi-Clip-Unterstützung (`Hauptanimation` + benannte Clips).
+  - Spuren- & Keyframe-Editor (`AnimationStore.js` + `AnimationEvaluator.js`) für **Szenenobjekte** (Position, Drehung, Skalierung, Sichtbarkeit), **Kamera** (Position, Blickziel, FOV), **Lichter** (Intensität, Sichtbarkeit) und **Wind** (Windstärke), inkl. Drag-&-Drop-Keyframes, `K`-Shortcut und Keyframe-Inspektor.
+  - Interpolation/Easing pro Keyframe (**Linear**, **Ease In**, **Ease Out**, **Ease In/Out**, **Cubic Bezier** mit P1/P2 & Kurvenvorschau, **Step**), Persistenz im Temporärspeicher & Undo/Redo, Export als `Scenes/animation.json` sowie Live-Wiedergabe & Public-API (`playAnimation()`, `pauseAnimation()`, `stopAnimation()`, `setAnimationTime()`) im `ThreeStagePlayer`.
 
 ### 2.9 Import eigener Texturen & GLB-Modelle im Editor
 - **GLB-/glTF-Modell-Import:** Eigene `.glb`-Dateien direkt per Datei-Dialog oder Drag & Drop in den Editor/Asset-Browser laden, sofort auf dem Terrain platzieren und beim Projekt-/Template-ZIP-Export automatisch mitbündeln.
@@ -103,3 +103,12 @@ Thematische Aufteilung der stark angewachsenen Kernmodule in fokussierte Einzelk
   - GPU-basiertes Frustum-Culling & LOD für sehr große, dichte Gras- und Vegetationsflächen,
   - GPU-Partikelsysteme (Regen, Schnee, fallendes Laub, Nebelschwaden),
   - erweiterte Wind-, Kollisions- und Physik-Simulationen direkt auf der GPU.
+
+---
+
+## 5. Branding & Repository-Positionierung
+
+### 5.1 GitHub-Beschreibung & Topics aktualisieren
+- Das Logo (**„Your World. Your Stage.“**) passt weiterhin unverändert zur Game-Editor-Vision.
+- Die bisherige GitHub-Repository-Beschreibung (*„Web-based 3D scene & terrain editor built on Three.js.“*) ist zu eng geworden und sollte auf die erweiterte Ausrichtung (WebGPU 3D Scene & Game Editor, Multi-Szenen, Runtime-Player, 1-Klick Android-APK / PWA-Export, Animation & Scripting) aktualisiert werden — z. B.:
+  - *„Web-based 3D scene & game editor built on Three.js (WebGPU) — with standalone runtime player and 1-click Android APK / PWA export.“*
