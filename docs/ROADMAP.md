@@ -43,8 +43,10 @@ Sammlung geplanter Erweiterungen und langfristiger Produktideen für **ThreeStag
 ### 2.3 Kamera-Pfad / Keyframe-Editor (`cameraPath.json`)
 - Visuelles Anlegen und Bearbeiten von Kamera-Stationen/Splines direkt im Editor für Scroll-Storytelling-Websites (exportierbar ins Template-ZIP für den `ThreeStagePlayer`).
 
-### 2.4 Script-Editor Workspace
-- Ausbau des bislang deaktivierten **Scripting**-Workspaces für eigene prozedurale Objekte, Animationen oder Interaktions-Skripte.
+### 2.4 Script-Editor Workspace ✅
+- [x] Freigeschalteter **Scripting**-Workspace (`ScriptingWorkspace.js`, `scripting_workspace.html.twig`) direkt neben dem 3D-Viewport mit Multi-Skript-Verwaltung, Zielbindung (`Aktive Szene` oder konkretes 3D-Objekt/Gruppe/Wegmarke), fertigen Game-Vorlagen (inkl. *Objekt drehen*, *Klick → Animation & Szene*, *Nova Celestial: 4X-HUD & Infokarte*), Zeilennummern, Echtzeit-JS-Syntax-Highlighting, Live-Konsole & API-Kurzreferenz sowie nicht-destruktivem **Testen**-Modus (`Strg+Enter`) mit automatischem Szenen-Reset beim Stoppen.
+- [x] Gemeinsame Scripting- & HUD-Runtime (`ScriptStore.js`, `ScriptRuntime.js`, `ScriptHudOverlay.js`): Lifecycle-Hooks `onStart(ctx)`, `onUpdate(ctx, dt)`, `onClick(ctx, hit)` und `onStop(ctx)` mit sicherer API (`ctx.getObject`, `ctx.listObjects`, `ctx.setCameraPose`, `ctx.setWind`, `ctx.playAnimation`/`pauseAnimation`/`stopAnimation`, `ctx.switchScene`) sowie leichtgewichtiger In-Game-HUD-API **`ctx.ui`** (`bar`, `button`, `card`, `toast`, `mount`, Safe-Area-tauglich).
+- [x] Persistenz im Temporärspeicher & Undo/Redo, Export/Import als `Scenes/scripts.json` sowie automatische Ausführung im **Standalone Runtime-Player** (`ThreeStagePlayer.js` + `InteractionController.js`), in Offline-PWAs und in nativen Android-APKs.
 
 ### 2.5 Terrain-Pinsel-Werkzeug (Splat-Painting auf der Ground-Fläche) ✅
 - [x] Direktes Aufmalen der PBR-Terrain-Layer (*Waldweg (Steinig)*, *Waldboden (Moos)*, *Herbstlaub*) sowie weiches Ausradieren (*Neutral / Radieren*) direkt auf die 512×512-Splat-Maske per 3D-Pinsel im Viewport (`B` oder Pinsel-Button).

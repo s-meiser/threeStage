@@ -2,7 +2,7 @@
 
 Dieses Handbuch beschreibt alle Arbeitsbereiche, Werkzeuge, Tastaturbefehle, Wind-/Physik-Optionen sowie Exportformate des **ThreeStage 3D-Szeneneditors**.
 
-> Zurück zur Projektübersicht: [README.md](../README.md) · Ideen & Ausblick: [ROADMAP.md](ROADMAP.md)
+> Zurück zur Projektübersicht: [README.md](../README.md) · Ausführliche Scripting-API: [SCRIPTING.md](SCRIPTING.md) · Ideen & Ausblick: [ROADMAP.md](ROADMAP.md)
 
 ---
 
@@ -13,8 +13,10 @@ Dieses Handbuch beschreibt alle Arbeitsbereiche, Werkzeuge, Tastaturbefehle, Win
 3. [Modeling-Workspace (Werkzeuge, Terrain-Pinsel, Asset-Browser & Optionsleiste)](#3-modeling-workspace-werkzeuge-terrain-pinsel-asset-browser--optionsleiste)
 4. [Prozedurale Assets, Weltraum-Szenen & Geländeformen](#4-prozedurale-assets-weltraum-szenen--geländeformen)
 5. [Wind-System (Globales & lokales Windfeld)](#5-wind-system-globales--lokales-windfeld)
-6. [Standalone Runtime-Player & Web-Einbettung](#6-standalone-runtime-player--web-einbettung)
-7. [Speichern, Undo/Redo, 1-Klick App-/APK-Export & ZIP-Archive](#7-speichern-undoredo-1-klick-app-apk-export--zip-archive)
+6. [Animation-Workspace (Zeitleiste, Ebenen & Keyframes)](#6-animation-workspace-zeitleiste-ebenen--keyframes)
+7. [Scripting-Workspace & In-Game-HUD-API (`ctx.ui`)](#7-scripting-workspace--in-game-hud-api-ctxui)
+8. [Standalone Runtime-Player & Web-Einbettung](#8-standalone-runtime-player--web-einbettung)
+9. [Speichern, Undo/Redo, 1-Klick App-/APK-Export & ZIP-Archive](#9-speichern-undoredo-1-klick-app-apk-export--zip-archive)
 
 ---
 
@@ -45,6 +47,8 @@ Dieses Handbuch beschreibt alle Arbeitsbereiche, Werkzeuge, Tastaturbefehle, Win
 | **`H`** | Modeling | Dauerhaft auf das **Hand-Werkzeug** umschalten |
 | **`V`** | Modeling | Zurück zum **Auswahl-Werkzeug (Pfeil)** wechseln |
 | **`B`** | Modeling | **Terrain-Pinsel (Boden bemalen)** direkt aktivieren |
+| **`K`** | Animation | Keyframe mit aktuellem Szenenwert am Playhead setzen |
+| **`Strg + Enter`** | Scripting | Skripte live im Viewport testen / neu starten |
 | **`Strg + Z`** | Global | Letzte Änderung rückgängig machen (**Undo**) |
 | **`Strg + Y`** oder **`Strg + ⇧ + Z`** | Global | Änderung wiederherstellen (**Redo**) |
 | **`Esc`** | Global | Objekt-Drag abbrechen (stellt Ursprungsposition wieder her), Platziermodus beenden, Menüs & Dialoge schließen |
@@ -160,9 +164,44 @@ Das GPU-basierte **`WindSystem`** (`World/WindSystem.js`) läuft komplett im Ver
 
 ---
 
-## 6. Standalone Runtime-Player & Web-Einbettung
+## 6. Animation-Workspace (Zeitleiste, Ebenen & Keyframes)
 
-Der eigenständige **Runtime-Player** (`app/assets/Player/ThreeStagePlayer.js` & Web Component `<three-stage>`) rendert exportierte Projekte und Vorlagen ohne Editor-UI auf WebGPU (mit automatischem WebGL2-Fallback für Mobilgeräte) inkl. Touch-Steuerung und Klick-Interaktionen (`section`, `url`, `scene`, `event`).
+Der **Animation-Workspace** dockt eine größenverstellbare **Zeitleiste im After-Effects-Stil** unterhalb des interaktiven 3D-Viewports an:
+
+![Animation-Workspace mit unterer Zeitleiste, Spuren und Keyframe-Inspektor](screenshots/animation-workspace.png)
+
+- **Multi-Clip-Steuerung:** Verwalte mehrere benannte Clips (`Hauptanimation`, `PlanetOrbit`, …) inkl. **Play/Pause (`Leertaste`)**, **Stop**, **Loop**, **Autoplay** (automatischer Start im Runtime-Player & in Apps), Dauer, FPS (`24/30/60`) und Timeline-Zoom.
+- **Unterstützte Spuren:**
+  - **Szenenobjekte, Gruppen & Wegmarken:** `Position`, `Drehung (° X/Y/Z)`, `Skalierung`, `Sichtbarkeit`
+  - **Kamera:** `Position`, `Blickziel`, `Sichtwinkel (FOV)`
+  - **Lichter:** `Lichtintensität`, `Sichtbarkeit`
+  - **Wind (Global):** `Windstärke`
+- **Keyframes & Interpolation:** Setze Keyframes per **`K`**, `◆`-Button oder Doppelklick auf eine Spur, verschiebe Keyframe-Rauten direkt per Drag & Drop entlang der Zeitachse und wähle im unteren **Keyframe-Inspektor** zwischen **Linear**, **Ease In**, **Ease Out**, **Ease In / Out**, **Cubic Bezier** (mit `P1`/`P2` & SVG-Kurvenvorschau) sowie **Sprung (Step)**.
+- **Export & Player:** Alle Clips werden im Temporärspeicher, im Undo/Redo-Verlauf und beim Export als `Scenes/animation.json` gespeichert und im **Runtime-Player** (sowie über `ctx.playAnimation(...)` aus Skripten) live abgespielt.
+
+---
+
+## 7. Scripting-Workspace & In-Game-HUD-API (`ctx.ui`)
+
+Im **Scripting-Workspace** schreibst du JavaScript-Spiellogik direkt neben dem 3D-Viewport — inkl. Zeilennummern, Echtzeit-Syntax-Highlighting, Multi-Skript-Verwaltung, Zielbindung (`Aktive Szene` oder einzelnes 3D-Objekt/Wegmarke), fertigen Game-Vorlagen und Live-Konsole:
+
+![Scripting-Workspace mit laufender Nova Celestial 4X-HUD-Demo über dem 3D-Viewport](screenshots/scripting-workspace.png)
+
+- **Nicht-destruktiver Testmodus (`Testen` / `Strg + Enter`):** Führt alle aktiven Skripte direkt im Editor-Viewport inklusive 3D-Klick-Raycasting und HUD-Vorschau aus. Beim Klick auf **`Stoppen`** (oder beim Workspace-Wechsel) werden alle getesteten Objekt-/Kamera-Änderungen sauber auf den vorherigen Editor-Stand zurückgesetzt.
+- **Lifecycle-Hooks:** `onStart(ctx)`, `onUpdate(ctx, dt)`, `onClick(ctx, hit)` und `onStop(ctx)` mit sicherer API (`ctx.scene`, `ctx.camera`, `ctx.target`, `ctx.state`, `ctx.getObject()`, `ctx.listObjects()`, `ctx.setCameraPose()`, `ctx.setWind()`, `ctx.playAnimation()` / `pauseAnimation()` / `stopAnimation()`, `ctx.switchScene()`, `ctx.log()`).
+- **In-Game-HUD-API (`ctx.ui`):** Baut ohne externes Framework direkt über dem 3D-Canvas (auch in exportierten Offline-PWAs & Android-APKs mit Safe-Area-Unterstützung) spielbare Oberflächen:
+  - `ctx.ui.bar({position: 'top' | 'bottom', items: [...]})` — Ressourcen-Leisten & Bottom-Menüs mit `.setValue(id, value)`
+  - `ctx.ui.button({label, position, variant, onClick})` — schwebende Aktions-Buttons
+  - `ctx.ui.card({title, subtitle, rows, actions, position})` — Infokarten (z. B. Planeten- oder Flotten-Details)
+  - `ctx.ui.toast(text, {tone, durationMs})` — kompakte Status-Einblendungen
+- **Export & Player:** Skripte werden in `Scenes/scripts.json` exportiert und laufen automatisch im **Runtime-Player**, in **Offline-PWAs** und in **Android-APKs**.
+- **Ausführliches Handbuch:** Alle Lifecycle-Hooks, Speicherstufen, `ctx`-/`ctx.ui`-Methoden und Praxis-Rezepte (z. B. Zoom-Buttons, rotierende Planeten, Multi-Szenen-Navigation) findest du in **[docs/SCRIPTING.md](SCRIPTING.md)**.
+
+---
+
+## 8. Standalone Runtime-Player & Web-Einbettung
+
+Der eigenständige **Runtime-Player** (`app/assets/Player/ThreeStagePlayer.js` & Web Component `<three-stage>`) rendert exportierte Projekte und Vorlagen ohne Editor-UI auf WebGPU (mit automatischem WebGL2-Fallback für Mobilgeräte) inkl. Touch-Steuerung, Keyframe-Animationen, Gameplay-Skripten (`ctx.ui`-HUDs) und Klick-Interaktionen (`section`, `url`, `scene`, `event`).
 
 ![Inline Runtime-Player im ThreeStage-Editor](screenshots/runtime-player.png)
 
@@ -172,7 +211,7 @@ Der eigenständige **Runtime-Player** (`app/assets/Player/ThreeStagePlayer.js` &
 
 ---
 
-## 7. Speichern, Undo/Redo, 1-Klick App-/APK-Export & ZIP-Archive
+## 9. Speichern, Undo/Redo, 1-Klick App-/APK-Export & ZIP-Archive
 
 | Datei- & Exportmenü | 1-Klick App- / Spiel-Export |
 | :---: | :---: |

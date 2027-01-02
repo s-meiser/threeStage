@@ -11,6 +11,7 @@
   <a href="#workspaces">Workspaces</a> ·
   <a href="#screenshots--ui-tour">Screenshots</a> ·
   <a href="docs/GUIDE.md">User Guide (DE)</a> ·
+  <a href="docs/SCRIPTING.md">Scripting Guide (DE)</a> ·
   <a href="#quick-start">Quick Start</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#attributions">Attributions</a> ·
@@ -27,7 +28,9 @@
 
 ## Highlights
 
-- **Familiar Studio Workflow** — Dedicated **Layout**, **Modeling**, and inline **Runtime-Player** workspaces with a hierarchical layer outliner, custom groups & subgroups, drag-and-drop reordering, visibility & viewport lock toggles (with inheritance), undo/redo (`Ctrl+Z` / `Ctrl+Y`), and real-time property inspectors.
+- **Familiar Studio Workflow** — Dedicated **Layout**, **Modeling**, **Scripting**, **Animation**, and inline **Runtime-Player** workspaces with a hierarchical layer outliner, custom groups & subgroups, drag-and-drop reordering, visibility & viewport lock toggles (with inheritance), undo/redo (`Ctrl+Z` / `Ctrl+Y`), and real-time property inspectors.
+- **After-Effects-Style Animation Workspace (`Animation`)** — Docked, resizable keyframe timeline below the live 3D viewport with multi-clip support, Play/Pause (`Space`), Loop, Autoplay, FPS (`24/30/60`), draggable diamond keyframes (`K`), and **Linear / Ease In / Ease Out / Ease In-Out / Cubic Bezier (with curve preview) / Step** interpolation for **Objects** (Position, Rotation, Scale, Visibility), **Camera** (Position, Target, FOV), **Lights** (Intensity, Visibility), and **Global Wind** (Strength) — exported as `Scenes/animation.json` and played live in `ThreeStagePlayer` & native APKs.
+- **JavaScript Scripting Workspace & In-Game HUD API (`Scripting`)** — Side-by-side dark code editor with line numbers, live syntax highlighting, multi-script management, target binding (`Scene` or 3D object/marker), game snippets (including a ready-to-run **Nova Celestial 4X-HUD Demo**), live console, and non-destructive **`Testen` (`Ctrl+Enter`)** mode. Lifecycle hooks (`onStart`, `onUpdate`, `onClick`, `onStop`) control objects, camera, wind, `playAnimation()`, `switchScene()`, and a lightweight safe-area-aware **`ctx.ui`** HUD overlay API (`bar`, `button`, `card`, `toast`) that runs directly in the **Runtime-Player**, Offline-PWAs, and Android APKs.
 - **Multi-Scene Projects & Terrain-Free Space Worlds** — Manage multiple independent scenes inside one project (`project.json`) via the **`Projekt`** sidebar tab (create, rename, duplicate, delete, set start scene, and wire declarative `Szene wechseln` click interactions). Includes the terrain-free **`Weltraum (Ohne Terrain)`** template with a camera-locked GPU starfield (`SpaceBackdrop`), modulable layered 3D nebula clouds (`NebulaCloud`), and a procedural **`Sonnensystem`** asset (`StarSystem`).
 - **WebGPU / WebGL2 TSL PBR Terrain & 3D Splat-Painting Brush** — Powered by Three.js `WebGPURenderer` (with automatic WebGL2 fallback) and custom TSL shaders: switch any terrain between global 3-layer PBR material templates (`Waldboden & Pfad (PBR)` and `Neutral / Mal-Leinwand (PBR)`) with height-blending, rotated anti-tiling, and live inspector tuning. Paint PBR layers (`Waldweg`, `Waldboden`, `Herbstlaub`) or softly erase back to neutral ground (`Neutral / Radieren`) directly in 3D via the **Terrain Brush (`B`)** with persistent splat-map saving, `Ctrl+Z`/`Ctrl+Y` undo/redo, sculpted non-destructive Gaussian hills/valleys, and instanced scatter systems.
 - **Photoshop-Style 3D Brush Ring, Live Placement Bounding Box & `Shift / Alt + Right-Click` Gesture** — Preview brush radius & feathered hardness cores conformed directly to sloped terrain and inspect 1:1 normalized 3D bounding-box + footprint previews before placing models, procedural grass, or waypoints. Hold **`Shift + Right-Click`** (Linux/Ubuntu-safe) or **`Alt + Right-Click`** and drag horizontally for **Radius / Scale** and vertically for **Hardness / Strength** directly on the canvas.
@@ -50,13 +53,22 @@
 | :--- | :--- |
 | **Layout** | Organize the full scene graph (`Lights`, `Landscape`, `Scatter`, `Models`, and custom user groups), toggle object/instance visibility and 3D viewport locks (inherited by child layers), reorder nodes via drag-and-drop, jump directly to waypoints (`#1 - Waypoint`), assign and tune global 3-layer PBR **Terrain Texture Templates** (`Neutral / Mal-Leinwand (PBR)` or `Waldboden & Pfad (PBR)`), configure per-object wind reception (`Wind / Physik`), tune camera, fog, sky, exposure, shadows & global/local **Wind**, and manage **multi-scene projects** in the **`Projekt`** tab. |
 | **Modeling** | Split sidebar with a compact categorized scene overview (`Models`, `Waypoints`, `Terrain`, `Scatter`) on top and a pure context inspector below, plus a Photoshop-style **Tool Options Bar** under the menu bar (`Scale %`, `Variation ±%`, `Rotation` / `Random`, `Wind`, `Radius/Strength`, `Layer/Radius/Hardness/Strength`, and `Multi-Stamp` mode). Switch safely between **Hand** (`Space`/`H`), **Select** (`V`), and **Terrain Brush** (`B`), paint PBR terrain layers or erase on the neutral canvas with terrain-conforming 3D brush rings, preview 1:1 3D placement bounding boxes, adjust size & hardness live with **`Shift / Alt + Right-Click` drag**, sculpt the ground with the **Terrain** tool, drag objects smoothly across terrain or Y=0 space planes, and configure declarative click interactions (`section`, `url`, `scene`, `event`). |
-| **Runtime-Player** | Live inline preview of the active project inside the standalone **`ThreeStagePlayer`** runtime (pausing the editor renderer to save GPU load), with renderer badge (`WEBGPU` / `WEBGL`), scene selector for multi-scene projects, instant **Reload**, and **Open in New Tab** (`/player?temp=1`). |
+| **Scripting** | Resizable side-by-side JavaScript IDE with syntax highlighting, multi-script & target binding (`Scene` or 3D object/marker), built-in game snippets, live console & API quick-reference, and a non-destructive **Test-Run (`Ctrl+Enter`)** mode with automatic scene restore. Drives `onStart`, `onUpdate`, `onClick`, `playAnimation()`, `switchScene()`, and the **`ctx.ui`** game HUD overlay (`bar`, `button`, `card`, `toast`) across Editor, Runtime-Player, PWA, and Android APK. |
+| **Animation** | Resizable After-Effects-style bottom timeline with multi-clip selector, Play/Pause (`Space`), Loop, Autoplay, FPS (`24/30/60`), timeline zoom, interactive scrubber, draggable keyframes (`K`), and per-keyframe easing (**Linear**, **Ease In/Out**, **Cubic Bezier**, **Step**) for objects, camera, lights, and global wind (`Scenes/animation.json`). |
+| **Runtime-Player** | Live inline preview of the active project inside the standalone **`ThreeStagePlayer`** runtime (pausing the editor renderer to save GPU load), running keyframe animations and gameplay scripts + `ctx.ui` HUDs with renderer badge (`WEBGPU` / `WEBGL`), scene selector, **Reload**, and **Open in New Tab** (`/player?temp=1`). |
 
 ---
 
 ## Screenshots & UI Tour
 
 > Looking for step-by-step instructions, all keyboard shortcuts, and export workflows? See the full German handbook in **[docs/GUIDE.md](docs/GUIDE.md)**.
+
+### Animation Timeline & Scripting Studio (`ctx.ui` HUD)
+
+| Animation Workspace (After-Effects Timeline) | Scripting Workspace & Live `ctx.ui` Game HUD |
+| :---: | :---: |
+| <img src="docs/screenshots/animation-workspace.png" alt="ThreeStage Animation Workspace with bottom keyframe timeline, tracks for camera/object/light/wind, and keyframe inspector" width="100%" /> | <img src="docs/screenshots/scripting-workspace.png" alt="ThreeStage Scripting Workspace running the Nova Celestial 4X-HUD demo live over the 3D Space Nebula viewport" width="100%" /> |
+| Keyframe timeline for **Camera**, **Objects**, **Lights** & **Wind** with draggable diamonds, Cubic Bezier curves, Loop & Autoplay (`Scenes/animation.json`). | Side-by-side JS IDE with syntax highlighting, live console, and interactive **`ctx.ui`** HUD bars, cards & turn controls running directly over WebGPU (`Scenes/scripts.json`). |
 
 ### Space Worlds, Multi-Scene Projects, Runtime-Player & 1-Click App Export
 
@@ -148,7 +160,7 @@ ThreeStage/
 ├── compose.yaml                          # PHP-FPM, Nginx (port 5547) & internal app-builder worker
 ├── Dockerfile                            # PHP 8.5-FPM Alpine image (128 MB upload limit)
 ├── .github/workflows/build-mobile.yml    # CI workflow for Android APK & macOS iOS builds
-├── docs/                                 # Branding, screenshots, ROADMAP.md & GUIDE.md
+├── docs/                                 # Branding, screenshots, ROADMAP.md, GUIDE.md & SCRIPTING.md
 ├── examples/                             # Standalone Runtime-Player embed demos (basic & hotspots)
 ├── native/                               # Capacitor 7 mobile export CLI & internal Docker builder
 │   ├── Dockerfile.builder                # Background builder image (JDK 21, Node 22, Android SDK 35)
@@ -172,16 +184,18 @@ ThreeStage/
         │   ├── scene_editor_controller.js
         │   └── Editor/
         │       ├── SceneEditor.js        # Core orchestrator
+        │       ├── Animation/            # AnimationStore & AnimationEvaluator (Linear/Ease/Cubic-Bezier/Step)
         │       ├── Assets/               # Asset catalog, manifest, SceneModelStore & shared resources
         │       ├── Data/                 # Constants, ProjectSession, ProjectWorkspace, history, state & groups
         │       ├── Scenes/               # Base scene setup (terrain & terrain-free space scenes)
+        │       ├── Scripting/            # ScriptStore, ScriptRuntime (lifecycle & ctx API) & ScriptHudOverlay (ctx.ui)
         │       ├── Procedural/           # WaypointPin, TreeA, MeadowGrass/HighQualityGrass, NebulaCloud & StarSystem
         │       ├── World/                # Lighting, WindSystem, SpaceBackdrop, props, scatter & MarkerWorld
         │       ├── Terrain/              # Terrain mesh, PbrTerrainMaterial (TSL), TerrainPicker, TerrainBrush & modifiers
         │       ├── Viewport/             # WebGPURenderer/WebGL2, PlacementPreview (3D rings & boxes), visibility & outlines
         │       ├── Controls/             # Orbit, WASD/QE, placement, BrushInteraction & ObjectDragController
         │       ├── Panels/               # Camera, object, material, marker, ScenePropertiesPanel, ProjectPanel & terrain UI
-        │       ├── UI/                   # Menu bar, AppExportDialog, RuntimePlayerWorkspace, PlacementOptionsBar, KeyboardOverlay & Asset Browser
+        │       ├── UI/                   # Menu bar, AppExportDialog, AnimationWorkspace, ScriptingWorkspace, RuntimePlayerWorkspace, PlacementOptionsBar, KeyboardOverlay & Asset Browser
         │       ├── Files/                # Local snapshots, TemplateExporter & WebAppBundleBuilder (Offline-PWA)
         │       └── Templates/            # Empty, Space & Waldweg scene templates
         └── scss/                         # Editor & Runtime-Player theme styles
