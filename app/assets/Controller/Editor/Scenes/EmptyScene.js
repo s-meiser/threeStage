@@ -487,22 +487,24 @@ export class EmptyScene {
     }
 
     /**
-     * Returns whether continuous animation frames are needed (e.g. active GPU wind or orbiting star systems).
+     * Returns whether continuous animation frames are needed (e.g. active GPU wind, orbiting star systems, or drifting nebulae).
      * @returns {boolean}
      */
     get hasActiveAnimation() {
         const hasStarSystem = Boolean(this.modelStore.starSystemModule?.hasVisibleSystem(this.props));
-        return this.wind.isAnimated || hasStarSystem;
+        const hasNebulaMotion = Boolean(this.modelStore.nebulaCloudModule?.hasAnimatedCloud(this.props));
+        return this.wind.isAnimated || hasStarSystem || hasNebulaMotion;
     }
 
     /**
-     * Advances scene-level GPU shader animations such as global/local wind and orbiting star systems.
+     * Advances scene-level GPU shader animations such as global/local wind, orbiting star systems, and drifting nebula clouds.
      * @param {number} timeSeconds Elapsed time in seconds.
      */
     updateAnimation(timeSeconds) {
         this.wind.setSunDirection(this.getSunDirection());
         this.wind.update(timeSeconds);
         this.modelStore.starSystemModule?.animateObjectTree(this.props, timeSeconds);
+        this.modelStore.nebulaCloudModule?.animateObjectTree(this.props, timeSeconds);
     }
 
     /**

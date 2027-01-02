@@ -467,6 +467,8 @@ export class ObjectProperties {
                 numField('turbulence', 'Turbulenz / Wirbel', {min: 0, max: 2.8, step: 0.05}),
                 numField('coverage', 'Wolken-Füllgrad', {min: 0.1, max: 0.95, step: 0.01}),
                 numField('softness', 'Rand-Weichheit', {min: 0.15, max: 1.0, step: 0.01}),
+                numField('driftSpeed', 'Nebel-Drift', {min: -1.0, max: 1.0, step: 0.01}),
+                numField('rotationSpeed', 'Drehung (°/s)', {min: -5.0, max: 5.0, step: 0.05}),
                 numField('seed', 'Form-Seed', {min: 1, max: 99999, step: 1, rebuild: true})
             ]
         };

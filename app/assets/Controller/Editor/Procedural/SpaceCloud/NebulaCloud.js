@@ -58,6 +58,8 @@ export class NebulaCloud {
         coverage: 0.54,
         softness: 0.62,
         blending: 'additive',
+        driftSpeed: 0.05,
+        rotationSpeed: 0.3,
         seed: 1042
     };
 
@@ -261,6 +263,8 @@ export class NebulaCloud {
             coverage: MathUtils.clamp(Number.isFinite(src.coverage) ? src.coverage : d.coverage, 0.1, 0.95),
             softness: MathUtils.clamp(Number.isFinite(src.softness) ? src.softness : d.softness, 0.15, 1.0),
             blending: src.blending === 'normal' ? 'normal' : 'additive',
+            driftSpeed: MathUtils.clamp(Number.isFinite(src.driftSpeed) ? src.driftSpeed : d.driftSpeed, -1.0, 1.0),
+            rotationSpeed: MathUtils.clamp(Number.isFinite(src.rotationSpeed) ? src.rotationSpeed : d.rotationSpeed, -5.0, 5.0),
             seed: Math.round(MathUtils.clamp(Number.isFinite(src.seed) ? src.seed : d.seed, 1, 99999))
         };
     }
@@ -392,6 +396,8 @@ export class NebulaCloud {
         const uCoverage = uniform(config.coverage);
         const uSoftness = uniform(config.softness);
         const uLayerCount = uniform(Math.max(1, config.layers));
+        const uTime = uniform(0);
+        const uDriftSpeed = uniform(config.driftSpeed);
         const noiseTex = NebulaCloud.getSharedNoiseTexture();
 
         const material = new MeshBasicNodeMaterial({
@@ -411,16 +417,17 @@ export class NebulaCloud {
             const centered = coord.sub(0.5).mul(2.0);
             const radialDist = length(centered);
 
-            // Scale frequency to periodic texture space + per-slice seed offset
+            // Scale frequency to periodic texture space + per-slice seed offset + gentle cosmic UV drift
             const seedShift = vec2(vCloudMeta.x.mul(0.073), vCloudMeta.x.mul(0.119));
-            const p = centered.mul(uFrequency.mul(0.24)).add(seedShift);
+            const driftShift = vec2(uTime.mul(uDriftSpeed).mul(0.06), uTime.mul(uDriftSpeed).mul(-0.035));
+            const p = centered.mul(uFrequency.mul(0.24)).add(seedShift).add(driftShift);
 
             // 3 hardware-filtered seamless texture lookups (warp + main body + wispy filaments)
             const warpSample = texture(noiseTex, p);
             const warp = vec2(warpSample.z, warpSample.w).sub(0.5).mul(uTurbulence.mul(0.32));
 
             const mainSample = texture(noiseTex, p.add(warp));
-            const fineSample = texture(noiseTex, p.mul(2.15).add(warp.mul(1.35)).add(vec2(0.37, 0.71)));
+            const fineSample = texture(noiseTex, p.mul(2.15).add(warp.mul(1.35)).add(driftShift.mul(-0.7)).add(vec2(0.37, 0.71)));
             const mainNoise = mainSample.x;
             const fineWisp = fineSample.y;
             const ridge = float(1.0).sub(abs(fineWisp.sub(0.5).mul(2.0)));
@@ -471,7 +478,9 @@ export class NebulaCloud {
             uTurbulence,
             uCoverage,
             uSoftness,
-            uLayerCount
+            uLayerCount,
+            uTime,
+            uDriftSpeed
         });
         return material;
     }
@@ -573,6 +582,10 @@ export class NebulaCloud {
             uniforms.uCoverage.value = config.coverage;
             uniforms.uSoftness.value = config.softness;
             uniforms.uLayerCount.value = Math.max(1, config.layers);
+            uniforms.uDriftSpeed.value = config.driftSpeed;
+        }
+        if (Math.abs(config.rotationSpeed) < 1e-4) {
+            mesh.rotation.y = 0;
         }
 
         mesh.renderOrder = config.blending === 'normal' ? 6 : 4;
@@ -601,6 +614,64 @@ export class NebulaCloud {
         for (const child of root.children ?? []) {
             if (child.userData?.projectAsset === 'nebula-cloud' || child.userData?.nebulaCloud || NebulaCloud.findCloudMesh(child)) {
                 NebulaCloud.applyConfigToObject(child, shared, {rebuildGeometry: false});
+            }
+        }
+    }
+
+    /**
+     * Returns whether any visible NebulaCloud in the scene subtree has non-zero drift or rotation.
+     * @param {import('three').Object3D | null | undefined} root Props group or scene root.
+     * @returns {boolean}
+     */
+    static hasAnimatedCloud(root) {
+        if (!root || !root.visible) {
+            return false;
+        }
+        for (const child of root.children ?? []) {
+            if (!child.visible) {
+                continue;
+            }
+            const cfg = child.userData?.nebulaCloud;
+            if (cfg && (Math.abs(Number(cfg.driftSpeed) || 0) > 1e-4 || Math.abs(Number(cfg.rotationSpeed) || 0) > 1e-4)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Advances GPU UV drift uniforms and subtle inner-mesh rotation for all visible animated clouds.
+     * Leaves the root object's serialized `rotation.y` untouched so Inspector transforms remain clean.
+     * @param {import('three').Object3D | null | undefined} root Props group or scene root.
+     * @param {number} timeSeconds Elapsed animation time in seconds.
+     */
+    static animateObjectTree(root, timeSeconds) {
+        if (!root || !root.visible) {
+            return;
+        }
+        for (const child of root.children ?? []) {
+            if (!child.visible) {
+                continue;
+            }
+            const cfg = child.userData?.nebulaCloud;
+            if (!cfg) {
+                continue;
+            }
+            const drift = Number(cfg.driftSpeed) || 0;
+            const rot = Number(cfg.rotationSpeed) || 0;
+            if (Math.abs(drift) <= 1e-4 && Math.abs(rot) <= 1e-4) {
+                continue;
+            }
+            const mesh = NebulaCloud.findCloudMesh(child);
+            if (!mesh) {
+                continue;
+            }
+            const uniforms = NebulaCloud.materialUniforms.get(mesh.material);
+            if (uniforms?.uTime) {
+                uniforms.uTime.value = timeSeconds;
+            }
+            if (Math.abs(rot) > 1e-4) {
+                mesh.rotation.y = MathUtils.degToRad(rot) * timeSeconds;
             }
         }
     }
