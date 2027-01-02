@@ -1,11 +1,13 @@
 import {AnimationWorkspace} from './AnimationWorkspace.js';
 import {ModelingWorkspace} from './ModelingWorkspace.js';
 import {RuntimePlayerWorkspace} from './RuntimePlayerWorkspace.js';
+import {ScriptingWorkspace} from './ScriptingWorkspace.js';
 
 export class WorkspaceManager {
 
     constructor({
         host,
+        viewport = null,
         menu,
         sidebar,
         sidebarTools,
@@ -15,9 +17,12 @@ export class WorkspaceManager {
         scene,
         mobile,
         animationStore = null,
+        scriptStore = null,
         getAnimationContext = null,
         onAnimationSceneMutated = null,
         onAnimationStoreChange = null,
+        onScriptStoreChange = null,
+        onSwitchProjectScene = null,
         captureProjectDocument = null,
         onOpenExternalPlayer = null,
         onWorkspaceChange = null,
@@ -44,6 +49,28 @@ export class WorkspaceManager {
                 getContext: getAnimationContext,
                 onSceneMutated: onAnimationSceneMutated,
                 onStoreChange: onAnimationStoreChange,
+                signal
+            })
+            : null;
+
+        this.scripting = scriptStore && viewport
+            ? new ScriptingWorkspace({
+                host,
+                viewport,
+                store: scriptStore,
+                getContext: getAnimationContext,
+                onPlayAnimation: (clip, opts) => this.animation?.playClip(clip, opts) ?? false,
+                onPauseAnimation: () => this.animation?.pause(),
+                onStopAnimation: () => this.animation?.stop(),
+                onSetAnimationTime: (seconds, clip) => {
+                    if (clip) {
+                        animationStore?.setActiveClip(clip);
+                    }
+                    this.animation?.setTime(seconds);
+                },
+                onSwitchScene: (sceneId) => onSwitchProjectScene?.(sceneId),
+                onSceneMutated: onAnimationSceneMutated,
+                onStoreChange: onScriptStoreChange,
                 signal
             })
             : null;
@@ -108,6 +135,13 @@ export class WorkspaceManager {
     }
 
     /**
+     * Returns whether the Scripting workspace is currently active.
+     */
+    get isScriptingActive() {
+        return Boolean(this.scripting?.active);
+    }
+
+    /**
      * Returns whether the Animation workspace is currently active.
      */
     get isAnimationActive() {
@@ -143,13 +177,14 @@ export class WorkspaceManager {
     }
 
     /**
-     * Switches between Layout, Modeling, Animation, and Runtime-Player workspaces and updates button state.
+     * Switches between Layout, Modeling, Scripting, Animation, and Runtime-Player workspaces and updates button state.
      */
     switchWorkspace(workspace) {
         this.onCancelPlacement?.();
         this.host.dataset.editorWorkspace = workspace;
         this.sidebar.hidden = workspace !== 'layout';
         this.modeling.setActive(workspace === 'modeling');
+        this.scripting?.setActive(workspace === 'scripting');
         this.animation?.setActive(workspace === 'animation');
         this.runtimePlayer?.setActive(workspace === 'runtime-player');
         if (workspace === 'layout') {
@@ -180,10 +215,10 @@ export class WorkspaceManager {
     }
 
     /**
-     * Opens or collapses a Layout sidebar panel, switching back from Modeling, Animation, or Runtime-Player if needed.
+     * Opens or collapses a Layout sidebar panel, switching back from Modeling, Scripting, Animation, or Runtime-Player if needed.
      */
     togglePanel(panelKey) {
-        if (this.modeling.active || this.isAnimationActive || this.isRuntimePlayerActive) {
+        if (this.modeling.active || this.isScriptingActive || this.isAnimationActive || this.isRuntimePlayerActive) {
             this.switchWorkspace('layout');
             this.sidebarTools.show(panelKey);
         } else {
@@ -192,21 +227,26 @@ export class WorkspaceManager {
     }
 
     /**
-     * Synchronizes Modeling group options, animation targets, and marker state after Layout hierarchy edits.
+     * Synchronizes Modeling group options, animation/script targets, and marker state after Layout hierarchy edits.
      */
     syncHierarchy() {
         this.modeling.syncHierarchy();
         if (this.animation?.active) {
             this.animation.refresh();
         }
+        if (this.scripting?.active) {
+            this.scripting.populateTargetOptions();
+            this.scripting.renderEditor();
+        }
     }
 
     /**
-     * Refreshes Layout, Modeling, and Animation views after importing or switching a scene.
+     * Refreshes Layout, Modeling, Scripting, and Animation views after importing or switching a scene.
      */
     refresh() {
         this.sidebarTools.refresh();
         this.modeling.refresh();
+        this.scripting?.refresh();
         this.animation?.refresh();
     }
 

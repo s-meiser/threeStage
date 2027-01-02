@@ -20,12 +20,13 @@ export class InteractionController {
      * @param {(sceneId: string) => void | Promise<void>} [options.onSceneSwitch] Handler for `action: 'scene'`.
      * @param {AbortSignal} options.signal Lifecycle abort signal.
      */
-    constructor({host, canvas, getScene, getMarkers, onSceneSwitch = null, signal}) {
+    constructor({host, canvas, getScene, getMarkers, onSceneSwitch = null, onObjectClick = null, signal}) {
         this.host = host;
         this.canvas = canvas;
         this.getScene = getScene;
         this.getMarkers = getMarkers;
         this.onSceneSwitch = onSceneSwitch;
+        this.onObjectClick = onObjectClick;
         this.visibility = new Visibility();
         this.raycaster = new Raycaster();
         this.ndc = new Vector2();
@@ -224,7 +225,75 @@ export class InteractionController {
     };
 
     /**
+     * Raycasts visible props and waypoint markers to locate any clicked 3D object for script `onClick` hooks.
+     * @param {PointerEvent} event Browser pointer event.
+     * @returns {{object: import('three').Object3D | null, name: string, markerId: string | null, point: import('three').Vector3 | null}}
+     */
+    pickAnyObject(event) {
+        if (!this.enabled || !this.updateRay(event)) {
+            return {object: null, name: '', markerId: null, point: null};
+        }
+        const scene = this.getScene();
+        const markers = this.getMarkers();
+        const candidates = [];
+
+        if (markers) {
+            const hit = markers.pick(this.raycaster);
+            if (hit) {
+                let owner = hit.object;
+                let markerId = null;
+                let cursor = hit.object;
+                while (cursor) {
+                    if (cursor.userData?.markerId) {
+                        markerId = cursor.userData.markerId;
+                        owner = cursor;
+                        break;
+                    }
+                    cursor = cursor.parent;
+                }
+                candidates.push({
+                    object: owner,
+                    name: owner?.name || '',
+                    markerId,
+                    point: hit.point?.clone?.() ?? null,
+                    distance: hit.distance
+                });
+            }
+        }
+
+        if (scene?.props && this.visibility.isVisible(scene.props)) {
+            const propHits = this.raycaster.intersectObjects(scene.props.children, true);
+            for (const hit of propHits) {
+                if (!this.visibility.isVisible(hit.object)) {
+                    continue;
+                }
+                let owner = hit.object;
+                let cursor = hit.object;
+                while (cursor) {
+                    if (cursor.userData?.projectKey) {
+                        owner = cursor;
+                        break;
+                    }
+                    cursor = cursor.parent;
+                }
+                candidates.push({
+                    object: owner,
+                    name: owner?.name || '',
+                    markerId: null,
+                    point: hit.point?.clone?.() ?? null,
+                    distance: hit.distance
+                });
+                break;
+            }
+        }
+
+        candidates.sort((a, b) => a.distance - b.distance);
+        return candidates[0] ?? {object: null, name: '', markerId: null, point: null};
+    }
+
+    /**
      * Dispatches `threestage:interact` and executes the built-in action on clean click/tap release.
+     * Also forwards general 3D object clicks to `onObjectClick` (for user `onClick(ctx, hit)` scripts).
      * @param {PointerEvent} event
      */
     handlePointerUp = (event) => {
@@ -237,6 +306,10 @@ export class InteractionController {
         const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
         if (moved > CLICK_MOVE_THRESHOLD_PX) {
             return;
+        }
+
+        if (this.onObjectClick) {
+            this.onObjectClick(this.pickAnyObject(event));
         }
 
         const hit = this.pickInteractive(event);

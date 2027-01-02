@@ -38,6 +38,7 @@ export class AnimationWorkspace {
         this.root = host.querySelector('[data-animation-workspace]');
         this.active = false;
         this.playing = false;
+        this.allowBackgroundPlayback = false;
         this.currentTime = 0;
         this.pixelsPerSecond = 90;
         this.lastTickTime = null;
@@ -594,10 +595,46 @@ export class AnimationWorkspace {
     }
 
     /**
+     * Starts a named or active clip programmatically (e.g. from the Scripting Workspace test-run).
+     * @param {string | null} [clipIdOrName=null] Optional clip ID or name.
+     * @param {{loop?: boolean, reset?: boolean}} [options] Playback options.
+     * @returns {boolean} True when a clip with keyframes was started.
+     */
+    playClip(clipIdOrName = null, options = {}) {
+        const clip = this.store.getClip(clipIdOrName);
+        if (!clip || !clip.tracks.some((track) => track.enabled && track.keyframes.length > 0)) {
+            return false;
+        }
+        this.store.setActiveClip(clip.id);
+        if (typeof options.loop === 'boolean') {
+            this.store.updateClip(clip.id, {loop: options.loop});
+        }
+        if (options.reset !== false) {
+            this.currentTime = 0;
+        }
+        this.allowBackgroundPlayback = true;
+        this.playing = true;
+        this.lastTickTime = performance.now();
+        this.applyAtCurrentTime();
+        this.schedulePlaybackFrame();
+        return true;
+    }
+
+    /**
+     * Stops playback and resets the playhead to 0.
+     */
+    stop() {
+        this.allowBackgroundPlayback = false;
+        this.pause();
+        this.currentTime = 0;
+    }
+
+    /**
      * Pauses real-time playback without resetting the playhead position.
      */
     pause() {
         this.playing = false;
+        this.allowBackgroundPlayback = false;
         this.lastTickTime = null;
         if (this.playbackFrame !== null) {
             cancelAnimationFrame(this.playbackFrame);
@@ -615,7 +652,7 @@ export class AnimationWorkspace {
         }
         this.playbackFrame = requestAnimationFrame((now) => {
             this.playbackFrame = null;
-            if (!this.playing || !this.active) {
+            if (!this.playing || (!this.active && !this.allowBackgroundPlayback)) {
                 return;
             }
             const clip = this.store.getActiveClip();

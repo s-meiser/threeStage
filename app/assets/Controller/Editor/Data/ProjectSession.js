@@ -52,6 +52,7 @@ export class ProjectSession {
         objects,
         terrainOperations,
         animationStore = null,
+        scriptStore = null,
         getWorkspace,
         getPlacement,
         getMenuBar,
@@ -65,6 +66,7 @@ export class ProjectSession {
         this.objects = objects;
         this.terrainOperations = terrainOperations;
         this.animationStore = animationStore;
+        this.scriptStore = scriptStore;
         this.getWorkspace = getWorkspace;
         this.getPlacement = getPlacement;
         this.getMenuBar = getMenuBar;
@@ -103,12 +105,14 @@ export class ProjectSession {
         const scene = this.getScene();
         const terrainMaterial = TerrainMaterialCatalog.snapshotMaterial(scene?.terrain, {includeSplatDataUrl});
         const animation = this.animationStore?.hasTracks() ? this.animationStore.toDocument() : null;
+        const scripts = this.scriptStore?.hasScripts() ? this.scriptStore.toDocument() : null;
         return {
             ...this.objects.toDocument(),
             groups: this.getGroups()?.toDocument() ?? [],
             terrain: this.terrainOperations.toDocument(),
             ...(terrainMaterial ? {terrainMaterial} : {}),
-            ...(animation ? {animation} : {})
+            ...(animation ? {animation} : {}),
+            ...(scripts ? {scripts} : {})
         };
     }
 
@@ -189,6 +193,7 @@ export class ProjectSession {
             objects: this.objects,
             terrainOperations: this.terrainOperations,
             animationStore: this.animationStore,
+            scriptStore: this.scriptStore,
             projectWorkspace: this.projectWorkspace,
             signal,
             quality,
@@ -275,6 +280,7 @@ export class ProjectSession {
         this.objects.replace(records);
         this.terrainOperations.replace(terrainOperations);
         this.animationStore?.loadFromDocument(editorSection?.animation);
+        this.scriptStore?.loadFromDocument(editorSection?.scripts);
         if (scene.terrain) {
             this.terrainManager.updateTerrain(scene.terrain, this.terrainOperations.records.values());
             scene.conformToTerrain();
@@ -315,6 +321,7 @@ export class ProjectSession {
             this.objects.replace(records);
             this.terrainOperations.replace(terrainOperations);
             this.animationStore?.loadFromDocument(data?.editor?.animation);
+            this.scriptStore?.loadFromDocument(data?.editor?.scripts);
             if (scene.terrain) {
                 this.terrainManager.updateTerrain(scene.terrain, this.terrainOperations.records.values());
                 scene.conformToTerrain();
@@ -386,7 +393,8 @@ export class ProjectSession {
                 ...this.objects.toDocument(),
                 groups: this.getGroups()?.toDocument() ?? [],
                 terrain: this.terrainOperations.toDocument(),
-                ...(this.animationStore?.hasTracks() ? {animation: this.animationStore.toDocument()} : {})
+                ...(this.animationStore?.hasTracks() ? {animation: this.animationStore.toDocument()} : {}),
+                ...(this.scriptStore?.hasScripts() ? {scripts: this.scriptStore.toDocument()} : {})
             }
         };
     }

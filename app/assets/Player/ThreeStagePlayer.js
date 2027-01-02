@@ -5,6 +5,8 @@ import {SceneGroups} from '../Controller/Editor/Data/SceneGroups.js';
 import {SceneObjects} from '../Controller/Editor/Data/SceneObjects.js';
 import {DefaultOrbitControls} from '../Controller/Editor/Scenes/DefaultOrbitControls.js';
 import {EmptyScene} from '../Controller/Editor/Scenes/EmptyScene.js';
+import {ScriptRuntime} from '../Controller/Editor/Scripting/ScriptRuntime.js';
+import {ScriptStore} from '../Controller/Editor/Scripting/ScriptStore.js';
 import {Terrain} from '../Controller/Editor/Terrain/Terrain.js';
 import {TerrainMaterialCatalog} from '../Controller/Editor/Terrain/TerrainMaterialCatalog.js';
 import {TerrainOperations} from '../Controller/Editor/Terrain/TerrainOperations.js';
@@ -61,6 +63,9 @@ export class ThreeStagePlayer {
         this.objects = new SceneObjects();
         this.animationStore = new AnimationStore();
         this.animationEvaluator = new AnimationEvaluator();
+        this.scriptStore = new ScriptStore();
+        this.scriptRuntime = null;
+        this.lastScriptTick = null;
         this.animationPlayback = {
             playing: false,
             clipId: null,
@@ -122,6 +127,22 @@ export class ThreeStagePlayer {
 
         this.groups = new SceneGroups(scene.scene);
         this.markers = new MarkerWorld(scene.scene, this.groups);
+        this.scriptRuntime = new ScriptRuntime({
+            host: this.host,
+            getSceneContext: () => ({
+                scene: this.scene,
+                controls: this.controls,
+                groups: this.groups,
+                markers: this.markers
+            }),
+            onPlayAnimation: (clip, opts) => this.playAnimation(clip, opts),
+            onPauseAnimation: () => this.pauseAnimation(),
+            onStopAnimation: () => this.stopAnimation(),
+            onSetAnimationTime: (seconds, clip) => this.setAnimationTime(seconds, clip),
+            onSwitchScene: (targetSceneId) => this.switchScene(targetSceneId),
+            onSetCameraPose: (pos, target) => this.setCameraPose(pos, target),
+            onSceneMutated: () => this.schedule()
+        });
 
         if (this.options.controls !== false) {
             this.controls = new DefaultOrbitControls(scene.camera, canvas, this.handleControlChange).setOrbitControls();
@@ -137,6 +158,9 @@ export class ThreeStagePlayer {
                 getScene: () => this.scene,
                 getMarkers: () => this.markers,
                 onSceneSwitch: (targetSceneId) => this.switchScene(targetSceneId),
+                onObjectClick: (hit) => {
+                    this.scriptRuntime?.dispatchClick(hit);
+                },
                 signal
             });
         }
@@ -332,6 +356,10 @@ export class ThreeStagePlayer {
             return;
         }
 
+        this.scriptRuntime?.stop();
+        this.lastScriptTick = null;
+        this.stopAnimation();
+
         let editorData = null;
         if (this.project.kind === 'temp') {
             const loaded = await this.scene.loadTemplate(entry.templateId || 'empty', isCurrent);
@@ -372,6 +400,7 @@ export class ThreeStagePlayer {
 
         this.applyProjectCamera();
         this.startAutoplayAnimation();
+        this.startSceneScripts();
         this.activeSceneId = entry.id;
         this.host.dataset.threestageScene = entry.id;
         this.applyScrollFade();
@@ -414,7 +443,34 @@ export class ThreeStagePlayer {
         if (isCurrent()) {
             this.markers.update(this.objects.records);
             this.animationStore.loadFromDocument(editorData?.animation);
+            this.scriptStore.loadFromDocument(editorData?.scripts);
         }
+    }
+
+    /**
+     * Compiles and starts all enabled scripts attached to the active scene.
+     */
+    startSceneScripts() {
+        this.lastScriptTick = null;
+        if (!this.scriptRuntime || !this.scriptStore.hasRunnableScripts()) {
+            this.scriptRuntime?.stop();
+            return;
+        }
+        this.scriptRuntime.start(this.scriptStore.listScripts());
+        if (this.scriptRuntime.hasUpdateLoop) {
+            this.lastScriptTick = performance.now();
+            this.schedule();
+        }
+    }
+
+    /**
+     * Lists metadata for all scripts stored in the active scene.
+     * @returns {Array<{id: string, name: string, enabled: boolean, targetType: string, targetLabel: string}>}
+     */
+    getScripts() {
+        return this.scriptStore.listScripts().map(({id, name, enabled, targetType, targetLabel}) => ({
+            id, name, enabled, targetType, targetLabel
+        }));
     }
 
     /**
@@ -688,6 +744,13 @@ export class ThreeStagePlayer {
         this.frame = requestAnimationFrame((time) => {
             this.frame = null;
             const animationActive = this.stepAnimation(time);
+            let scriptActive = false;
+            if (this.scriptRuntime?.hasUpdateLoop) {
+                const prev = this.lastScriptTick ?? time;
+                const dt = Math.max(0, Math.min(0.1, (time - prev) / 1000));
+                this.lastScriptTick = time;
+                scriptActive = this.scriptRuntime.update(dt);
+            }
             this.scene?.updateAnimation?.(time * 0.001);
 
             let dampingMoving = false;
@@ -708,7 +771,7 @@ export class ThreeStagePlayer {
             if (document.hidden || this.lifecycle.signal.aborted) {
                 return;
             }
-            if (dampingMoving || animationActive) {
+            if (dampingMoving || animationActive || scriptActive) {
                 this.schedule();
             } else if (this.scene?.hasActiveAnimation) {
                 const idleFps = Math.max(5, Math.min(60, Number(this.options.idleFps) || 30));
@@ -763,6 +826,8 @@ export class ThreeStagePlayer {
      */
     dispose() {
         this.stopAnimation();
+        this.scriptRuntime?.dispose();
+        this.scriptRuntime = null;
         this.lifecycle.abort();
         if (this.frame !== null) {
             cancelAnimationFrame(this.frame);

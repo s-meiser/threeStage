@@ -8,6 +8,7 @@ import {SceneObjects} from './Data/SceneObjects.js';
 import {CameraPanel} from './Panels/CameraPanel.js';
 import {DefaultOrbitControls} from './Scenes/DefaultOrbitControls.js';
 import {EmptyScene} from './Scenes/EmptyScene.js';
+import {ScriptStore} from './Scripting/ScriptStore.js';
 import {TemplateRegistry} from './Templates/TemplateRegistry.js';
 import {Terrain} from './Terrain/Terrain.js';
 import {TerrainOperations} from './Terrain/TerrainOperations.js';
@@ -37,6 +38,7 @@ export class SceneEditor {
     terrainManager = new Terrain();
     templateRegistry = new TemplateRegistry();
     animationStore = new AnimationStore();
+    scriptStore = new ScriptStore();
 
     /**
      * Initializes the editor container and starts loading the initial scene.
@@ -54,6 +56,7 @@ export class SceneEditor {
             objects: this.objects,
             terrainOperations: this.terrainOperations,
             animationStore: this.animationStore,
+            scriptStore: this.scriptStore,
             getWorkspace: () => this.workspace,
             getPlacement: () => this.placement,
             getMenuBar: () => this.menuBar,
@@ -210,6 +213,7 @@ export class SceneEditor {
 
         this.workspace = new WorkspaceManager({
             host: this.host,
+            viewport: this.viewport,
             menu,
             sidebar,
             sidebarTools: this.sidebarTools,
@@ -219,6 +223,7 @@ export class SceneEditor {
             scene: this.scene,
             mobile: this.mobile,
             animationStore: this.animationStore,
+            scriptStore: this.scriptStore,
             getAnimationContext: () => ({
                 scene: this.scene,
                 controls: this.controls,
@@ -229,6 +234,20 @@ export class SceneEditor {
             onAnimationSceneMutated: this.redraw,
             onAnimationStoreChange: () => {
                 this.session.recordHistory();
+            },
+            onScriptStoreChange: () => {
+                this.session.recordHistory();
+            },
+            onSwitchProjectScene: (sceneIdOrName) => {
+                const match = this.session.projectWorkspace.listScenes().find(
+                    (entry) => entry.id === sceneIdOrName
+                        || entry.name.toLowerCase() === String(sceneIdOrName ?? '').toLowerCase()
+                );
+                if (match) {
+                    void this.switchProjectScene(match.id, signal);
+                    return true;
+                }
+                return false;
             },
             captureProjectDocument: () => {
                 this.session.syncActiveSceneSnapshot();
@@ -414,6 +433,7 @@ export class SceneEditor {
         this.objects.replace([]);
         this.terrainOperations.replace([]);
         this.animationStore.reset();
+        this.scriptStore.reset();
 
         if (loaded.editorData) {
             await this.session.applyEditorSection(loaded.editorData, isCurrent);
@@ -464,6 +484,7 @@ export class SceneEditor {
         this.objects.replace([]);
         this.terrainOperations.replace([]);
         this.animationStore.reset();
+        this.scriptStore.reset();
 
         if (entry.snapshot) {
             await this.session.applyImportedDocument(entry.snapshot, isCurrent);
@@ -723,6 +744,7 @@ export class SceneEditor {
             window.clearTimeout(this.idleTimer);
             this.idleTimer = null;
         }
+        this.workspace?.scripting?.dispose();
         this.workspace?.animation?.dispose();
         this.workspace?.runtimePlayer?.dispose();
         this.controls?.removeEventListener('change', this.schedule);

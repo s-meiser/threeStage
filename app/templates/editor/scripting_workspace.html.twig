@@ -1,0 +1,116 @@
+<aside class="editor-scripting" data-scripting-workspace aria-label="Script-Editor" hidden>
+    <div class="editor-scripting__resizer" data-scripting-resizer role="separator" aria-orientation="vertical" aria-label="Script-Editor-Breite anpassen" title="Ziehen, um den Script-Editor breiter oder schmaler zu machen"></div>
+
+    <header class="editor-scripting__header">
+        <div class="editor-scripting__title-row">
+            <span class="editor-scripting__brand">
+                <i class="fa-solid fa-code" aria-hidden="true"></i>
+                Scripting
+            </span>
+            <select class="editor-scripting__select editor-scripting__select--scripts" data-scripting-select aria-label="Skript auswählen"></select>
+            <button type="button" class="editor-scripting__icon-btn" data-scripting-add title="Neues Skript anlegen" aria-label="Neues Skript anlegen">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="editor-scripting__icon-btn" data-scripting-rename title="Skript umbenennen" aria-label="Skript umbenennen">
+                <i class="fa-solid fa-pen" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="editor-scripting__icon-btn editor-scripting__icon-btn--danger" data-scripting-delete title="Aktives Skript löschen" aria-label="Aktives Skript löschen">
+                <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <div class="editor-scripting__run-row">
+            <button type="button" class="editor-scripting__btn editor-scripting__btn--run" data-scripting-run title="Skripte im 3D-Viewport testen (Strg+Enter)">
+                <i class="fa-solid fa-play" aria-hidden="true"></i>
+                <span data-scripting-run-label>Testen</span>
+            </button>
+            <button type="button" class="editor-scripting__btn" data-scripting-stop disabled title="Testlauf stoppen &amp; Szenenstand wiederherstellen">
+                <i class="fa-solid fa-stop" aria-hidden="true"></i>
+                Stoppen
+            </button>
+            <label class="editor-scripting__enabled-toggle" title="Legt fest, ob dieses Skript beim Ausführen und im Runtime-Player aktiv ist">
+                <input type="checkbox" data-scripting-enabled checked>
+                <span>Aktiv</span>
+            </label>
+            <span class="editor-scripting__status" data-scripting-status data-state="idle">Bereit</span>
+        </div>
+    </header>
+
+    <div class="editor-scripting__meta" data-scripting-meta>
+        <label class="editor-scripting__field">
+            <span>Ziel</span>
+            <select class="editor-scripting__select" data-scripting-target aria-label="Zielbindung des Skripts"></select>
+        </label>
+        <div class="editor-scripting__field editor-scripting__field--snippet">
+            <select class="editor-scripting__select" data-scripting-template aria-label="Code-Vorlage wählen"></select>
+            <button type="button" class="editor-scripting__btn" data-scripting-apply-template title="Gewählte Vorlage in das aktuelle Skript laden">
+                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                Vorlage
+            </button>
+        </div>
+    </div>
+
+    <div class="editor-scripting__empty-state" data-scripting-empty hidden>
+        <p>Noch kein Skript in dieser Szene angelegt.</p>
+        <div class="editor-scripting__empty-actions">
+            <button type="button" class="editor-scripting__btn editor-scripting__btn--run" data-scripting-quick-new>
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                Leeres Skript anlegen
+            </button>
+            <button type="button" class="editor-scripting__btn" data-scripting-quick-hud>
+                <i class="fa-solid fa-gamepad" aria-hidden="true"></i>
+                Nova Celestial 4X-HUD Demo
+            </button>
+        </div>
+    </div>
+
+    <div class="editor-scripting__editor-wrap" data-scripting-editor-wrap>
+        <pre class="editor-scripting__gutter" data-scripting-gutter aria-hidden="true">1</pre>
+        <div class="editor-scripting__code-stack">
+            <pre class="editor-scripting__highlight" data-scripting-highlight aria-hidden="true"></pre>
+            <textarea
+                class="editor-scripting__textarea"
+                data-scripting-code
+                spellcheck="false"
+                autocomplete="off"
+                autocapitalize="off"
+                aria-label="JavaScript-Skriptcode"
+            ></textarea>
+        </div>
+    </div>
+
+    <section class="editor-scripting__drawer" aria-label="Konsole und API-Referenz">
+        <div class="editor-scripting__drawer-tabs">
+            <button type="button" class="editor-scripting__drawer-tab is-active" data-scripting-tab="console">
+                <i class="fa-solid fa-terminal" aria-hidden="true"></i>
+                Konsole
+            </button>
+            <button type="button" class="editor-scripting__drawer-tab" data-scripting-tab="api">
+                <i class="fa-solid fa-book" aria-hidden="true"></i>
+                API-Referenz
+            </button>
+            <button type="button" class="editor-scripting__drawer-clear" data-scripting-clear-console title="Konsolenausgabe leeren">
+                Leeren
+            </button>
+        </div>
+
+        <div class="editor-scripting__console" data-scripting-console role="log" aria-live="polite">
+            <p class="editor-scripting__console-empty">Klicke <strong>Testen</strong> (oder <code>Strg+Enter</code>), um Skripte live im Viewport auszuführen.</p>
+        </div>
+
+        <div class="editor-scripting__api" data-scripting-api hidden>
+            <dl class="editor-scripting__api-list">
+                <dt><code>onStart(ctx)</code> / <code>onUpdate(ctx, dt)</code> / <code>onClick(ctx, hit)</code></dt>
+                <dd>Lifecycle-Funktionen beim Start, pro Frame und bei 3D-Klicks.</dd>
+                <dt><code>ctx.target</code> · <code>ctx.getObject(name)</code> · <code>ctx.listObjects()</code></dt>
+                <dd>Zugriff auf gebundene oder benannte 3D-Objekte, Gruppen &amp; Lichter.</dd>
+                <dt><code>ctx.playAnimation(clip)</code> · <code>ctx.pauseAnimation()</code> · <code>ctx.stopAnimation()</code></dt>
+                <dd>Steuert Keyframe-Clips aus dem Animation-Workspace.</dd>
+                <dt><code>ctx.switchScene(id)</code> · <code>ctx.setCameraPose(pos, target)</code> · <code>ctx.setWind(cfg)</code></dt>
+                <dd>Multi-Szenenwechsel, Kamerafahrten und Live-Wind.</dd>
+                <dt><code>ctx.ui.bar(...)</code> · <code>ctx.ui.button(...)</code> · <code>ctx.ui.card(...)</code> · <code>ctx.ui.toast(msg)</code></dt>
+                <dd>Baut Game-HUDs, Menüs &amp; Infokarten direkt über dem 3D-Canvas (auch in Android-APKs).</dd>
+            </dl>
+        </div>
+    </section>
+</aside>

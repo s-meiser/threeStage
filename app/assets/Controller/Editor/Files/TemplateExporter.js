@@ -57,6 +57,7 @@ export class TemplateExporter {
         objects,
         terrainOperations,
         animationStore = null,
+        scriptStore = null,
         projectWorkspace = null,
         signal,
         quality = 'web',
@@ -85,6 +86,7 @@ export class TemplateExporter {
                 objects,
                 terrainOperations,
                 animationStore,
+                scriptStore,
                 projectWorkspace,
                 signal,
                 quality,
@@ -102,6 +104,7 @@ export class TemplateExporter {
             markers: objects.toDocument().objects,
             terrainOperations: terrainOperations.toDocument(),
             animation: animationStore?.hasTracks() ? animationStore.toDocument() : null,
+            scripts: scriptStore?.hasScripts() ? scriptStore.toDocument() : null,
             liveTerrain: scene.terrain,
             storedTerrainMaterial: null,
             signal
@@ -188,6 +191,7 @@ export class TemplateExporter {
         objects,
         terrainOperations,
         animationStore = null,
+        scriptStore = null,
         projectWorkspace,
         signal,
         quality,
@@ -246,6 +250,9 @@ export class TemplateExporter {
                     animation: isActive
                         ? (animationStore?.hasTracks() ? animationStore.toDocument() : null)
                         : (editorData.animation ?? null),
+                    scripts: isActive
+                        ? (scriptStore?.hasScripts() ? scriptStore.toDocument() : null)
+                        : (editorData.scripts ?? null),
                     liveTerrain: isActive ? scene.terrain : null,
                     storedTerrainMaterial: isActive ? null : (editorData.terrainMaterial ?? null),
                     signal
@@ -334,6 +341,7 @@ export class TemplateExporter {
         markers,
         terrainOperations,
         animation = null,
+        scripts = null,
         liveTerrain,
         storedTerrainMaterial,
         signal
@@ -374,6 +382,11 @@ export class TemplateExporter {
         if (animation && Array.isArray(animation.clips) && animation.clips.some((clip) => clip.tracks?.length > 0)) {
             scenesManifest.animation = 'Scenes/animation.json';
             zip.addJson(`${prefix}Scenes/animation.json`, animation);
+        }
+
+        if (scripts && Array.isArray(scripts.scripts) && scripts.scripts.length > 0) {
+            scenesManifest.scripts = 'Scenes/scripts.json';
+            zip.addJson(`${prefix}Scenes/scripts.json`, scripts);
         }
 
         if (liveTerrain) {

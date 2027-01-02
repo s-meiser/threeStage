@@ -199,3 +199,161 @@ export const ANIMATION_EASING_LABELS = new Map([
     ['bezier', 'Cubic Bezier'],
     ['step', 'Sprung (Step)']
 ]);
+
+/** Scripting workspace & runtime constants. */
+export const SCRIPT_FORMAT = 'threestage-scripts';
+export const SCRIPT_VERSION = 1;
+
+export const SCRIPT_TEMPLATES = [
+    {
+        id: 'lifecycle',
+        label: 'Leeres Lifecycle-Skript',
+        description: 'Grundgerüst mit onStart, onUpdate und onClick',
+        code: `// ThreeStage Lifecycle-Skript
+// Verfügbar: ctx.scene, ctx.camera, ctx.target, ctx.state, ctx.ui,
+// ctx.getObject(name), ctx.playAnimation(clip), ctx.switchScene(id), ctx.log(...)
+
+function onStart(ctx) {
+    ctx.log('Szene gestartet!');
+}
+
+function onUpdate(ctx, dt) {
+    // Wird in jedem Frame ausgeführt (dt = Sekunden seit letztem Frame)
+}
+
+function onClick(ctx, hit) {
+    if (hit?.name) {
+        ctx.ui.toast('Angeklickt: ' + hit.name);
+    }
+}
+`
+    },
+    {
+        id: 'rotate-object',
+        label: 'Objekt / Planet drehen',
+        description: 'Kontinuierliche 3D-Rotation eines Zielobjekts in onUpdate',
+        code: `// Dreht das gebundene Zielobjekt (oder das erste Modell der Szene) sanft um die Y-Achse
+const SPEED_DEG_PER_SEC = 28;
+
+function onStart(ctx) {
+    ctx.state.rotTarget = ctx.target || ctx.listObjects()[0] || null;
+    if (ctx.state.rotTarget) {
+        ctx.log('Rotation aktiv für:', ctx.state.rotTarget.name);
+    } else {
+        ctx.warn('Kein Zielobjekt in der Szene gefunden.');
+    }
+}
+
+function onUpdate(ctx, dt) {
+    const obj = ctx.state.rotTarget;
+    if (!obj) return;
+    obj.rotation.y += THREE.MathUtils.degToRad(SPEED_DEG_PER_SEC * dt);
+}
+`
+    },
+    {
+        id: 'click-scene-animation',
+        label: 'Klick → Animation & Szene wechseln',
+        description: 'Startet per Klick eine Animation oder wechselt in eine andere Szene',
+        code: `// Reagiert auf 3D-Klicks und blendet einen schnellen Steuerungs-Button ein
+function onStart(ctx) {
+    ctx.ui.button({
+        id: 'play-clip-btn',
+        label: 'Animation starten',
+        position: 'bottom-right',
+        variant: 'primary',
+        onClick: () => {
+            const started = ctx.playAnimation();
+            ctx.ui.toast(started ? 'Animation läuft!' : 'Keine Animations-Spuren vorhanden.');
+        }
+    });
+}
+
+function onClick(ctx, hit) {
+    if (!hit?.object) return;
+    ctx.ui.toast('Treffer: ' + hit.name);
+    // Beispiel für Szenenwechsel bei Multi-Szenen-Projekten:
+    // if (hit.name === 'Planet') ctx.switchScene('Planetenansicht');
+}
+`
+    },
+    {
+        id: 'nova-celestial-hud',
+        label: 'Nova Celestial: 4X-HUD & Infokarte',
+        description: 'Ressourcen-Leiste oben, Runden-Menü unten & Klick-Infokarte über dem 3D-Canvas',
+        code: `// Beispiel-HUD für ein 4X-Weltraumspiel (Nova Celestial) direkt über dem 3D-Canvas
+function onStart(ctx) {
+    ctx.state.turn = 1;
+    ctx.state.credits = 1250;
+    ctx.state.research = 42;
+
+    const topBar = ctx.ui.bar({
+        id: 'top-resources',
+        position: 'top',
+        items: [
+            {id: 'title', label: 'Nova Celestial', variant: 'accent'},
+            {id: 'turn', label: 'Runde', value: String(ctx.state.turn)},
+            {id: 'credits', label: 'Credits', value: String(ctx.state.credits)},
+            {id: 'research', label: 'Forschung', value: '+' + ctx.state.research}
+        ]
+    });
+
+    ctx.ui.bar({
+        id: 'bottom-menu',
+        position: 'bottom',
+        items: [
+            {
+                id: 'galaxie',
+                label: 'Galaxie',
+                onClick: () => ctx.ui.toast('Galaxiekarte aktiv')
+            },
+            {
+                id: 'flotte',
+                label: 'Flotte',
+                onClick: () => ctx.ui.card({
+                    id: 'fleet-card',
+                    title: '1. Aufklärungsflotte',
+                    subtitle: 'Orbit · Einsatzbereit',
+                    position: 'right',
+                    rows: [
+                        {label: 'Schiffe', value: '3 Scouts, 1 Kolonieschiff'},
+                        {label: 'Reichweite', value: '6 Parsec'}
+                    ],
+                    actions: [
+                        {label: 'Animation starten', variant: 'primary', onClick: () => ctx.playAnimation()}
+                    ]
+                })
+            },
+            {
+                id: 'next-turn',
+                label: 'Nächste Runde ▶',
+                variant: 'primary',
+                onClick: () => {
+                    ctx.state.turn += 1;
+                    ctx.state.credits += 180;
+                    topBar.setValue('turn', String(ctx.state.turn));
+                    topBar.setValue('credits', String(ctx.state.credits));
+                    ctx.ui.toast('Runde ' + ctx.state.turn + ' gestartet (+180 Credits)');
+                }
+            }
+        ]
+    });
+}
+
+function onClick(ctx, hit) {
+    if (!hit?.object) return;
+    ctx.ui.card({
+        id: 'selection-card',
+        title: hit.name || 'Sektor-Objekt',
+        subtitle: 'Ausgewähltes 3D-Objekt',
+        position: 'right',
+        rows: [
+            {label: 'Position X', value: hit.object.position.x.toFixed(1)},
+            {label: 'Position Y', value: hit.object.position.y.toFixed(1)},
+            {label: 'Position Z', value: hit.object.position.z.toFixed(1)}
+        ]
+    });
+}
+`
+    }
+];
