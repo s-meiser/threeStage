@@ -9,11 +9,12 @@ Dieses Handbuch beschreibt alle Arbeitsbereiche, Werkzeuge, Tastaturbefehle, Win
 ## Inhaltsverzeichnis
 
 1. [Navigation, Maus & Tastaturbefehle](#1-navigation-maus--tastaturbefehle)
-2. [Layout-Workspace (Ebenen, Kamera & Szene)](#2-layout-workspace-ebenen-kamera--szene)
-3. [Modeling-Workspace (Werkzeuge, Asset-Browser & Optionsleiste)](#3-modeling-workspace-werkzeuge-asset-browser--optionsleiste)
-4. [Prozedurale Assets & Geländeformen](#4-prozedurale-assets--geländeformen)
+2. [Layout-Workspace (Ebenen, Kamera, Szene & Projekt)](#2-layout-workspace-ebenen-kamera-szene--projekt)
+3. [Modeling-Workspace (Werkzeuge, Terrain-Pinsel, Asset-Browser & Optionsleiste)](#3-modeling-workspace-werkzeuge-terrain-pinsel-asset-browser--optionsleiste)
+4. [Prozedurale Assets, Weltraum-Szenen & Geländeformen](#4-prozedurale-assets-weltraum-szenen--geländeformen)
 5. [Wind-System (Globales & lokales Windfeld)](#5-wind-system-globales--lokales-windfeld)
-6. [Speichern, Undo/Redo & Dual-Quality ZIP-Export](#6-speichern-undoredo--dual-quality-zip-export)
+6. [Standalone Runtime-Player & Web-Einbettung](#6-standalone-runtime-player--web-einbettung)
+7. [Speichern, Undo/Redo, 1-Klick App-/APK-Export & ZIP-Archive](#7-speichern-undoredo-1-klick-app-apk-export--zip-archive)
 
 ---
 
@@ -29,6 +30,7 @@ Dieses Handbuch beschreibt alle Arbeitsbereiche, Werkzeuge, Tastaturbefehle, Win
 | :--- | :--- |
 | **Linksklick + Ziehen** | Kamera um das Blickziel drehen *(im Modeling-Auswahlmodus über einem ungesperrten Objekt: Objekt über das Terrain verschieben)* |
 | **Rechtsklick + Ziehen** | Kamera verschieben (Pan) |
+| **`Shift / Alt + Rechtsklick + Ziehen`** | **Photoshop-Geste im Modeling-Modus:** horizontal = **Radius / Größe**, vertikal = **Härte / Stärke** direkt im 3D-Viewport anpassen (`Shift` funktioniert auch unter Linux/Ubuntu ohne WM-Konflikt) |
 | **`Leertaste` + Maus ziehen** | **Sicher navigieren (temporäres Hand-Werkzeug):** dreht/verschiebt die Kamera, ohne Objekte zu greifen oder versehentlich zu platzieren |
 | **Mausrad** | Zoomen |
 
@@ -42,6 +44,7 @@ Dieses Handbuch beschreibt alle Arbeitsbereiche, Werkzeuge, Tastaturbefehle, Win
 | **`Leertaste` (halten)** | Modeling | Temporäres Hand-Werkzeug (Kamera drehen/verschieben, auch mitten im Platzier-/Stempelmodus) |
 | **`H`** | Modeling | Dauerhaft auf das **Hand-Werkzeug** umschalten |
 | **`V`** | Modeling | Zurück zum **Auswahl-Werkzeug (Pfeil)** wechseln |
+| **`B`** | Modeling | **Terrain-Pinsel (Boden bemalen)** direkt aktivieren |
 | **`Strg + Z`** | Global | Letzte Änderung rückgängig machen (**Undo**) |
 | **`Strg + Y`** oder **`Strg + ⇧ + Z`** | Global | Änderung wiederherstellen (**Redo**) |
 | **`Esc`** | Global | Objekt-Drag abbrechen (stellt Ursprungsposition wieder her), Platziermodus beenden, Menüs & Dialoge schließen |
@@ -49,9 +52,9 @@ Dieses Handbuch beschreibt alle Arbeitsbereiche, Werkzeuge, Tastaturbefehle, Win
 
 ---
 
-## 2. Layout-Workspace (Ebenen, Kamera & Szene)
+## 2. Layout-Workspace (Ebenen, Kamera, Szene & Projekt)
 
-Der **Layout-Workspace** dient der Gesamtstruktur deiner Szene. Über die Icon-Leiste am Rand der rechten Sidebar wechselst du zwischen **Ebenen**, **Kamera** und **Szene**:
+Der **Layout-Workspace** dient der Gesamtstruktur deines Projekts und deiner Szenen. Über die Icon-Leiste am Rand der rechten Sidebar wechselst du zwischen **Ebenen**, **Kamera**, **Szene** und **Projekt**:
 
 | Ebenen | Kamera | Szene |
 | :---: | :---: | :---: |
@@ -62,24 +65,31 @@ Der **Layout-Workspace** dient der Gesamtstruktur deiner Szene. Über die Icon-L
 - **Drag-and-Drop:** Elemente und Wegmarken lassen sich per Ziehen in eigene Gruppen einsortieren.
 - **Sichtbarkeit & Sperre:** Das **Auge** blendet Ebenen/Unterbäume ein oder aus. Das **Schloss** sperrt Objekte gegen versehentliches Auswählen/Verschieben im 3D-Viewport — Sperren auf Gruppen vererben sich automatisch auf alle untergeordneten Objekte.
 - **Direktsprung zu Wegmarken:** Klick auf das farbige `#1`–`#4`-Badge springt direkt in den Modeling-Inspektor der jeweiligen Wegmarke.
-- **Geländegeometrie:** Bei ausgewähltem `Terrain` lassen sich Breite (X), Tiefe (Z) und Segmentauflösung direkt anpassen.
+- **Geländegeometrie & Textur-Template (PBR):** Bei ausgewähltem `Terrain` lassen sich Breite (X), Tiefe (Z), Segmentauflösung sowie das globale 3-Layer-PBR-Material (`Waldboden & Pfad (PBR)` oder `Neutral / Mal-Leinwand (PBR)`) inklusive Tiling, Höhe und Normalenstärke direkt anpassen.
 
 ### Kamera
 - Live-Slider und numerische Eingaben für **Position (X/Y/Z)**, **Blickziel (X/Y/Z)** sowie **Projektion** (*Sichtwinkel / FOV*, *Seitenverhältnis*, *Nahgrenze*, *Ferngrenze*, *Zoomfaktor*).
 
 ### Szene
 - **Nebel:** Aktivieren/Deaktivieren, Farbe und exponentielle Dichte (`FogExp2`).
-- **Hintergrund:** Volltonfarbe an/aus (aus = transparenter Himmel/CSS-Verlauf).
+- **Hintergrund:** Volltonfarbe an/aus (aus = transparenter Himmel/CSS-Verlauf; im Weltraum-Template `SpaceBackdrop`-Sternenfeld).
 - **Darstellung:** Belichtung (`toneMappingExposure`) und globale Schatten (`shadowMap`).
 - **Wind:** Globales oder lokales Windfeld (siehe [Abschnitt 5](#5-wind-system-globales--lokales-windfeld)).
 
+### Projekt (Multi-Szenen-Verwaltung)
+- Über den Tab **Projekt** (oder den Projekt-/Szenen-Chip ganz rechts in der Menüleiste) verwaltest du mehrere unabhängige Szenen in einem Projekt (`project.json`, z. B. *Galaxiekarte* + *Planeten-Ansicht*):
+  - Projekt- und Szenennamen bearbeiten,
+  - neue Szenen aus Vorlagen (`Empty`, `Weltraum (Ohne Terrain)`, `Waldweg`) hinzufügen,
+  - bestehende Szenen duplizieren, löschen oder als **Startszene** markieren,
+  - beim Szenenwechsel bleibt der Zustand jeder Szene automatisch erhalten (inkl. handbemalter Terrain-Splat-Maps).
+
 ---
 
-## 3. Modeling-Workspace (Werkzeuge, Asset-Browser & Optionsleiste)
+## 3. Modeling-Workspace (Werkzeuge, Terrain-Pinsel, Asset-Browser & Optionsleiste)
 
-Der **Modeling-Workspace** ist auf das direkte Platzieren, Anpassen und Gestalten im 3D-Viewport ausgerichtet.
+Der **Modeling-Workspace** ist auf das direkte Platzieren, Bemalen, Anpassen und Gestalten im 3D-Viewport ausgerichtet.
 
-![Modeling-Workspace mit Werkzeug-Optionsleiste, Asset-Browser und geteilter Sidebar](modeling-workspace.png)
+![Modeling-Workspace mit Boden-Pinsel-Optionsleiste, 3D-Auswahlrahmen und geteilter Sidebar](modeling-workspace.png)
 
 ### Linke Werkzeugleiste
 
@@ -88,12 +98,13 @@ Der **Modeling-Workspace** ist auf das direkte Platzieren, Anpassen und Gestalte
 | <img src="screenshots/modeling-tools-menu.png" alt="Modeling-Werkzeugleiste mit Hand, Pfeil, Cube+ und Gelände" height="360" /> | <img src="screenshots/modeling-properties.png" alt="Modeling-Sidebar mit Übersicht oben und Kontext-Inspektor unten" height="360" /> |
 
 1. **Hand (`H` / `Leertaste` halten):** Kamera frei drehen & verschieben, ohne Objekte anzuwählen.
-2. **Auswählen (`V`):** Objekte im Viewport per Hover-Rahmen erkennen, anklicken und per Ziehen direkt über das Terrain bewegen (inkl. automatischer Höhenanpassung).
-3. **Objekt hinzufügen (`Cube+`):** kategorisiertes Schnellmenü (*Basis*, *Natur*, *Objekte*) sowie Direktlink zum **Asset-Browser**.
-4. **Gelände formen (`Berg+`):** wählt eine prozedurale Geländeform (z. B. *Gauß-Hügel*) und platziert sie per Klick exakt an der geklickten Terrain-Stelle.
+2. **Auswählen (`V`):** Objekte im Viewport per Hover-Rahmen erkennen, anklicken und per Ziehen direkt über das Terrain (bzw. in Weltraum-Szenen entlang der `Y = 0`-Ebene) bewegen.
+3. **Objekt hinzufügen (`Cube+`):** kategorisiertes Schnellmenü (*Basis*, *Natur*, *Objekte*, *Weltraum*) sowie Direktlink zum **Asset-Browser**. Bereits vor dem Klick zeigt eine 1:1 normalisierte **3D-Wireframe-Bounding-Box** samt Footprint die exakte Größe und Drehung.
+4. **Gelände formen (`Berg+`):** wählt eine prozedurale Geländeform (z. B. *Gauß-Hügel*) mit hangangepasstem **3D-Pinselring** und platziert sie per Klick exakt an der geklickten Terrain-Stelle.
+5. **Boden bemalen (`Pinsel` / `B`):** malt 3D-PBR-Splat-Layer (*Waldweg (Steinig)*, *Waldboden (Moos)*, *Herbstlaub*) oder radiert weich zurück auf neutralen Boden (*Neutral / Radieren*) — direkt auf das 512×512-Heightfield-Splat-Canvas mit konzentrischem 3D-Pinselring (Außenradius + innerer Härte-Kern), `Strg+Z`/`Strg+Y`-Undo/Redo und automatischer Persistenz beim Speichern & Exportieren.
 
 ### Werkzeug-Optionsleiste (unter der Menüleiste)
-Sobald ein Objekt, eine Wegmarke oder eine Geländeform zum Platzieren gewählt ist, erscheint direkt unter der Menüleiste eine kompakte Optionsleiste:
+Sobald ein Objekt, eine Wegmarke, eine Geländeform oder der Terrain-Pinsel aktiv ist, erscheint direkt unter der Menüleiste eine kompakte Optionsleiste:
 
 - **Modelle & prozedurales Gras:**
   - `Größe (%)` — Vorab-Skalierung (`10–400 %`)
@@ -102,19 +113,27 @@ Sobald ein Objekt, eine Wegmarke oder eine Geländeform zum Platzieren gewählt 
   - `Wind` — legt direkt beim Platzieren fest, ob das Objekt Wind empfängt (bei prozeduralem Gras standardmäßig aktiv)
 - **Wegmarken:** `Größe (%)`, `Drehung (°)` und `Zur Kamera` (Billboard)
 - **Geländeformen (Gauß-Hügel):** `Radius` und `Stärke` *(positive Werte erzeugen Hügel, negative Werte stempeln direkt Senken/Täler!)*
+- **Boden-Pinsel (`B`):** `Layer`, `Radius (m)`, `Härte (%)` und `Stärke (%)` — live anpassbar per **`Shift / Alt + Rechtsklick ziehen`**.
 - **Für alle Werkzeuge:** **`Mehrfach`** (Stempel-Modus: Werkzeug bleibt nach jedem Klick aktiv, bis `Esc` oder **Fertig** gedrückt wird) sowie ein Reset-Button.
 
 ### Asset-Browser & geteilte Modeling-Sidebar
-- Der **Asset-Browser** (über die rechte Sidebar-Rail oder `Cube+ → Asset-Browser …`) bietet Kategoriesuche (`Alle`, `Basis`, `Natur`, `Objekte`), Volltextsuche und **Lazy Loading** — Modelle werden erst bei Verwendung geladen und geteilt gecacht.
+- Der **Asset-Browser** (über die rechte Sidebar-Rail oder `Cube+ → Asset-Browser …`) bietet Kategoriesuche (`Alle`, `Basis`, `Natur`, `Objekte`, `Weltraum`), Volltextsuche und **Lazy Loading** — Modelle werden erst bei Verwendung geladen und geteilt gecacht.
 - Die **Modeling-Sidebar** ist zweigeteilt:
   - **Oben:** kompakte Übersicht aller platzierten *Modelle* (ohne technische GLB-Submeshes), *Wegmarken* (mit Badge-Nummer), *Geländeformen* und *Streuobjekte* (standardmäßig eingeklappt).
-  - **Unten:** reiner Kontext-Inspektor mit Auswahl-Header, Breadcrumb-Pfad, **Transformation** (inkl. optionalem *Gemeinsam skalieren*), **Interaktion** (`Kapitel / Anker`, `URL`, `Event`) und **Wind / Physik**.
+  - **Unten:** reiner Kontext-Inspektor mit Auswahl-Header, Breadcrumb-Pfad, **Transformation** (inkl. optionalem *Gemeinsam skalieren*), **Interaktion** (`Kapitel / Anker`, `URL`, **`Szene wechseln`**, `Event`) und **Wind / Physik** (bzw. bei Nebelwolken/Sonnensystemen eigene Parameter-Sektionen).
 
 ---
 
-## 4. Prozedurale Assets & Geländeformen
+## 4. Prozedurale Assets, Weltraum-Szenen & Geländeformen
 
 Neben optimierten `.webp.glb`-Modellen bringt ThreeStage eigene, leichtgewichtige prozedurale 3D-Generatoren unter `app/assets/Controller/Editor/Procedural/` mit:
+
+![Weltraum-Vorlage mit GPU-Sternenfeld, 3D-Nebelwolken und Projekt- & Szenenverwaltung](screenshots/space-workspace.png)
+
+- **Weltraum-Szenen (`Weltraum (Ohne Terrain)` / `terrainType: 'none'`):**
+  - **Kamera-gekoppeltes GPU-Sternenfeld (`World/SpaceBackdrop.js`):** Mehrskalige funkelnde Sterne bleiben unabhängig von der Kameraposition stabil im Hintergrund.
+  - **3D-Nebelwolken (`Procedural/SpaceCloud/NebulaCloud.js`):** Mehrschichtige, flach unter `Y = 0` gestapelte 3D-Wolken auf Basis einer geteilten, nahtlosen 256×256-RGBA-Noise-Textur — im Inspector frei modulierbar (Stil-Preset, Kern-/Außenfarbe, Dichte, Kontrast, Schichtanzahl, Mischmodus `Additiv`/`Normal` für helle Nebel & dunkle Staubwolken).
+  - **Sonnensystem (`Procedural/SpaceSystem/StarSystem.js`):** Prozedurales 3D-Sternensystem mit zentralem Stern, umlaufenden Planeten und Orbit-Ringen direkt im Asset-Browser (`Weltraum`).
 
 - **Wegmarke (`WaypointPin`):** 3D-Pin mit schwebendem Leuchtrahmen, Bodenpunkt, editierbarer Beschriftung (`01`–`99`), optionaler Kamera-Ausrichtung (`World/Billboard.js`) und deklarativer Klick-Interaktion.
 - **Baum (Prozedural) (`TreeA`):** WebGL-Kurven- und Laub-Rekonstruktion aus komprimierten Binärparametern + WebP-Texturen (~2,8 MB statt ~8 MB `.webp.glb`), im `Waldweg`-Template bereits als Standardbaum eingebunden.
@@ -141,14 +160,30 @@ Das GPU-basierte **`WindSystem`** (`World/WindSystem.js`) läuft komplett im Ver
 
 ---
 
-## 6. Speichern, Undo/Redo & Dual-Quality ZIP-Export
+## 6. Standalone Runtime-Player & Web-Einbettung
 
-<p align="left">
-  <img src="screenshots/file-export-menu.png" alt="Datei-Menü mit Web-ZIP und HQ-Archiv-ZIP Export" width="320" />
-</p>
+Der eigenständige **Runtime-Player** (`app/assets/Player/ThreeStagePlayer.js` & Web Component `<three-stage>`) rendert exportierte Projekte und Vorlagen ohne Editor-UI auf WebGPU (mit automatischem WebGL2-Fallback für Mobilgeräte) inkl. Touch-Steuerung und Klick-Interaktionen (`section`, `url`, `scene`, `event`).
 
-- **Temporäres Speichern (`Datei → Speichern`):** sichert den aktuellen Stand direkt im Browser-`localStorage` und stellt ihn beim nächsten Öffnen wieder her.
-- **Undo / Redo (`Bearbeiten` oder `Strg+Z` / `Strg+Y`):** deckt Szenenänderungen, Objekt-Drags, Geländeformen, Wegmarken und Wind-Einstellungen ab.
-- **Modularer ZIP-Export (`Datei → Exportieren`):**
-  - **`Für Web (ZIP)`:** exportiert die modularen `Scenes/*.json`-Dateien (`project`, `assets`, `camera`, `environment`, `terrain`, `objects`, `groups`, `markers`, `terrainOperations`, `placements`), nur die tatsächlich verwendeten `.webp.glb`-Modelle sowie ggf. `Procedural/<generator>/`-Pakete (z. B. `treea` Parameter + WebP-Texturen) — kein schweres gebackenes Terrain-GLB.
+![Inline Runtime-Player im ThreeStage-Editor](screenshots/runtime-player.png)
+
+- **Direkt im Editor testen (Tab `Runtime-Player`):** Schaltet in eine Vollbild-Live-Vorschau im Viewport (der Editor-Renderer pausiert automatisch zur GPU-Entlastung) mit Renderer-Badge (`WEBGPU`/`WEBGL`), Szenen-Auswahl bei Multi-Szenen-Projekten, **`Neu laden`** und **`Neuer Tab`**.
+- **In eigenem Tab öffnen (`Datei → Im Player testen`):** Sichert das aktuelle Projekt temporär und öffnet `/player?temp=1`.
+- **Einbetten in eigene Websites:** Fertige Minimal-Beispiele findest du unter [`examples/basic-embed/`](../examples/basic-embed/) und [`examples/interactive-hotspots/`](../examples/interactive-hotspots/) (Dokumentation in [`examples/README.md`](../examples/README.md)).
+
+---
+
+## 7. Speichern, Undo/Redo, 1-Klick App-/APK-Export & ZIP-Archive
+
+| Datei- & Exportmenü | 1-Klick App- / Spiel-Export |
+| :---: | :---: |
+| <img src="screenshots/file-export-menu.png" alt="Datei-Menü mit Player-Start, 1-Klick App-Export, Web-ZIP und HQ-Archiv-ZIP" height="360" /> | <img src="screenshots/app-export-dialog.png" alt="1-Klick App-/Spiel-Export-Dialog für Android APK, Offline-PWA und iOS Xcode" height="360" /> |
+
+- **Temporäres Speichern (`Datei → Speichern`):** sichert den aktuellen Projektstand (inkl. aller Szenen und handbemalter Terrain-Splat-Maps) direkt im Browser-`localStorage` und stellt ihn beim nächsten Öffnen wieder her.
+- **Undo / Redo (`Bearbeiten` oder `Strg+Z` / `Strg+Y`):** deckt Szenenänderungen, Terrain-Pinselstriche, Objekt-Drags, Geländeformen, Wegmarken und Wind-Einstellungen ab.
+- **1-Klick App- / Spiel-Export (`Datei → Exportieren → App / Spiel exportieren…`):** Exportiert dein Projekt als **reines Vollbild-Spiel ohne Editor- oder Debug-HUD**:
+  - **Android App (`.apk`):** Baut direkt im Hintergrund über den internen Docker-Worker `app-builder` (Capacitor 7 + Android SDK 35, ohne Android Studio auf dem Host) eine sofort installierbare Offline-APK mit Live-Fortschritt und automatischem Download.
+  - **Web-App / Offline-PWA (`.zip`):** Sofort im Browser erzeugt — enthält fertige `index.html`, Runtime-Chunks (mit relativem `publicPath`), `manifest.webmanifest`, PNG/SVG-Icons und Pre-Cache-Service-Worker (`sw.js`) für Webspace sowie Offline-/Flugmodus auf Android & iOS.
+  - **iOS App (Xcode-Projekt `.zip`):** Erzeugt ein fertig synchronisiertes Capacitor-iOS-Projekt für Xcode unter macOS oder den vorbereiteten GitHub-Actions-Workflow (`.github/workflows/build-mobile.yml`).
+- **Modulare Vorlagen-ZIPs (`Datei → Exportieren`):**
+  - **`Für Web (ZIP)`:** exportiert die modularen JSON-Dateien (`project.json` bzw. `Scenes/*.json`, inkl. `terrainMaterial.json` + `Terrain/splatMap.png`), nur tatsächlich verwendete `.webp.glb`-Modelle sowie ggf. `Procedural/<generator>/`-Pakete.
   - **`Originalqualität / Archiv (ZIP)`:** nutzt für verwendete GLB-Modelle die unkomprimierten HQ-Quellen aus `models/hq/` (on-demand über `/editor/models/hq/{filename}`), bündelt ebenfalls `Procedural/`-Pakete und backt zusätzlich `Models/terrain.glb`.

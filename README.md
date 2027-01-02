@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>ThreeStage: A browser-based 3D scene and terrain editor built from scratch on Three.js.</strong>
+  <strong>ThreeStage: A browser-based 3D scene, terrain &amp; game editor built from scratch on Three.js (WebGPU / WebGL2).</strong>
 </p>
 
 <p align="center">
@@ -18,37 +18,39 @@
 </p>
 
 <p align="center">
-  <img src="docs/layout-workspace.png" alt="ThreeStage Layout Workspace — Scene Outliner & Object Inspector" width="100%" />
+  <img src="docs/layout-workspace.png" alt="ThreeStage Layout Workspace — Scene Outliner, PBR Waldweg &amp; Object Inspector" width="100%" />
 </p>
 
-**ThreeStage** is a self-hosted, web-native 3D scene and terrain editor powered by **Three.js**, **Stimulus**, **Webpack Encore**, and **Symfony 8.1**. It pairs a familiar desktop-grade dark UI—hierarchical layer management, live transform & material inspectors, bounding-box selection, and viewport camera controls—with a clean modular JSON document format and one-click `.zip` template packaging.
+**ThreeStage** is a self-hosted, web-native 3D scene, terrain, and game editor powered by **Three.js (WebGPU + WebGL2 fallback)**, **Stimulus**, **Webpack Encore**, and **Symfony 8.1**. It combines a familiar desktop-grade dark studio UI—multi-scene project management, hierarchical layer outliner, 3D PBR terrain splat painting, live transform/material/wind inspectors, and an inline **Runtime-Player**—with a clean modular JSON document format and **1-click export** to **Android (`.apk`)**, **Offline-PWA (`.zip`)**, **iOS (Xcode `.zip`)**, and reusable `.zip` scene templates.
 
 ---
 
 ## Highlights
 
-- **Familiar Studio Workflow** — Dedicated **Layout** and **Modeling** workspaces with a hierarchical layer outliner, custom groups & subgroups, drag-and-drop reordering, visibility & viewport lock toggles (with inheritance), undo/redo (`Ctrl+Z` / `Ctrl+Y`), and real-time property inspectors.
-- **WebGPU / WebGL2 TSL PBR Terrain & 3D Splat-Painting Brush** — Powered by Three.js `WebGPURenderer` (with automatic WebGL2 fallback) and custom TSL shaders: switch any terrain between global 3-layer PBR material templates (`Waldboden & Pfad (PBR)` and `Neutral / Mal-Leinwand (PBR)`) with height-blending, rotated anti-tiling, and live inspector tuning. Paint PBR layers (`Waldweg`, `Waldboden`, `Herbstlaub`) or softly erase back to neutral ground (`Neutral / Radieren`) directly in 3D via the **Terrain Brush (`B`)** with `Ctrl+Z`/`Ctrl+Y` undo/redo, plus sculpted non-destructive Gaussian hills/valleys and instanced scatter systems.
-- **Photoshop-Style 3D Brush Ring, Live Placement Bounding Box & `Alt + Right-Click` Gesture** — Preview brush radius & feathered hardness cores conformed directly to sloped terrain and inspect 1:1 normalized 3D bounding-box + footprint previews before placing models, procedural grass, or waypoints. Hold **`Alt + Right-Click`** and drag horizontally for **Radius / Scale** and vertically for **Hardness / Strength** directly on the canvas.
-- **Global Asset Browser, Procedural Models & Terrain-Conforming Grass** — Browse categorized, searchable `.glb` and procedural 3D assets (3D waypoint pins, lightweight `TreeA` curve-and-leaf reconstruction, and botanical procedural grass blades, patches, and HQ meadow/lawn/wild presets that automatically conform to sloped terrain) from the Asset Browser or Cube+ add menu with lazy loading and shared resource caching.
+- **Familiar Studio Workflow** — Dedicated **Layout**, **Modeling**, and inline **Runtime-Player** workspaces with a hierarchical layer outliner, custom groups & subgroups, drag-and-drop reordering, visibility & viewport lock toggles (with inheritance), undo/redo (`Ctrl+Z` / `Ctrl+Y`), and real-time property inspectors.
+- **Multi-Scene Projects & Terrain-Free Space Worlds** — Manage multiple independent scenes inside one project (`project.json`) via the **`Projekt`** sidebar tab (create, rename, duplicate, delete, set start scene, and wire declarative `Szene wechseln` click interactions). Includes the terrain-free **`Weltraum (Ohne Terrain)`** template with a camera-locked GPU starfield (`SpaceBackdrop`), modulable layered 3D nebula clouds (`NebulaCloud`), and a procedural **`Sonnensystem`** asset (`StarSystem`).
+- **WebGPU / WebGL2 TSL PBR Terrain & 3D Splat-Painting Brush** — Powered by Three.js `WebGPURenderer` (with automatic WebGL2 fallback) and custom TSL shaders: switch any terrain between global 3-layer PBR material templates (`Waldboden & Pfad (PBR)` and `Neutral / Mal-Leinwand (PBR)`) with height-blending, rotated anti-tiling, and live inspector tuning. Paint PBR layers (`Waldweg`, `Waldboden`, `Herbstlaub`) or softly erase back to neutral ground (`Neutral / Radieren`) directly in 3D via the **Terrain Brush (`B`)** with persistent splat-map saving, `Ctrl+Z`/`Ctrl+Y` undo/redo, sculpted non-destructive Gaussian hills/valleys, and instanced scatter systems.
+- **Photoshop-Style 3D Brush Ring, Live Placement Bounding Box & `Shift / Alt + Right-Click` Gesture** — Preview brush radius & feathered hardness cores conformed directly to sloped terrain and inspect 1:1 normalized 3D bounding-box + footprint previews before placing models, procedural grass, or waypoints. Hold **`Shift + Right-Click`** (Linux/Ubuntu-safe) or **`Alt + Right-Click`** and drag horizontally for **Radius / Scale** and vertically for **Hardness / Strength** directly on the canvas.
+- **Global Asset Browser, Procedural Models & Terrain-Conforming Grass** — Browse categorized, searchable `.glb` and procedural 3D assets (`Basis`, `Natur`, `Objekte`, `Weltraum`: 3D waypoint pins, lightweight `TreeA` curve-and-leaf reconstruction, botanical procedural grass blades/patches/HQ presets that conform automatically to slopes, 3D nebula clouds, and procedural star systems) with lazy loading and shared resource caching.
 - **GPU Wind Force-Field & Per-Object Wind Physics** — Configure scene-wide or localized spherical wind (`Layout → Szene → Wind`: strength, speed, direction, turbulence, origin XYZ, and radius) and opt any model, mesh, or scatter grass group into wind animation via `Wind / Physik → Empfängt Wind` with per-object influence multipliers (0 % idle CPU when wind is disabled).
-- **Safe Hand Navigation & Interactive Digital Keyboard** — Hold **`Space`** (or toggle the **Hand** tool via icon/`H` and return to Select via `V`) to orbit and pan freely without accidentally grabbing unlocked Modeling objects, and open **`Hilfe → Tastaturbefehle`** for a live dark QWERTZ keyboard overlay with highlighted shortcuts and mouse controls.
-- **Modular Scene Templates** — Boot into a clean wireframe `Empty` stage or load complete multi-asset worlds like `Waldweg` (`project.json`, `camera.json`, `environment.json`, `terrain.json`, `objects.json`, `markers.json`, `placements.json`, procedural `TreeA`, and shared `.glb` models).
-- **Local Snapshots & Dual-Quality ZIP Export** — Save work-in-progress instantaneously to browser `localStorage` or export either a lightweight **Web ZIP** (procedural terrain JSONs + only used `.webp.glb` and `Procedural/` asset packages) or a full-resolution **HQ Archive ZIP** (uncompressed HQ `.glb` sources, `Procedural/` packages, and baked `terrain.glb`).
-- **Clean ES6 Class Architecture** — Every editor subsystem (viewport, controls, terrain, panels, serialization, and template loading) is implemented as a standalone ES6 class with centralized configuration constants.
+- **Standalone Runtime-Player & Web Component (`<three-stage>`)** — Lightweight, editor-free ES6 runtime (`app/assets/Player/ThreeStagePlayer.js` & `<three-stage src="...">`) with touch camera controls, declarative hotspot interactions (`section`, `url`, `scene`, `event`), and automatic WebGL2 mobile fallback. Preview live inside the editor via the **`Runtime-Player`** tab, open directly at `/player`, or embed in external sites (see [`examples/`](examples/README.md)).
+- **1-Click App / Game Export (Android `.apk`, Offline-PWA, iOS Xcode) & Dual-Quality ZIPs** — Open **`Datei → Exportieren → App / Spiel exportieren…`** to build a pure chrome-free fullscreen **Android `.apk`** in the background via the internal Docker `app-builder` worker, download an instant **Offline-PWA `.zip`** (with `manifest.webmanifest`, icons & Service Worker for Android/iOS flight mode), or package a synced **iOS Xcode project (`.zip`)** for macOS / GitHub Actions. Also exports modular **Web ZIP** and full-resolution **HQ Archive ZIP** templates alongside instant `localStorage` snapshots.
+- **Safe Hand Navigation & Interactive Digital Keyboard** — Hold **`Space`** (or toggle **Hand** via `H` and return to **Select** via `V`) to orbit and pan freely without accidentally grabbing unlocked Modeling objects, and open **`Hilfe → Tastaturbefehle`** for a live dark QWERTZ keyboard overlay with highlighted shortcuts and mouse controls.
+- **Clean ES6 Class Architecture** — Every editor and runtime subsystem (viewport, controls, terrain, panels, project session, serialization, template loading, and standalone player) is implemented as a focused ES6 class with centralized constants.
 
 ---
 
 ## Workspaces
 
 <p align="center">
-  <img src="docs/modeling-workspace.png" alt="ThreeStage Modeling Workspace — Tool Options Bar, Asset Browser, Bounding-Box Selection & Split Sidebar" width="100%" />
+  <img src="docs/modeling-workspace.png" alt="ThreeStage Modeling Workspace — Terrain Brush Tool Options Bar, 3D Bounding-Box Selection &amp; Split Sidebar" width="100%" />
 </p>
 
 | Workspace | Purpose & Tools |
 | :--- | :--- |
-| **Layout** | Organize the full scene graph (`Lights`, `Landscape`, `Scatter`, `Models`, and custom user groups), toggle object/instance visibility and 3D viewport locks (inherited by child layers), reorder nodes via drag-and-drop, jump directly to waypoints (`#1 - Waypoint`), assign and tune global 3-layer PBR **Terrain Texture Templates** (`Neutral / Mal-Leinwand (PBR)` or `Waldboden & Pfad (PBR)`), configure per-object wind reception (`Wind / Physik`), and tune camera projection, fog, sky, exposure, shadow, and global/local **Wind** parameters. |
-| **Modeling** | Split sidebar with a compact categorized scene overview (`Models`, `Waypoints`, `Terrain`, `Scatter`) on top and a pure context inspector below, plus a Photoshop-style **Tool Options Bar** under the menu bar (`Scale %`, `Variation ±%`, `Rotation` / `Random`, `Wind`, `Radius/Strength`, `Layer/Radius/Hardness/Strength`, and `Multi-Stamp` mode). Switch safely between **Hand** (`Space`/`H`), **Select** (`V`), and **Terrain Brush** (`B`), paint PBR terrain layers or erase on the neutral canvas with terrain-conforming 3D brush rings, preview 1:1 3D placement bounding boxes for models/grass/markers, adjust size & hardness live with **`Alt + Right-Click` drag**, sculpt the ground with the dedicated **Terrain tool button**, hover & select with distinct 3D bounding boxes, drag objects smoothly across the terrain, and configure declarative click interactions (`section`, `url`, `event`). |
+| **Layout** | Organize the full scene graph (`Lights`, `Landscape`, `Scatter`, `Models`, and custom user groups), toggle object/instance visibility and 3D viewport locks (inherited by child layers), reorder nodes via drag-and-drop, jump directly to waypoints (`#1 - Waypoint`), assign and tune global 3-layer PBR **Terrain Texture Templates** (`Neutral / Mal-Leinwand (PBR)` or `Waldboden & Pfad (PBR)`), configure per-object wind reception (`Wind / Physik`), tune camera, fog, sky, exposure, shadows & global/local **Wind**, and manage **multi-scene projects** in the **`Projekt`** tab. |
+| **Modeling** | Split sidebar with a compact categorized scene overview (`Models`, `Waypoints`, `Terrain`, `Scatter`) on top and a pure context inspector below, plus a Photoshop-style **Tool Options Bar** under the menu bar (`Scale %`, `Variation ±%`, `Rotation` / `Random`, `Wind`, `Radius/Strength`, `Layer/Radius/Hardness/Strength`, and `Multi-Stamp` mode). Switch safely between **Hand** (`Space`/`H`), **Select** (`V`), and **Terrain Brush** (`B`), paint PBR terrain layers or erase on the neutral canvas with terrain-conforming 3D brush rings, preview 1:1 3D placement bounding boxes, adjust size & hardness live with **`Shift / Alt + Right-Click` drag**, sculpt the ground with the **Terrain** tool, drag objects smoothly across terrain or Y=0 space planes, and configure declarative click interactions (`section`, `url`, `scene`, `event`). |
+| **Runtime-Player** | Live inline preview of the active project inside the standalone **`ThreeStagePlayer`** runtime (pausing the editor renderer to save GPU load), with renderer badge (`WEBGPU` / `WEBGL`), scene selector for multi-scene projects, instant **Reload**, and **Open in New Tab** (`/player?temp=1`). |
 
 ---
 
@@ -56,12 +58,25 @@
 
 > Looking for step-by-step instructions, all keyboard shortcuts, and export workflows? See the full German handbook in **[docs/GUIDE.md](docs/GUIDE.md)**.
 
+### Space Worlds, Multi-Scene Projects, Runtime-Player & 1-Click App Export
+
+| Space Template & Multi-Scene Project Panel | Inline Standalone Runtime-Player |
+| :---: | :---: |
+| <img src="docs/screenshots/space-workspace.png" alt="ThreeStage Space Template with GPU starfield, 3D nebula clouds, and Projekt &amp; Szenen sidebar" width="100%" /> | <img src="docs/screenshots/runtime-player.png" alt="ThreeStage inline Runtime-Player tab running the Waldweg scene on WebGPU" width="100%" /> |
+| Terrain-free **Space** scene (`SpaceBackdrop` + layered 3D `NebulaCloud`) alongside the **`Projekt & Szenen`** multi-scene manager. | Standalone **`Runtime-Player`** workspace rendering the active project live on WebGPU/WebGL2 with zero editor chrome. |
+
+<p align="center">
+  <img src="docs/screenshots/app-export-dialog.png" alt="ThreeStage 1-Click App / Game Export dialog for Android APK, Offline-PWA, and iOS Xcode" width="660" />
+  <br />
+  <em><strong>1-Click App / Game Export (<code>Datei → Exportieren → App / Spiel exportieren…</code>):</strong> Build installable chrome-free Android <code>.apk</code> packages via the background Docker worker, download instant Offline-PWA <code>.zip</code> bundles, or package synced iOS Xcode projects.</em>
+</p>
+
 ### Modeling Tools, Inspector & Export
 
-| Modeling Toolbar & Cube+ Menu | Split Modeling Inspector | File & Dual-Quality ZIP Export |
+| Modeling Toolbar & Cube+ Menu | Split Modeling Inspector | File & Export Menu |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/modeling-tools-menu.png" alt="Modeling Toolbar with Hand, Select, Cube+ categorized menu, and Terrain button" height="360" /> | <img src="docs/screenshots/modeling-properties.png" alt="Split Modeling Sidebar showing scene overview and Transform, Interaction, and Wind controls" height="360" /> | <img src="docs/screenshots/file-export-menu.png" alt="File menu with Web ZIP and HQ Archive ZIP export options" height="260" /> |
-| **Hand**, **Select**, categorized **Cube+** (`Basis`, `Natur`, `Objekte`, `Asset-Browser`) & **Terrain** sculpting tool. | Compact categorized overview on top; context inspector below with **Transform**, **Interaction** & **Wind / Physics**. | Start clean or from templates, save locally, or export lightweight **Web ZIP** / full-resolution **HQ Archive ZIP**. |
+| <img src="docs/screenshots/modeling-tools-menu.png" alt="Modeling Toolbar with Hand, Select, Cube+ categorized menu, and Terrain button" height="360" /> | <img src="docs/screenshots/modeling-properties.png" alt="Split Modeling Sidebar showing scene overview and Transform, Interaction, and Wind controls" height="360" /> | <img src="docs/screenshots/file-export-menu.png" alt="File menu with Runtime-Player launch, 1-click App/Game export, Web ZIP, and HQ Archive ZIP options" height="360" /> |
+| **Hand**, **Select**, categorized **Cube+** (`Basis`, `Natur`, `Objekte`, `Weltraum`, `Asset-Browser`), **Terrain** sculpting & **Brush (`B`)**. | Compact categorized overview on top; context inspector below with **Transform**, **Interaction** & **Wind / Physics**. | Load templates, launch in **Runtime-Player**, run **1-Click App / Game Export**, or export **Web ZIP** / **HQ Archive ZIP**. |
 
 ### Layout Panels (Layers, Camera & Scene / Wind)
 
@@ -83,7 +98,7 @@
 
 ### Run with Docker (Recommended)
 
-Clone the repository, create your local `.env` file, and start the PHP 8.5-FPM + Nginx stack from the project root:
+Clone the repository, create your local `.env` file, and start the **PHP 8.5-FPM**, **Nginx**, and internal **`app-builder`** (Android SDK 35 + Capacitor 7) stack from the project root:
 
 ```bash
 git clone https://github.com/s-meiser/threeStage.git
@@ -92,7 +107,9 @@ cp app/.env.example app/.env
 docker compose --env-file ./app/.env up -d --build
 ```
 
-Open **`http://localhost:5547/`** in your browser (configurable via `HTTP_PORT`).
+- **Editor:** **`http://localhost:5547/`** *(configurable via `HTTP_PORT`)*
+- **Standalone Runtime-Player:** **`http://localhost:5547/player`**
+- **1-Click APK / App Builder:** automatically active inside the Editor under **`Datei → Exportieren → App / Spiel exportieren…`** (no Android Studio required on the host).
 
 ### Local Development (`app/`)
 
@@ -124,38 +141,50 @@ symfony server:start
 
 ## Architecture
 
-ThreeStage separates server delivery (Symfony + Twig + Encore) from a pure ES6 client-side editor engine:
+ThreeStage separates server delivery (Symfony + Twig + Encore), the client-side ES6 editor & standalone runtime player, and the isolated mobile build worker:
 
 ```text
 ThreeStage/
-├── compose.yaml                          # Local PHP-FPM & Nginx stack (port 5547)
-├── Dockerfile                            # PHP 8.5-FPM Alpine image
+├── compose.yaml                          # PHP-FPM, Nginx (port 5547) & internal app-builder worker
+├── Dockerfile                            # PHP 8.5-FPM Alpine image (128 MB upload limit)
+├── .github/workflows/build-mobile.yml    # CI workflow for Android APK & macOS iOS builds
 ├── docs/                                 # Branding, screenshots, ROADMAP.md & GUIDE.md
+├── examples/                             # Standalone Runtime-Player embed demos (basic & hotspots)
+├── native/                               # Capacitor 7 mobile export CLI & internal Docker builder
+│   ├── Dockerfile.builder                # Background builder image (JDK 21, Node 22, Android SDK 35)
+│   ├── builder-server.mjs                # Internal HTTP build job queue (port 8090)
+│   ├── Dockerfile.android                # Standalone CLI APK build container
+│   └── build-app.mjs                     # CLI packaging for Android (.apk) & iOS (.xcodeproj)
 └── app/
-    ├── src/Controller/EditorController.php
+    ├── src/Controller/
+    │   ├── EditorController.php          # Editor (/), Player (/player) & HQ model streaming
+    │   └── AppExportController.php       # Async build proxy (/editor/export/app/*)
     ├── templates/
     │   ├── editor.html.twig              # Editor shell
-    │   └── editor/                       # Menu bar, sidebar, tools & property panels
+    │   ├── player.html.twig              # Standalone Runtime-Player page (/player)
+    │   └── editor/                       # Menu bar, sidebar, tools, panels & app_export_dialog
     └── assets/
-        ├── materials/terrain/            # Global PBR terrain texture templates (catalog.json, neutral-pbr.json, waldweg-pbr.json)
-        ├── models/                       # Global asset library (catalog.json, .webp.glb, procedural/ & hq/ sources)
+        ├── player-runtime.js             # Dedicated Encore entry for standalone runtime exports
+        ├── materials/terrain/            # Global PBR terrain templates (catalog.json, neutral-pbr, waldweg-pbr)
+        ├── models/                       # Global asset library (catalog.json, .webp.glb, procedural/ & hq/)
+        ├── Player/                       # Standalone runtime (ThreeStagePlayer, <three-stage>, InteractionController)
         ├── Controller/
         │   ├── scene_editor_controller.js
         │   └── Editor/
         │       ├── SceneEditor.js        # Core orchestrator
-        │       ├── Assets/               # Asset catalog, manifest, lazy GLB loader & shared resources
-        │       ├── Data/                 # Constants, undo/redo history, scene state, groups & validation
-        │       ├── Scenes/               # Base scene setup
-        │       ├── Procedural/           # Procedural 3D models (WaypointPin, TreeA & MeadowGrass / HighQualityGrass)
-        │       ├── World/                # Lighting, WindSystem, props, scatter, billboard & MarkerWorld
-        │       ├── Terrain/              # Terrain mesh, PbrTerrainMaterial (TSL), TerrainMaterialCatalog, TerrainBrush & modifiers
+        │       ├── Assets/               # Asset catalog, manifest, SceneModelStore & shared resources
+        │       ├── Data/                 # Constants, ProjectSession, ProjectWorkspace, history, state & groups
+        │       ├── Scenes/               # Base scene setup (terrain & terrain-free space scenes)
+        │       ├── Procedural/           # WaypointPin, TreeA, MeadowGrass/HighQualityGrass, NebulaCloud & StarSystem
+        │       ├── World/                # Lighting, WindSystem, SpaceBackdrop, props, scatter & MarkerWorld
+        │       ├── Terrain/              # Terrain mesh, PbrTerrainMaterial (TSL), TerrainPicker, TerrainBrush & modifiers
         │       ├── Viewport/             # WebGPURenderer/WebGL2, PlacementPreview (3D rings & boxes), visibility & outlines
-        │       ├── Controls/             # Orbit, WASD/QE keyboard, placement, splat painting & Alt+RMB brush gesture
-        │       ├── Panels/               # Camera, object, material, marker & terrain UI
-        │       ├── UI/                   # Menu bar, PlacementOptionsBar, KeyboardOverlay, sidebar, workspaces & Asset Browser
-        │       ├── Files/                # Local snapshots & zero-dependency ZIP exporter
-        │       └── Templates/            # Empty & Waldweg scene templates
-        └── scss/                         # Editor theme & component styles
+        │       ├── Controls/             # Orbit, WASD/QE, placement, BrushInteraction & ObjectDragController
+        │       ├── Panels/               # Camera, object, material, marker, ScenePropertiesPanel, ProjectPanel & terrain UI
+        │       ├── UI/                   # Menu bar, AppExportDialog, RuntimePlayerWorkspace, PlacementOptionsBar, KeyboardOverlay & Asset Browser
+        │       ├── Files/                # Local snapshots, TemplateExporter & WebAppBundleBuilder (Offline-PWA)
+        │       └── Templates/            # Empty, Space & Waldweg scene templates
+        └── scss/                         # Editor & Runtime-Player theme styles
 ```
 
 ---
