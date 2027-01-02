@@ -470,7 +470,10 @@ class ProjectBridgeController extends AbstractController
      */
     private function buildFileUrl(string $slug, string $relativePath): string
     {
-        $encoded = implode('/', array_map('rawurlencode', explode('/', ltrim($relativePath, '/'))));
+        $encoded = ltrim($relativePath, '/')
+                |> (fn($x) => explode('/', $x))
+                |> (fn($x) => array_map('rawurlencode', $x))
+                |> (fn($x) => implode('/', $x));
         return sprintf('/editor/bridge/projects/%s/files/%s', rawurlencode($slug), $encoded);
     }
 
