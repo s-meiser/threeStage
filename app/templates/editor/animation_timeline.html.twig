@@ -1,0 +1,124 @@
+<section class="editor-animation" data-animation-workspace aria-label="Animations-Zeitleiste" hidden>
+    <div class="editor-animation__resizer" data-animation-resizer role="separator" aria-orientation="horizontal" aria-label="Zeitleiste vergrößern oder verkleinern" title="Ziehen, um die Zeitleisten-Höhe anzupassen"></div>
+
+    <header class="editor-animation__toolbar">
+        <div class="editor-animation__group">
+            <span class="editor-animation__brand">
+                <i class="fa-solid fa-film" aria-hidden="true"></i>
+                Animation
+            </span>
+            <select class="editor-animation__select" data-animation-clip aria-label="Animations-Clip wählen" title="Aktiver Animations-Clip"></select>
+            <button type="button" class="editor-animation__icon-btn" data-animation-add-clip title="Neuen Animations-Clip anlegen" aria-label="Neuen Animations-Clip anlegen">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="editor-animation__icon-btn" data-animation-delete-clip title="Aktiven Clip löschen" aria-label="Aktiven Clip löschen">
+                <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <div class="editor-animation__group editor-animation__transport">
+            <button type="button" class="editor-animation__icon-btn" data-animation-rewind title="Zum Anfang springen (00:00)" aria-label="Zum Anfang springen">
+                <i class="fa-solid fa-backward-step" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="editor-animation__btn editor-animation__btn--play" data-animation-play title="Abspielen / Pause (Leertaste)" aria-label="Abspielen oder pausieren">
+                <i class="fa-solid fa-play" aria-hidden="true"></i>
+                <span data-animation-play-label>Play</span>
+            </button>
+            <button type="button" class="editor-animation__icon-btn" data-animation-stop title="Stoppen & zurücksetzen" aria-label="Stoppen">
+                <i class="fa-solid fa-stop" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="editor-animation__toggle" data-animation-loop aria-pressed="true" title="Endlosschleife (Loop)">
+                <i class="fa-solid fa-repeat" aria-hidden="true"></i>
+                Loop
+            </button>
+            <button type="button" class="editor-animation__toggle" data-animation-autoplay aria-pressed="true" title="Clip beim Start im Runtime-Player &amp; in der App automatisch abspielen">
+                <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+                Autoplay
+            </button>
+            <output class="editor-animation__timecode" data-animation-timecode aria-live="off">00:00.00 / 00:10.00</output>
+        </div>
+
+        <div class="editor-animation__group editor-animation__settings">
+            <label class="editor-animation__inline-field" title="Gesamtdauer des Clips in Sekunden">
+                <span>Dauer</span>
+                <input type="number" class="editor-animation__number" data-animation-duration min="0.5" max="600" step="0.5" value="10">
+                <small>s</small>
+            </label>
+            <label class="editor-animation__inline-field" title="Bilder pro Sekunde (Snapping)">
+                <span>FPS</span>
+                <select class="editor-animation__select editor-animation__select--compact" data-animation-fps aria-label="FPS">
+                    <option value="24">24</option>
+                    <option value="30" selected>30</option>
+                    <option value="60">60</option>
+                </select>
+            </label>
+            <label class="editor-animation__inline-field editor-animation__zoom" title="Timeline-Zoom">
+                <i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i>
+                <input type="range" data-animation-zoom min="40" max="240" step="10" value="90" aria-label="Timeline-Zoom">
+            </label>
+            <button type="button" class="editor-animation__btn editor-animation__btn--key" data-animation-key-all title="Keyframe am Playhead setzen (K)">
+                <i class="fa-solid fa-diamond" aria-hidden="true"></i>
+                Keyframe (K)
+            </button>
+        </div>
+    </header>
+
+    <div class="editor-animation__body">
+        <div class="editor-animation__sidebar">
+            <form class="editor-animation__add-track" data-animation-add-track-form>
+                <select class="editor-animation__select" data-animation-target-select aria-label="Zielobjekt wählen"></select>
+                <select class="editor-animation__select" data-animation-property-select aria-label="Eigenschaft wählen"></select>
+                <button type="submit" class="editor-animation__btn editor-animation__btn--add" title="Eigenschaftsspur zur Zeitleiste hinzufügen">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    Spur
+                </button>
+            </form>
+            <div class="editor-animation__track-list" data-animation-track-list role="list" aria-label="Animations-Spuren"></div>
+        </div>
+
+        <div class="editor-animation__timeline-scroll" data-animation-timeline-scroll>
+            <div class="editor-animation__timeline-canvas" data-animation-timeline-canvas>
+                <div class="editor-animation__ruler" data-animation-ruler role="slider" aria-label="Abspielposition (Scrubber)" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" tabindex="0"></div>
+                <div class="editor-animation__lanes" data-animation-lanes></div>
+                <div class="editor-animation__playhead" data-animation-playhead aria-hidden="true">
+                    <span class="editor-animation__playhead-head"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="editor-animation__inspector" data-animation-inspector hidden>
+        <span class="editor-animation__inspector-title" data-animation-inspector-title>Keyframe</span>
+        <label class="editor-animation__inline-field">
+            <span>Zeit</span>
+            <input type="number" class="editor-animation__number" data-animation-kf-time min="0" max="600" step="any">
+            <small>s</small>
+        </label>
+        <div class="editor-animation__inspector-values" data-animation-kf-values></div>
+        <label class="editor-animation__inline-field">
+            <span>Easing</span>
+            <select class="editor-animation__select editor-animation__select--compact" data-animation-kf-easing aria-label="Interpolation / Easing">
+                <option value="linear">Linear</option>
+                <option value="easeIn">Ease In</option>
+                <option value="easeOut">Ease Out</option>
+                <option value="easeInOut">Ease In / Out</option>
+                <option value="bezier">Cubic Bezier</option>
+                <option value="step">Sprung (Step)</option>
+            </select>
+        </label>
+        <div class="editor-animation__bezier" data-animation-kf-bezier hidden>
+            <svg class="editor-animation__bezier-preview" data-animation-bezier-svg viewBox="0 0 36 28" width="36" height="28" aria-hidden="true">
+                <path d="M 3 25 C 15 25, 21 3, 33 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <label><span>P1</span><input type="number" class="editor-animation__number editor-animation__number--tiny" data-bezier-index="0" min="0" max="1" step="any"><input type="number" class="editor-animation__number editor-animation__number--tiny" data-bezier-index="1" min="-1.5" max="2.5" step="any"></label>
+            <label><span>P2</span><input type="number" class="editor-animation__number editor-animation__number--tiny" data-bezier-index="2" min="0" max="1" step="any"><input type="number" class="editor-animation__number editor-animation__number--tiny" data-bezier-index="3" min="-1.5" max="2.5" step="any"></label>
+        </div>
+        <button type="button" class="editor-animation__btn" data-animation-kf-capture title="Aktuellen 3D-Szenenwert in diesen Keyframe übernehmen">
+            <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+            Szenenwert
+        </button>
+        <button type="button" class="editor-animation__btn editor-animation__btn--danger" data-animation-kf-delete title="Ausgewählten Keyframe löschen (Entf)">
+            <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+        </button>
+    </footer>
+</section>

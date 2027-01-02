@@ -186,3 +186,16 @@ export const INTERACTION_ACTIONS = new Map([
 export const STATUS_HIDE_DELAY_MS = 5000;
 export const HOVER_OUTLINE_COLOR = '#ffbd66';
 export const HISTORY_LIMIT = 50;
+
+/** Keyframe animation workspace & runtime constants. */
+export const ANIMATION_FORMAT = 'threestage-animation';
+export const ANIMATION_VERSION = 1;
+export const ANIMATION_EASING_MODES = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'bezier', 'step'];
+export const ANIMATION_EASING_LABELS = new Map([
+    ['linear', 'Linear'],
+    ['easeIn', 'Ease In'],
+    ['easeOut', 'Ease Out'],
+    ['easeInOut', 'Ease In / Out'],
+    ['bezier', 'Cubic Bezier'],
+    ['step', 'Sprung (Step)']
+]);

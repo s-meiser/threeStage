@@ -1,3 +1,4 @@
+import {AnimationWorkspace} from './AnimationWorkspace.js';
 import {ModelingWorkspace} from './ModelingWorkspace.js';
 import {RuntimePlayerWorkspace} from './RuntimePlayerWorkspace.js';
 
@@ -13,6 +14,10 @@ export class WorkspaceManager {
         terrain,
         scene,
         mobile,
+        animationStore = null,
+        getAnimationContext = null,
+        onAnimationSceneMutated = null,
+        onAnimationStoreChange = null,
         captureProjectDocument = null,
         onOpenExternalPlayer = null,
         onWorkspaceChange = null,
@@ -31,6 +36,17 @@ export class WorkspaceManager {
         this.onCancelPlacement = onCancelPlacement;
         this.onWorkspaceChange = onWorkspaceChange;
         this.workspaceButtons = menu.querySelectorAll('[data-editor-action="switch-workspace"]');
+
+        this.animation = animationStore
+            ? new AnimationWorkspace({
+                host,
+                store: animationStore,
+                getContext: getAnimationContext,
+                onSceneMutated: onAnimationSceneMutated,
+                onStoreChange: onAnimationStoreChange,
+                signal
+            })
+            : null;
 
         this.runtimePlayer = new RuntimePlayerWorkspace({
             host,
@@ -92,6 +108,13 @@ export class WorkspaceManager {
     }
 
     /**
+     * Returns whether the Animation workspace is currently active.
+     */
+    get isAnimationActive() {
+        return Boolean(this.animation?.active);
+    }
+
+    /**
      * Returns whether the inline Runtime-Player workspace is currently active.
      */
     get isRuntimePlayerActive() {
@@ -120,13 +143,14 @@ export class WorkspaceManager {
     }
 
     /**
-     * Switches between Layout, Modeling, and Runtime-Player workspaces and updates button state.
+     * Switches between Layout, Modeling, Animation, and Runtime-Player workspaces and updates button state.
      */
     switchWorkspace(workspace) {
         this.onCancelPlacement?.();
         this.host.dataset.editorWorkspace = workspace;
         this.sidebar.hidden = workspace !== 'layout';
         this.modeling.setActive(workspace === 'modeling');
+        this.animation?.setActive(workspace === 'animation');
         this.runtimePlayer?.setActive(workspace === 'runtime-player');
         if (workspace === 'layout') {
             this.sidebarTools.refreshRows();
@@ -156,10 +180,10 @@ export class WorkspaceManager {
     }
 
     /**
-     * Opens or collapses a Layout sidebar panel, switching back from Modeling or Runtime-Player if needed.
+     * Opens or collapses a Layout sidebar panel, switching back from Modeling, Animation, or Runtime-Player if needed.
      */
     togglePanel(panelKey) {
-        if (this.modeling.active || this.isRuntimePlayerActive) {
+        if (this.modeling.active || this.isAnimationActive || this.isRuntimePlayerActive) {
             this.switchWorkspace('layout');
             this.sidebarTools.show(panelKey);
         } else {
@@ -168,18 +192,22 @@ export class WorkspaceManager {
     }
 
     /**
-     * Synchronizes Modeling group options and marker state after Layout hierarchy edits.
+     * Synchronizes Modeling group options, animation targets, and marker state after Layout hierarchy edits.
      */
     syncHierarchy() {
         this.modeling.syncHierarchy();
+        if (this.animation?.active) {
+            this.animation.refresh();
+        }
     }
 
     /**
-     * Refreshes both Layout and Modeling inspectors after importing a project.
+     * Refreshes Layout, Modeling, and Animation views after importing or switching a scene.
      */
     refresh() {
         this.sidebarTools.refresh();
         this.modeling.refresh();
+        this.animation?.refresh();
     }
 
 }

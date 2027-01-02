@@ -1,3 +1,4 @@
+import {AnimationStore} from './Animation/AnimationStore.js';
 import {InputControls} from './Controls/InputControls.js';
 import {PlacementControls} from './Controls/PlacementControls.js';
 import {DEFAULT_CAMERA_POSE, HOVER_OUTLINE_COLOR} from './Data/Constants.js';
@@ -35,6 +36,7 @@ export class SceneEditor {
     terrainOperations = new TerrainOperations();
     terrainManager = new Terrain();
     templateRegistry = new TemplateRegistry();
+    animationStore = new AnimationStore();
 
     /**
      * Initializes the editor container and starts loading the initial scene.
@@ -51,6 +53,7 @@ export class SceneEditor {
             getGroups: () => this.groups,
             objects: this.objects,
             terrainOperations: this.terrainOperations,
+            animationStore: this.animationStore,
             getWorkspace: () => this.workspace,
             getPlacement: () => this.placement,
             getMenuBar: () => this.menuBar,
@@ -215,6 +218,18 @@ export class SceneEditor {
             terrain: this.terrainOperations,
             scene: this.scene,
             mobile: this.mobile,
+            animationStore: this.animationStore,
+            getAnimationContext: () => ({
+                scene: this.scene,
+                controls: this.controls,
+                groups: this.groups,
+                markers: this.markers,
+                cameraPanel: this.cameraPanel
+            }),
+            onAnimationSceneMutated: this.redraw,
+            onAnimationStoreChange: () => {
+                this.session.recordHistory();
+            },
             captureProjectDocument: () => {
                 this.session.syncActiveSceneSnapshot();
                 return this.session.projectWorkspace.toDocument();
@@ -398,6 +413,7 @@ export class SceneEditor {
         this.groups?.replace([]);
         this.objects.replace([]);
         this.terrainOperations.replace([]);
+        this.animationStore.reset();
 
         if (loaded.editorData) {
             await this.session.applyEditorSection(loaded.editorData, isCurrent);
@@ -447,6 +463,7 @@ export class SceneEditor {
         this.groups?.replace([]);
         this.objects.replace([]);
         this.terrainOperations.replace([]);
+        this.animationStore.reset();
 
         if (entry.snapshot) {
             await this.session.applyImportedDocument(entry.snapshot, isCurrent);
@@ -706,6 +723,7 @@ export class SceneEditor {
             window.clearTimeout(this.idleTimer);
             this.idleTimer = null;
         }
+        this.workspace?.animation?.dispose();
         this.workspace?.runtimePlayer?.dispose();
         this.controls?.removeEventListener('change', this.schedule);
         this.controls?.dispose();

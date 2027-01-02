@@ -83,13 +83,14 @@ export class TemplateLoader {
             }
             : null;
 
-        const editorData = (loadedScenes.groups || loadedScenes.markers || loadedScenes.terrainOperations || terrainMaterial)
+        const editorData = (loadedScenes.groups || loadedScenes.markers || loadedScenes.terrainOperations || terrainMaterial || loadedScenes.animation)
             ? {
                 version: 1,
                 groups: loadedScenes.groups ?? [],
                 objects: loadedScenes.markers ?? [],
                 terrain: loadedScenes.terrainOperations ?? [],
-                ...(terrainMaterial ? {terrainMaterial} : {})
+                ...(terrainMaterial ? {terrainMaterial} : {}),
+                ...(loadedScenes.animation ? {animation: loadedScenes.animation} : {})
             }
             : undefined;
 

@@ -1,4 +1,6 @@
 import {Vector3} from 'three';
+import {AnimationEvaluator} from '../Controller/Editor/Animation/AnimationEvaluator.js';
+import {AnimationStore} from '../Controller/Editor/Animation/AnimationStore.js';
 import {SceneGroups} from '../Controller/Editor/Data/SceneGroups.js';
 import {SceneObjects} from '../Controller/Editor/Data/SceneObjects.js';
 import {DefaultOrbitControls} from '../Controller/Editor/Scenes/DefaultOrbitControls.js';
@@ -57,6 +59,15 @@ export class ThreeStagePlayer {
         this.terrainManager = new Terrain();
         this.terrainOperations = new TerrainOperations();
         this.objects = new SceneObjects();
+        this.animationStore = new AnimationStore();
+        this.animationEvaluator = new AnimationEvaluator();
+        this.animationPlayback = {
+            playing: false,
+            clipId: null,
+            time: 0,
+            loop: true,
+            lastTick: null
+        };
 
         this.scene = null;
         this.controls = null;
@@ -360,6 +371,7 @@ export class ThreeStagePlayer {
         }
 
         this.applyProjectCamera();
+        this.startAutoplayAnimation();
         this.activeSceneId = entry.id;
         this.host.dataset.threestageScene = entry.id;
         this.applyScrollFade();
@@ -401,7 +413,138 @@ export class ThreeStagePlayer {
 
         if (isCurrent()) {
             this.markers.update(this.objects.records);
+            this.animationStore.loadFromDocument(editorData?.animation);
         }
+    }
+
+    /**
+     * Automatically starts the first animation clip marked with `autoplay: true` and at least one keyframe.
+     */
+    startAutoplayAnimation() {
+        this.stopAnimation();
+        const clip = this.animationStore.listClips().find(
+            (entry) => entry.autoplay && entry.tracks.some((track) => track.enabled && track.keyframes.length > 0)
+        );
+        if (clip) {
+            this.playAnimation(clip.id, {loop: clip.loop, reset: true});
+        }
+    }
+
+    /**
+     * Starts playback of a named or active keyframe animation clip (callable via API or Scripts).
+     * @param {string | null} [clipIdOrName=null] Optional clip ID or name; defaults to active clip.
+     * @param {{loop?: boolean, reset?: boolean}} [options] Playback overrides.
+     * @returns {boolean} True when a clip with tracks was started.
+     */
+    playAnimation(clipIdOrName = null, options = {}) {
+        const clip = this.animationStore.getClip(clipIdOrName);
+        if (!clip || !clip.tracks.some((track) => track.enabled && track.keyframes.length > 0)) {
+            return false;
+        }
+        const reset = options.reset !== false || this.animationPlayback.clipId !== clip.id;
+        this.animationPlayback.clipId = clip.id;
+        this.animationPlayback.loop = typeof options.loop === 'boolean' ? options.loop : clip.loop;
+        if (reset) {
+            this.animationPlayback.time = 0;
+        }
+        this.animationPlayback.playing = true;
+        this.animationPlayback.lastTick = performance.now();
+        this.evaluateActiveAnimation();
+        this.schedule();
+        return true;
+    }
+
+    /**
+     * Pauses active keyframe animation playback without resetting the timestamp.
+     */
+    pauseAnimation() {
+        this.animationPlayback.playing = false;
+        this.animationPlayback.lastTick = null;
+    }
+
+    /**
+     * Stops active keyframe animation playback and resets playback time to 0.
+     */
+    stopAnimation() {
+        this.animationPlayback.playing = false;
+        this.animationPlayback.time = 0;
+        this.animationPlayback.lastTick = null;
+    }
+
+    /**
+     * Seeks an animation clip to an explicit timestamp (seconds) and evaluates it immediately.
+     * @param {number} seconds Target timestamp in seconds.
+     * @param {string | null} [clipIdOrName=null] Optional clip ID or name override.
+     */
+    setAnimationTime(seconds, clipIdOrName = null) {
+        const clip = this.animationStore.getClip(clipIdOrName ?? this.animationPlayback.clipId);
+        if (!clip) {
+            return;
+        }
+        this.animationPlayback.clipId = clip.id;
+        this.animationPlayback.time = Math.max(0, Math.min(clip.duration, Number(seconds) || 0));
+        this.evaluateActiveAnimation();
+        this.schedule();
+    }
+
+    /**
+     * Lists metadata for all animation clips available in the active scene.
+     * @returns {Array<{id: string, name: string, duration: number, fps: number, loop: boolean, autoplay: boolean}>}
+     */
+    getAnimations() {
+        return this.animationStore.listClips().map(({id, name, duration, fps, loop, autoplay}) => ({
+            id, name, duration, fps, loop, autoplay
+        }));
+    }
+
+    /**
+     * Advances active keyframe playback by elapsed wall time and applies evaluated track values.
+     * @param {number} now Current `requestAnimationFrame` timestamp in milliseconds.
+     * @returns {boolean} True while playback remains active.
+     */
+    stepAnimation(now) {
+        if (!this.animationPlayback.playing) {
+            return false;
+        }
+        const clip = this.animationStore.getClip(this.animationPlayback.clipId);
+        if (!clip) {
+            this.stopAnimation();
+            return false;
+        }
+        const prev = this.animationPlayback.lastTick ?? now;
+        const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
+        this.animationPlayback.lastTick = now;
+
+        let nextTime = this.animationPlayback.time + dt;
+        if (nextTime >= clip.duration) {
+            if (this.animationPlayback.loop) {
+                nextTime = clip.duration > 0 ? nextTime % clip.duration : 0;
+            } else {
+                this.animationPlayback.time = clip.duration;
+                this.evaluateActiveAnimation();
+                this.animationPlayback.playing = false;
+                return false;
+            }
+        }
+        this.animationPlayback.time = nextTime;
+        this.evaluateActiveAnimation();
+        return true;
+    }
+
+    /**
+     * Applies the active animation clip at its current playback timestamp to the live 3D scene.
+     */
+    evaluateActiveAnimation() {
+        const clip = this.animationStore.getClip(this.animationPlayback.clipId);
+        if (!clip || !this.scene) {
+            return;
+        }
+        this.animationEvaluator.applyClipAtTime(clip, this.animationPlayback.time, {
+            scene: this.scene,
+            controls: this.controls,
+            groups: this.groups,
+            markers: this.markers
+        });
     }
 
     /**
@@ -544,6 +687,7 @@ export class ThreeStagePlayer {
         }
         this.frame = requestAnimationFrame((time) => {
             this.frame = null;
+            const animationActive = this.stepAnimation(time);
             this.scene?.updateAnimation?.(time * 0.001);
 
             let dampingMoving = false;
@@ -564,7 +708,7 @@ export class ThreeStagePlayer {
             if (document.hidden || this.lifecycle.signal.aborted) {
                 return;
             }
-            if (dampingMoving) {
+            if (dampingMoving || animationActive) {
                 this.schedule();
             } else if (this.scene?.hasActiveAnimation) {
                 const idleFps = Math.max(5, Math.min(60, Number(this.options.idleFps) || 30));
@@ -618,6 +762,7 @@ export class ThreeStagePlayer {
      * Releases all GPU buffers, listeners, controls, and DOM overlays.
      */
     dispose() {
+        this.stopAnimation();
         this.lifecycle.abort();
         if (this.frame !== null) {
             cancelAnimationFrame(this.frame);

@@ -56,6 +56,7 @@ export class TemplateExporter {
         groups,
         objects,
         terrainOperations,
+        animationStore = null,
         projectWorkspace = null,
         signal,
         quality = 'web',
@@ -83,6 +84,7 @@ export class TemplateExporter {
                 groups,
                 objects,
                 terrainOperations,
+                animationStore,
                 projectWorkspace,
                 signal,
                 quality,
@@ -99,6 +101,7 @@ export class TemplateExporter {
             groups: groups?.toDocument() ?? [],
             markers: objects.toDocument().objects,
             terrainOperations: terrainOperations.toDocument(),
+            animation: animationStore?.hasTracks() ? animationStore.toDocument() : null,
             liveTerrain: scene.terrain,
             storedTerrainMaterial: null,
             signal
@@ -184,6 +187,7 @@ export class TemplateExporter {
         groups,
         objects,
         terrainOperations,
+        animationStore = null,
         projectWorkspace,
         signal,
         quality,
@@ -239,6 +243,9 @@ export class TemplateExporter {
                     groups: isActive ? (groups?.toDocument() ?? []) : (editorData.groups ?? []),
                     markers: isActive ? objects.toDocument().objects : (editorData.objects ?? []),
                     terrainOperations: isActive ? terrainOperations.toDocument() : (editorData.terrain ?? []),
+                    animation: isActive
+                        ? (animationStore?.hasTracks() ? animationStore.toDocument() : null)
+                        : (editorData.animation ?? null),
                     liveTerrain: isActive ? scene.terrain : null,
                     storedTerrainMaterial: isActive ? null : (editorData.terrainMaterial ?? null),
                     signal
@@ -326,6 +333,7 @@ export class TemplateExporter {
         groups,
         markers,
         terrainOperations,
+        animation = null,
         liveTerrain,
         storedTerrainMaterial,
         signal
@@ -361,6 +369,11 @@ export class TemplateExporter {
         if (snapshot.placements) {
             scenesManifest.placements = 'Scenes/placements.json';
             zip.addJson(`${prefix}Scenes/placements.json`, snapshot.placements);
+        }
+
+        if (animation && Array.isArray(animation.clips) && animation.clips.some((clip) => clip.tracks?.length > 0)) {
+            scenesManifest.animation = 'Scenes/animation.json';
+            zip.addJson(`${prefix}Scenes/animation.json`, animation);
         }
 
         if (liveTerrain) {
