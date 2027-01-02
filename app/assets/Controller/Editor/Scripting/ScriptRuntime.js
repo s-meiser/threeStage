@@ -1,6 +1,8 @@
 import {
     AdditiveBlending,
     AmbientLight,
+    BackSide,
+    Box3,
     BufferGeometry,
     CanvasTexture,
     CircleGeometry,
@@ -20,6 +22,7 @@ import {
     Mesh,
     MeshBasicMaterial,
     MeshStandardMaterial,
+    MOUSE,
     NormalBlending,
     Object3D,
     PlaneGeometry,
@@ -32,15 +35,19 @@ import {
     SpriteMaterial,
     SRGBColorSpace,
     TorusGeometry,
+    TOUCH,
     Vector2,
     Vector3
 } from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {AnimationEvaluator} from '../Animation/AnimationEvaluator.js';
 import {ScriptHudOverlay} from './ScriptHudOverlay.js';
 
 const SCRIPT_THREE_HELPERS = Object.freeze({
     AdditiveBlending,
     AmbientLight,
+    BackSide,
+    Box3,
     BufferGeometry,
     CanvasTexture,
     CircleGeometry,
@@ -60,6 +67,7 @@ const SCRIPT_THREE_HELPERS = Object.freeze({
     Mesh,
     MeshBasicMaterial,
     MeshStandardMaterial,
+    MOUSE,
     NormalBlending,
     Object3D,
     PlaneGeometry,
@@ -72,6 +80,7 @@ const SCRIPT_THREE_HELPERS = Object.freeze({
     SpriteMaterial,
     SRGBColorSpace,
     TorusGeometry,
+    TOUCH,
     Vector2,
     Vector3
 });
@@ -458,10 +467,23 @@ return (__result && typeof __result === 'object') ? __result : {};`;
             stopAnimation: () => this.onStopAnimation(),
             setAnimationTime: (seconds, clip = null) => this.onSetAnimationTime(seconds, clip),
             switchScene: (sceneIdOrName) => this.onSwitchScene(sceneIdOrName),
+            loadModel: (url) => this.loadExternalGlb(url),
             log: (...args) => this.emitConsole('log', record.name, this.stringifyArgs(args)),
             warn: (...args) => this.emitConsole('warn', record.name, this.stringifyArgs(args)),
             error: (...args) => this.emitConsole('error', record.name, this.stringifyArgs(args))
         };
+    }
+
+    /**
+     * Loads a `.glb`/`.gltf` model URL via Three.js `GLTFLoader` for Bridge game modules.
+     * @param {string} url Resolved model URL.
+     * @returns {Promise<{scene: import('three').Group, animations: Array<object>}>}
+     */
+    loadExternalGlb(url) {
+        if (!this.gltfLoader) {
+            this.gltfLoader = new GLTFLoader();
+        }
+        return this.gltfLoader.loadAsync(String(url));
     }
 
     /**
